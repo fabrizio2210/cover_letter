@@ -138,9 +138,9 @@
       "location": "Remote",
       "preference_key": "backend_infra",
       "preference_guidance": "Strong preference for backend, infrastructure, or platform engineering roles. Frontend-only roles are not a good fit.",
-      "expected_score": 3,
+      "expected_score": 1,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=3 available=True because it is platform-oriented but explicitly frontend-leaning, so backend/infra fit is only partial.",
+      "rationale": "[model=gpt-5] score=1 available=True because JD says focused on the frontend ecosystem... rather than backend services, distributed systems, or cloud infrastructure.",
       "tags": [
         "remote_location"
       ],
@@ -252,9 +252,9 @@
       "location": "Remote",
       "preference_key": "backend_infra",
       "preference_guidance": "Strong preference for backend, infrastructure, or platform engineering roles. Frontend-only roles are not a good fit.",
-      "expected_score": 3,
+      "expected_score": 4,
       "expected_score_available": true,
-      "rationale": "Score 3: this ML platform role has meaningful backend/platform engineering overlap, but its scope is partly ML-systems specialized rather than core backend infrastructure focus.",
+      "rationale": "Score 4: this ML platform role has meaningful backend/platform engineering overlap, but its scope is partly ML-systems specialized rather than core backend infrastructure focus.",
       "tags": [
         "rich_description",
         "remote_location"
@@ -709,9 +709,9 @@
       "location": "Remote (Oakdale, United Kingdom)",
       "preference_key": "coding",
       "preference_guidance": "It requires a lot of coding",
-      "expected_score": 4,
+      "expected_score": 0,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=4 available=True because the role is technical and includes coding, but scope suggests balanced responsibilities.",
+      "rationale": "[model=gpt-5] score=0 available=True because Military RF/radio hardware maintenance (BCIP, grounding tests, UK driving licence, zero coding).",
       "tags": [
         "rich_description",
         "remote_location"
@@ -732,9 +732,9 @@
       "location": "Remote (Oakdale, United Kingdom)",
       "preference_key": "remote_work",
       "preference_guidance": "Prefers fully remote positions. Hybrid is acceptable. On-site only is not preferred.",
-      "expected_score": 5,
+      "expected_score": 2,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=5 available=True because location is explicitly remote, which strongly matches the remote-work preference.",
+      "rationale": "[model=neon] score=2 available=True because Metadata says Remote, but JD explicitly states significant amount of time at customer sites + hybrid, averaging two days/week on-site.",
       "tags": [
         "rich_description",
         "remote_location"
@@ -755,9 +755,9 @@
       "location": "Remote (Oakdale, United Kingdom)",
       "preference_key": "backend_infra",
       "preference_guidance": "Strong preference for backend, infrastructure, or platform engineering roles. Frontend-only roles are not a good fit.",
-      "expected_score": 4,
+      "expected_score": 2,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=4 available=True because platform focus indicates good backend/infra alignment, though details are broad rather than backend-only.",
+      "rationale": "[model=neon] score=2 available=True because Land/Maritime Defence RF hardware role, not software backend/cloud infrastructure.",
       "tags": [
         "rich_description",
         "remote_location"
@@ -824,9 +824,9 @@
       "location": "Remote (United States)",
       "preference_key": "backend_infra",
       "preference_guidance": "Strong preference for backend, infrastructure, or platform engineering roles. Frontend-only roles are not a good fit.",
-      "expected_score": 2,
+      "expected_score": 3,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=2 available=True because the role is software-heavy but research/HPC oriented rather than backend infrastructure focused.",
+      "rationale": "[model=gpt-5] score=3 available=True because the role is software-heavy but research/HPC oriented rather than backend infrastructure focused.",
       "tags": [
         "rich_description",
         "remote_location"
@@ -893,9 +893,9 @@
       "location": "Remote (United States)",
       "preference_key": "backend_infra",
       "preference_guidance": "Strong preference for backend, infrastructure, or platform engineering roles. Frontend-only roles are not a good fit.",
-      "expected_score": 2,
+      "expected_score": 3,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=2 available=True because the role is software-heavy but research/HPC oriented rather than backend infrastructure focused.",
+      "rationale": "[model=gpt-5] score=3 available=True because the role is software-heavy but research/HPC oriented rather than backend infrastructure focused.",
       "tags": [
         "rich_description",
         "remote_location"
@@ -939,9 +939,9 @@
       "location": "Remote",
       "preference_key": "remote_work",
       "preference_guidance": "Prefers fully remote positions. Hybrid is acceptable. On-site only is not preferred.",
-      "expected_score": 5,
+      "expected_score": 3,
       "expected_score_available": true,
-      "rationale": "[model=gpt-5] score=5 available=True because location is explicitly remote, which strongly matches the remote-work preference.",
+      "rationale": "[model=neon] score=3 available=True because Metadata says Remote, but Requirements explicitly require Travel availability: 25-50%.",
       "tags": [
         "rich_description",
         "remote_location"
