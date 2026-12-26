@@ -1,7 +1,7 @@
 # Cover Letter
 
 This is a web application which allows multiple users to manage the life cycle of cover letters for job applications and evaluate job opportunities before applying.
-The idea is to discover relevant openings, rank them against user preferences, and send highly customised cover letters to potential employers by leveraging LLM services (Gemini for cover letters, Ollama for local job scoring).
+The idea is to discover relevant openings, rank them against user preferences, and send highly customised cover letters to potential employers by leveraging LLM services (Gemini for cover letters and the Gemini Decisions API for job scoring).
 
 This document describes product and architecture intent at a high level.
 Implementation contracts are defined in:
@@ -77,15 +77,9 @@ If a job cannot resolve required scoring prerequisites (for example company-fiel
 
 Re-crawled jobs are always re-enqueued for scoring when scoring enqueue is enabled.
 
-The scoring flow is handled by a dedicated `ai_scorer` worker service. `ai_scorer` consumes job-scoring queue messages and evaluates job/preference fit using a local model exposed by an internal Ollama service in the Docker network. In the dev stack, Ollama can run with multiple replicas, and `ai_scorer` controls the number of parallel job workers through `AI_SCORER_OLLAMA_PARALLELISM` (typically aligned with replica count). Each scorer worker maintains its own Ollama client connection path so traffic is balanced across replicas at the network/TCP layer. The `ai_querier` service remains dedicated to cover-letter generation and refinement through Gemini.
+The scoring flow is handled by a dedicated `ai_scorer` worker service. `ai_scorer` consumes job-scoring queue messages and evaluates job/preference fit via the Gemini Decisions API (`gemini-decision-2` by default), sending each job's normalized title, location, and description once per request with all stale or missing enabled preferences batched as structured decision questions. `ai_scorer` authenticates using the `COVERLETTER_GEMINI_TOKEN` secret (`GEMINI_TOKEN`) shared with `ai_querier`, and bounds concurrent job executions through `AI_SCORER_PARALLELISM`. No local Ollama service or embedding model is required in the stack. The `ai_querier` service remains dedicated to generative cover-letter creation and refinement through Gemini.
 
 When crawl progress or scoring progress reaches a terminal state, the Job Discovery view refreshes the job list automatically so newly discovered jobs and updated scoring fields are visible without a manual page reload.
-
-Production Ollama packaging:
-- production uses the promoted `ai-scorer-qwen25:fp-v2-balanced-response-cp200-q4_k_m` model baked into the `coverletter-ollama` service image;
-- the registered Ollama model store is published separately as a data-only, architecture-neutral OCI image and consumed by the native deployment build through an immutable digest committed in `CICD.sh`;
-- the production container must start `ollama serve` without downloading or rebuilding the model;
-- Raspberry Pi builds run natively on ARM64 and use the `arm64` deployment tag.
 
 #### Prepare Cover Letters
 
