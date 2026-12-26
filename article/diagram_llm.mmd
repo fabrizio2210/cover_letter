@@ -1,0 +1,18 @@
+flowchart TD
+    Job["Raw Job Posting"]
+    Pref["User Preferences"]
+
+    Chunk["1. Chunking and Preprocessing"]
+    Aux["2. Auxiliary LLM Normalization"]
+    Retrieval["3. Hybrid Retrieval and Reranking"]
+    Scorer["4. Fine-Tuned Scorer LLM"]
+    Agg["5. Deterministic Weighted Aggregation"]
+    DB[("MongoDB Storage")]
+
+    Job --> Chunk
+    Pref --> Aux
+    Chunk --> Retrieval
+    Aux --> Retrieval
+    Retrieval --> Scorer
+    Scorer --> Agg
+    Agg --> DB
