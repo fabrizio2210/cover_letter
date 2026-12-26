@@ -4,25 +4,25 @@
     "reference_metrics": {
       "total": 53,
       "errored": 0,
-      "exact_accuracy": 0.5283018867924528,
+      "exact_accuracy": 0.4716981132075472,
       "na_precision": 1.0,
       "na_recall": 1.0,
       "na_f1": 1.0,
-      "mean_abs_error": 0.66,
+      "mean_abs_error": 0.86,
       "score_distribution": {
         "0": 5,
         "1": 8,
         "2": 8,
-        "3": 12,
+        "3": 11,
         "4": 4,
-        "5": 13,
+        "5": 14,
         "na": 3,
         "error": 0
       },
-      "mean_latency_ms": 3151.0783475853905,
-      "p50_latency_ms": 2589.9356699956115,
-      "p95_latency_ms": 6186.095703000318,
-      "total_latency_ms": 167007.15242202568
+      "mean_latency_ms": 4819.763518302112,
+      "p50_latency_ms": 3871.792125000866,
+      "p95_latency_ms": 7863.276698601112,
+      "total_latency_ms": 255447.46647001192
     },
     "golden_metrics": {
       "score_distribution": {
@@ -80,9 +80,9 @@
       "implementation": {
         "version": "1",
         "source_sha256": {
-          "ai_scorer.py": "3e8d74ea227ad91ab7bdc99215c23f4faca81a7fcb068ea3b3cd9d281669e12b",
+          "ai_scorer.py": "02febb37e7e86247de4da130eaf1c850aa0032132e69a9533158750ee8ccf8df",
           "description_normalization.py": "aeb1271d27c92f8634eb44d80e554dc39af789597d99ca49a4dbdf6d50d1a2c9",
-          "scoring_config.py": "08a43672d24a30fdc729df1a4d5ca307fb284efca993a0103c1288377072e26f",
+          "scoring_config.py": "3cc9d4efd5ed0a11ae19ab9027493d02ef9f883cf278d1a167dc7e9ff8728660",
           "scoring_prompt.py": "bcf64107dbfd33c255194878a8066705ae41ff6eeee9635230dcf8ed6a6fd852",
           "evals/runner.py": "6534de1b37f95dd83997f347ab1d2c2fa5909b34a77353b61b59a7b62cf2bfbc"
         },
@@ -100,11 +100,11 @@
           "bm25_b": 0.75
         }
       },
-      "pipeline_fingerprint": "7432c7f869a2952c99556a12f822d13c78effff5af24caee0c727b3e5c8d24f8",
-      "fixture_fingerprint": "ef758d547ac995bab173834479ee74743ec1f4b5f51d27250fe3dbb2d6933068",
-      "metrics_fingerprint": "47d63a17e039fc91794c5ddc70324134154865c1326de7bfcaa32c9b9890e15f",
+      "pipeline_fingerprint": "20dddf4053ad36970efab6751adb7aa0502aba3eeb7518a12d5f9b2cff178a15",
+      "fixture_fingerprint": "79b57726c2ac639b29dd280948ae525d2f29fce4c9be7f1c5b4fc17013889958",
+      "metrics_fingerprint": "4d622fd8b84171d3795b32711e4cc21d4924c3d1ae1a1c0419ac61730ce039cb",
       "model": "ai-scorer-qwen25:fp-v2-balanced-response-cp200-f16",
-      "run_at": "2026-08-15T09:20:55.309010+00:00"
+      "run_at": "2026-12-26T13:24:19.020949+00:00"
     }
   },
   "cases": [
