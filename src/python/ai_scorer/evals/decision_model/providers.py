@@ -1,0 +1,181 @@
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import dataclass, field
+from typing import Any, Optional
+
+import httpx
+
+from src.python.ai_scorer.evals.decision_model.inputs import JobBatch
+from src.python.ai_scorer.evals.decision_model.prompts import build_decisions_request
+
+DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com"
+DEFAULT_DECISIONS_PATH = "/v1beta/decisions"
+
+
+class ProviderError(RuntimeError):
+    pass
+
+
+class MissingCredentialsError(ProviderError):
+    pass
+
+
+class ProviderHTTPError(ProviderError):
+    def __init__(self, status_code: int, body: str):
+        self.status_code = status_code
+        self.body = body
+        super().__init__(f"provider HTTP {status_code}: {body[:500]}")
+
+
+@dataclass
+class ProviderUsage:
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
+
+
+@dataclass
+class ProviderResponse:
+    payload: Any
+    raw_text: str
+    usage: ProviderUsage = field(default_factory=ProviderUsage)
+    latency_ms: float = 0.0
+    request_body: dict = field(default_factory=dict)
+    question_map: dict = field(default_factory=dict)
+
+
+def _optional_int(value: Any) -> Optional[int]:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _normalize_usage(metadata: Any) -> ProviderUsage:
+    if not isinstance(metadata, dict):
+        return ProviderUsage()
+    input_tokens = _optional_int(metadata.get("total_input_tokens"))
+    output_tokens = _optional_int(metadata.get("total_output_tokens"))
+    total_tokens = _optional_int(metadata.get("total_tokens"))
+    if total_tokens is None and input_tokens is not None and output_tokens is not None:
+        total_tokens = input_tokens + output_tokens
+    return ProviderUsage(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        total_tokens=total_tokens,
+    )
+
+
+class GeminiDecisionsProvider:
+    name = "gemini-decision"
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        base_url: Optional[str] = None,
+        decisions_path: Optional[str] = None,
+        api_key: Optional[str] = None,
+        timeout: float = 60.0,
+        client: Optional[httpx.Client] = None,
+    ):
+        self.model = str(model or "").strip()
+        if self.model.startswith("models/"):
+            self.model = self.model[len("models/"):]
+        self.base_url = (
+            base_url
+            or os.environ.get("GEMINI_DECISION_BASE_URL", "")
+            or DEFAULT_GEMINI_BASE_URL
+        )
+        self.decisions_path = (
+            decisions_path
+            or os.environ.get("GEMINI_DECISIONS_PATH", "")
+            or DEFAULT_DECISIONS_PATH
+        )
+        self.api_key = api_key
+        self.timeout = timeout
+        self.client = client
+
+    def resolve_api_key(self) -> str:
+        key = (
+            self.api_key
+            or os.environ.get("GEMINI_TOKEN", "")
+            or os.environ.get("GEMINI_API_KEY", "")
+        ).strip()
+        if not key:
+            raise MissingCredentialsError(
+                "Gemini Decision credentials are required: set GEMINI_TOKEN "
+                "(or GEMINI_API_KEY)"
+            )
+        return key
+
+    def endpoint_url(self) -> str:
+        return f"{self.base_url.rstrip('/')}/{self.decisions_path.lstrip('/')}"
+
+    def build_request_with_map(
+        self,
+        batch: JobBatch,
+    ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+        return build_decisions_request(batch, self.model)
+
+    def build_request(self, batch: JobBatch) -> dict[str, Any]:
+        request_body, _ = self.build_request_with_map(batch)
+        return request_body
+
+    def score_batch(self, batch: JobBatch) -> ProviderResponse:
+        api_key = self.resolve_api_key()
+        request_body, question_map = self.build_request_with_map(batch)
+        headers = {
+            "x-goog-api-key": api_key,
+            "content-type": "application/json",
+        }
+        started = time.perf_counter()
+        owns_client = self.client is None
+        client = self.client or httpx.Client(timeout=self.timeout)
+        try:
+            response = client.post(
+                self.endpoint_url(),
+                json=request_body,
+                headers=headers,
+                timeout=self.timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"provider request failed: {exc}") from exc
+        finally:
+            if owns_client:
+                client.close()
+        latency_ms = (time.perf_counter() - started) * 1000.0
+        if response.status_code >= 400:
+            raise ProviderHTTPError(response.status_code, response.text)
+        try:
+            data = response.json()
+        except json.JSONDecodeError as exc:
+            raise ProviderError(
+                f"provider returned non-JSON body: {response.text[:500]}"
+            ) from exc
+        return ProviderResponse(
+            payload=data,
+            raw_text=response.text,
+            usage=_normalize_usage(data.get("usage") if isinstance(data, dict) else None),
+            latency_ms=latency_ms,
+            request_body=request_body,
+            question_map=question_map,
+        )
+
+
+def build_provider(
+    provider_name: str,
+    model: str,
+    **kwargs: Any,
+) -> GeminiDecisionsProvider:
+    if provider_name in {"gemini-decision", "gemini-decisions"}:
+        return GeminiDecisionsProvider(model, **kwargs)
+    raise ValueError(
+        f"Unsupported decision model provider: {provider_name} "
+        "(only gemini-decision is supported)"
+    )
