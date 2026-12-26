@@ -14,6 +14,7 @@ from src.python.ai_scorer.ai_scorer import (
     ScoringRunManager,
     build_decision_provider,
     build_mongo_client,
+    build_preference_score_doc,
     build_redis_client,
     compute_and_persist_aggregate,
     normalize_description_markdown,
@@ -850,6 +851,134 @@ class AiScorerUnitTests(unittest.TestCase):
         self.assertEqual(provider.calls, [])
         stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
         self.assertAlmostEqual(stored.get("weighted_score"), 4.5)
+
+    def test_build_preference_score_doc_persists_proto_default_fields(self):
+        entry = build_preference_score_doc(
+            {
+                "key": "few-meetings",
+                "guidance": "Low meetings",
+                "weight": 3,
+            },
+            {"score": 0, "score_available": False},
+        )
+
+        self.assertEqual(entry["preference_key"], "few-meetings")
+        self.assertEqual(entry["preference_guidance"], "Low meetings")
+        self.assertEqual(entry["preference_weight"], 3.0)
+        self.assertEqual(entry["score"], 0)
+        self.assertIs(entry["score_available"], False)
+        self.assertIn("seconds", entry["scored_at"])
+
+    def test_process_scoring_job_rescores_legacy_entry_missing_score_fields(self):
+        company_id = ObjectId()
+        job_id = ObjectId()
+        identity_id = ObjectId()
+        jobs = FakeCollection(
+            docs=[{ "_id": job_id, "company": company_id, "title": "Eng", "description": "desc", "location": "Remote" }]
+        )
+        companies = FakeCollection(docs=[{"_id": company_id, "name": "Acme"}])
+        identities = FakeCollection(
+            docs=[{
+                "_id": identity_id, "name": "Fab",
+                "preferences": [
+                    {"key": "remote", "guidance": "Remote", "weight": 2, "enabled": True},
+                    {"key": "few-meetings", "guidance": "Low meetings", "weight": 3, "enabled": True},
+                ],
+            }]
+        )
+        score_docs = FakeCollection(
+            docs=[{
+                "job_id": str(job_id), "identity_id": str(identity_id),
+                "preference_scores": [
+                    {"preference_key": "remote", "preference_guidance": "Remote",
+                     "preference_weight": 2.0, "score": 4, "score_available": True,
+                     "scored_at": {"seconds": 100, "nanos": 0}},
+                    {"preference_key": "few-meetings", "preference_guidance": "Low meetings",
+                     "preference_weight": 3.0, "scored_at": {"seconds": 100, "nanos": 0}},
+                ],
+                "scoring_status": "scored",
+                "weighted_score": 1.6,
+            }]
+        )
+        provider = FakeDecisionsProvider(noul_by_guidance={"Low meetings": 0.2})
+        manager = ScoringRunManager(jobs, companies, score_docs)
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="ch",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+        )
+
+        self.assertEqual(len(provider.calls), 1)
+        self.assertEqual(len(provider.calls[0].preferences), 1)
+        self.assertEqual(provider.calls[0].preferences[0].preference_key, "few-meetings")
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        pref_map = {p["preference_key"]: p for p in stored.get("preference_scores", [])}
+        self.assertEqual(pref_map["few-meetings"]["score"], 0)
+        self.assertIs(pref_map["few-meetings"]["score_available"], False)
+        self.assertEqual(pref_map["remote"]["score"], 4)
+        self.assertAlmostEqual(stored.get("weighted_score"), 4.0)
+
+    def test_process_scoring_job_reuses_legacy_entry_with_valid_score(self):
+        company_id = ObjectId()
+        job_id = ObjectId()
+        identity_id = ObjectId()
+        jobs = FakeCollection(
+            docs=[{ "_id": job_id, "company": company_id, "title": "Eng", "description": "desc", "location": "Remote" }]
+        )
+        companies = FakeCollection(docs=[{"_id": company_id, "name": "Acme"}])
+        identities = FakeCollection(
+            docs=[{
+                "_id": identity_id, "name": "Fab",
+                "preferences": [
+                    {"key": "remote", "guidance": "Remote", "weight": 2, "enabled": True},
+                ],
+            }]
+        )
+        score_docs = FakeCollection(
+            docs=[{
+                "job_id": str(job_id), "identity_id": str(identity_id),
+                "preference_scores": [
+                    {"preference_key": "remote", "preference_guidance": "Remote",
+                     "preference_weight": 2.0, "score": 5,
+                     "scored_at": {"seconds": 100, "nanos": 0}},
+                ],
+                "scoring_status": "scored",
+                "weighted_score": 5.0,
+            }]
+        )
+        provider = FakeDecisionsProvider()
+        manager = ScoringRunManager(jobs, companies, score_docs)
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="ch",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+        )
+
+        self.assertEqual(provider.calls, [])
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        entry = stored["preference_scores"][0]
+        self.assertEqual(entry["score"], 5)
+        self.assertIs(entry["score_available"], True)
+        self.assertEqual(entry["scored_at"]["seconds"], 100)
+        self.assertAlmostEqual(stored["weighted_score"], 5.0)
 
     def test_process_scoring_job_marks_failed_on_provider_error(self):
         jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()

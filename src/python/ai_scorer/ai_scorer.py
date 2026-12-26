@@ -717,6 +717,11 @@ def build_preference_score_doc(preference, score_result):
     )
 
     score_doc = MessageToDict(preference_score, preserving_proto_field_name=True)
+    score_doc["preference_key"] = preference_key
+    score_doc["preference_guidance"] = _preference_guidance(preference)
+    score_doc["preference_weight"] = float(get_field(preference, "weight", 0) or 0)
+    score_doc["score"] = score_value
+    score_doc["score_available"] = score_available
     score_doc["scored_at"] = timestamp_dict_from_proto(scored_at)
     return score_doc
 
@@ -758,7 +763,13 @@ def compute_and_persist_aggregate(job_preference_scores_col, job_doc, identity_d
         score_available = doc.get("score_available")
         if score_available is False:
             continue
-        score = int(doc.get("score", 0))
+        raw_score = doc.get("score", 0)
+        if raw_score is None or isinstance(raw_score, bool):
+            continue
+        try:
+            score = int(raw_score)
+        except (TypeError, ValueError):
+            continue
         weight = float(doc.get("preference_weight", 0))
         weighted_sum += score * weight
         total_weight += weight
@@ -787,6 +798,32 @@ def compute_and_persist_aggregate(job_preference_scores_col, job_doc, identity_d
         weighted_score=weighted_score,
         weighted_score_available=weighted_score_available,
     )
+
+
+def _stored_preference_entry_is_reusable(stored, current_guidance: str) -> bool:
+    if not isinstance(stored, dict):
+        return False
+    if stored.get("preference_guidance") != current_guidance:
+        return False
+    score_available = stored.get("score_available", True)
+    if not isinstance(score_available, bool):
+        return False
+    if score_available:
+        score = stored.get("score")
+        if isinstance(score, bool) or not isinstance(score, int):
+            return False
+        if score < 0 or score > 5:
+            return False
+    else:
+        score = stored.get("score", 0)
+        if score is None:
+            score = 0
+        if isinstance(score, bool) or not isinstance(score, int) or score != 0:
+            return False
+    scored_at = stored.get("scored_at")
+    if not isinstance(scored_at, dict) or "seconds" not in scored_at:
+        return False
+    return True
 
 
 def _job_text_is_empty(job_doc) -> bool:
@@ -1015,10 +1052,15 @@ def process_scoring_job(
             pref_key = _preference_key(preference)
             current_guidance = _preference_guidance(preference)
             stored = existing_pref_map.get(pref_key)
-            if stored and stored.get("preference_guidance") == current_guidance:
+            if _stored_preference_entry_is_reusable(stored, current_guidance):
                 reused = dict(stored)
+                reused["preference_key"] = pref_key
+                reused["preference_guidance"] = current_guidance
                 reused["preference_weight"] = float(get_field(preference, "weight", 0) or 0)
-                reused.setdefault("score_available", True)
+                score_available = reused.get("score_available", True)
+                reused["score_available"] = bool(score_available)
+                reused["score"] = int(reused.get("score", 0) or 0) if score_available else 0
+                reused.setdefault("scored_at", now_timestamp_dict())
                 merged_slots[index] = reused
                 reused_count += 1
                 print(
