@@ -21,8 +21,6 @@ services:
     <<: *stopped-service
   ai-scorer:
     <<: *stopped-service
-  ollama:
-    <<: *stopped-service
   web-crawler:
     <<: *stopped-service
   crawler-ycombinator:

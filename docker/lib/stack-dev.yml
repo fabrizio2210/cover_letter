@@ -5,7 +5,7 @@ services:
       - "--api"
       - "--api.dashboard=true"
       - "--api.insecure=true"
-      - "--entrypoints.web.address=:8888"
+      - "--entrypoints.web.address=:80"
       - "--providers.docker"
       - "--providers.docker.exposedByDefault=false"
       - "--accessLog"
@@ -49,31 +49,20 @@ services:
       dockerfile: docker/x86_64/Dockerfile-ai-scorer-dev
     restart: always
     environment:
+      GEMINI_TOKEN: ${GEMINI_TOKEN}
       MONGO_HOST: "mongodb://root:develop@mongo:27017/"
       REDIS_HOST: redis_cover_letter
       REDIS_PORT: 6379
       JOB_SCORING_QUEUE_NAME: "job_scoring_queue"
-      OLLAMA_HOST: "http://ollama:11434"
-      OLLAMA_MODEL: ai-scorer-qwen25:fp-v2-balanced-response-cp200-q4_k_m
-      QUERY_EXPANSION_MODEL: qwen2.5:1.5b
-      METADATA_NORMALIZATION_MODEL: qwen2.5:1.5b
-      NORMALIZE_JOB_LOCATION: "true"
-      EXPLICIT_REMOTE_LOCATION: "true"
-      NORMALIZE_PREFERENCE_GUIDANCE: "true"
-      PREFERENCE_NORMALIZATION_MODEL: qwen2.5:1.5b
-      EVIDENCE_SCOPE_ROUTING: llm
-      EVIDENCE_SCOPE_MODEL: qwen2.5:1.5b
+      SCORING_PROGRESS_CHANNEL_NAME: "scoring_progress_channel"
+      GEMINI_DECISION_MODEL: "gemini-decision-2"
+      GEMINI_DECISION_TIMEOUT_SECONDS: "60"
+      GEMINI_DECISION_MAX_RETRIES: "3"
+      AI_SCORER_NA_THRESHOLD: "0.5"
+      AI_SCORER_PARALLELISM: 2
       AI_SCORER_TEST_MODE: 0
-      AI_SCORER_OLLAMA_PARALLELISM: 2
     volumes:
       - ../../:/app
-    networks:
-      - backends
-
-  ollama:
-    image: fabrizio2210/coverletter-ollama-dev
-    restart: always
-    cpus: 3.0
     networks:
       - backends
 

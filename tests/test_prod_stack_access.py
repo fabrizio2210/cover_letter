@@ -144,7 +144,6 @@ class ProductionMongoReplicaTests(unittest.TestCase):
                 discovered_clients[service] = matches[0]
 
         non_clients = self.mongo_members | REDIS_SERVICES | {
-            "ollama",
             "coverletter-frontend",
         }
         self.assertEqual(set(self.services) - non_clients, set(discovered_clients))

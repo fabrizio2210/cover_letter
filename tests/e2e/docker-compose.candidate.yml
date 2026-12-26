@@ -32,7 +32,6 @@ services:
       - MONGO_HOST=mongodb://mongo:27017/
       - DB_NAME=cover_letter
       - JOB_SCORING_QUEUE_NAME=job_scoring_queue
-      - OLLAMA_MODEL=test-mode-model
     depends_on:
       - mongo
       - redis

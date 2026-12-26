@@ -162,6 +162,9 @@ class DecisionsRequestTests(unittest.TestCase):
         self.assertIn("true_description", sample_noul["criteria"])
         self.assertIn("false_description", sample_noul["criteria"])
         self.assertIn("Prefers ", sample_noul["instructions"])
+        self.assertNotIn("preference_key", json.dumps(body))
+        self.assertIn("p0__noul", questions)
+        self.assertIn("p0__score", questions)
 
     def test_snippets_request_combines_production_snippet_blocks(self):
         case = _case(
@@ -173,7 +176,7 @@ class DecisionsRequestTests(unittest.TestCase):
         )
         batch = group_cases_by_job([case])[0]
         body, question_map = build_decisions_request(batch, "gemini-decision-2")
-        self.assertIn("[group: p0_backend]", body["input"])
+        self.assertIn("[group: p0]", body["input"])
         self.assertIn("Preference Guidance: Prefers backend", body["input"])
         self.assertIn("Job Title: Backend Engineer", body["input"])
         self.assertIn("Job Location: Remote", body["input"])
@@ -184,8 +187,8 @@ class DecisionsRequestTests(unittest.TestCase):
         self.assertNotIn("Description:", body["input"])
         self.assertNotIn("Build distributed backend services.", body["input"])
         for key in body["questions"]:
-            self.assertIn("[group: p0_backend]", body["questions"][key]["instructions"])
-        self.assertTrue(all(meta["group_id"] == "p0_backend" for meta in question_map.values()))
+            self.assertIn("[group: p0]", body["questions"][key]["instructions"])
+        self.assertTrue(all(meta["group_id"] == "p0" for meta in question_map.values()))
 
     def test_snippets_request_preserves_rendered_production_prompt(self):
         case = _case(

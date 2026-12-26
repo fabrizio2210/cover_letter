@@ -209,45 +209,25 @@ services:
     command:
       - /bin/sh
       - -c
-      - exec python -m src.python.ai_scorer.ai_scorer
+      - export GEMINI_TOKEN="$$(cat /run/secrets/COVERLETTER_GEMINI_TOKEN)" && exec python -m src.python.ai_scorer.ai_scorer
     restart: always
     environment:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       JOB_SCORING_QUEUE_NAME: "job_scoring_queue"
-      OLLAMA_HOST: "http://ollama:11434"
-      OLLAMA_MODEL: ai-scorer-qwen25:fp-v2-balanced-response-cp200-q4_k_m
-      QUERY_EXPANSION_MODEL: qwen2.5:1.5b
-      METADATA_NORMALIZATION_MODEL: qwen2.5:1.5b
-      NORMALIZE_JOB_LOCATION: "true"
-      EXPLICIT_REMOTE_LOCATION: "true"
-      NORMALIZE_PREFERENCE_GUIDANCE: "true"
-      PREFERENCE_NORMALIZATION_MODEL: qwen2.5:1.5b
-      EVIDENCE_SCOPE_ROUTING: llm
-      EVIDENCE_SCOPE_MODEL: qwen2.5:1.5b
-      AI_SCORER_TEST_MODE: 0
-      AI_SCORER_OLLAMA_PARALLELISM: 1
+      SCORING_PROGRESS_CHANNEL_NAME: "scoring_progress_channel"
+      GEMINI_DECISION_MODEL: "gemini-decision-2"
+      GEMINI_DECISION_TIMEOUT_SECONDS: "60"
+      GEMINI_DECISION_MAX_RETRIES: "3"
+      AI_SCORER_NA_THRESHOLD: "0.5"
+      AI_SCORER_PARALLELISM: "1"
+      AI_SCORER_TEST_MODE: "0"
+    secrets:
+      - COVERLETTER_GEMINI_TOKEN
     deploy:
       labels:
         <<: *portainer-access-labels
-    networks:
-      - coverletter_backend
-
-  ollama:
-    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-ollama:${DEPLOY_TAG:-arm64}
-    restart: always
-    environment:
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_KEEP_ALIVE: "60s"
-    deploy:
-      replicas: 1
-      labels:
-        <<: *portainer-access-labels
-      resources:
-        limits:
-          cpus: '3.0'
-          memory: 2.7G
     networks:
       - coverletter_backend
 

@@ -177,7 +177,7 @@ their data through MongoDB initial sync.
 ### 5. Deploy the migration stage and verify
 
 Deploy the base stack together with `mongo-migration.yml` only after the copy
-succeeds. The override keeps every API, worker, frontend, Redis, Ollama, and
+succeeds. The override keeps every API, worker, frontend, Redis, and
 mongo-express service at zero replicas while starting the three MongoDB members
 and initializer:
 

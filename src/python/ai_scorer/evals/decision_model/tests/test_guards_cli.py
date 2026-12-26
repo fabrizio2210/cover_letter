@@ -285,7 +285,7 @@ class CliGuardTests(unittest.TestCase):
                 captured["body"] = body
                 answers = {}
                 for question_key, question in body["questions"].items():
-                    is_remote = "remote" in question_key
+                    is_remote = "remote" in question["instructions"].lower()
                     if question["type"] == "noul":
                         probability = 0.05 if is_remote else 0.95
                         answers[question_key] = {

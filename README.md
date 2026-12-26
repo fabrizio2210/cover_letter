@@ -2,7 +2,7 @@
 
 > **Autonomous AI Job Strategist, Multi-Source Job Discovery, Intelligent Match Scoring & Tailored Cover Letter Studio**
 
-The Curator is a self-hosted, multi-tenant web application designed to manage the full lifecycle of job opportunities and application materials. It discovers relevant job openings across multiple platforms, ranks them against user-defined weighted preferences using fine-tuned local LLMs, and drafts highly personalized, vetted cover letters using generative AI.
+The Curator is a self-hosted, multi-tenant web application designed to manage the full lifecycle of job opportunities and application materials. It discovers relevant job openings across multiple platforms, ranks them against user-defined weighted preferences using the Gemini Decisions API, and drafts highly personalized, vetted cover letters using generative AI.
 
 The system is architected as a distributed microservice stack running in containerized environments (Docker Swarm on ARM64 Raspberry Pi nodes in production, Docker Compose locally) with a Go REST API, an Angular 20 SPA frontend, Python asynchronous workers, a MongoDB replica set, and high-availability Redis Sentinel clusters.
 
@@ -16,7 +16,7 @@ The system is architected as a distributed microservice stack running in contain
 - [Prerequisites](#prerequisites)
 - [Local Development Setup](#local-development-setup)
 - [Testing & Quality Verification](#testing--quality-verification)
-- [AI Scorer: Fine-Tuning & Model Packaging](#ai-scorer-fine-tuning--model-packaging)
+- [AI Scorer: Gemini Decisions API](#ai-scorer-gemini-decisions-api)
 - [Production Deployment](#production-deployment)
 - [Specifications & Contract Index](#specifications--contract-index)
 
@@ -32,10 +32,10 @@ The system is architected as a distributed microservice stack running in contain
   - **Direct ATS Extraction**: Automated extraction from Greenhouse, Lever, and Ashby APIs.
 - **Automated Entity Linking & Deduplication**: Discovered job postings automatically resolve or create company entities, associate sector classifications, detect stale/retired postings, and maintain clean canonical records.
 
-### 2. Local AI Job Scoring & Ranking
-- **Privacy-Preserving Local Inference**: Evaluates job descriptions locally via Ollama without leaking applicant preference criteria to external APIs.
-- **Fine-Tuned Specialized Models**: Leverages custom-trained, quantized models (e.g. Qwen 2.5) optimized for strict JSON output and criteria evaluation.
-- **Evidence Extraction & Snippet Reranking**: Utilizes location normalization, query expansion, and BM25 / cross-encoder snippet retrieval to provide concise, factual evidence to the LLM.
+### 2. AI Job Scoring & Ranking
+- **Gemini Decisions API**: Evaluates each job description against all stale or missing enabled preferences in one batched, non-autoregressive request using `gemini-decision-2`.
+- **Structured Evidence Gating & Scoring**: Each preference uses an applicability gate (`noul`) and a 0–5 ordinal score rubric, with calibrated class probabilities decoded hierarchically.
+- **Guidance-Aware Reuse**: Only preferences whose `preference_guidance` changed are re-scored; unchanged preferences reuse stored scores and weights.
 - **Deterministic Multi-Criteria Weighting**: The AI rates individual criteria on a 0–5 scale; overall compatibility (`weighted_score`) is calculated deterministically from stored user weights to guarantee reproducibility.
 
 ### 3. Bespoke Cover Letter Studio
@@ -82,16 +82,10 @@ The system is architected as a distributed microservice stack running in contain
         v                               v                                   v
 +-------------------------------+ +-------------------------------+ +-------------------------------+
 |     Web Crawler Workers       | |       AI Scorer Worker        | |       AI Querier Worker       |
-|  - Dispatcher & Scheduler     | |  - Ollama Worker Pool         | |  - Google Gemini API          |
-|  - Source Adapters (HN, YC...) | |  - BM25 Snippet Reranking     | |  - Cover Letter Generation    |
+|  - Dispatcher & Scheduler     | |  - Gemini Decisions API       | |  - Google Gemini API          |
+|  - Source Adapters (HN, YC...) | |  - Batched Preference Scoring | |  - Cover Letter Generation    |
 |  - ATS Extract & Enrich       | |  - Deterministic Aggregation  | |  - Multi-Turn Refinement Chat |
 +-------------------------------+ +---------------+---------------+ +-------------------------------+
-                                                |
-                                                v
-                                  +-------------------------------+
-                                  |     Ollama Model Server       |
-                                  |  (Qwen 2.5 Fine-Tuned Local)  |
-                                  +-------------------------------+
 ```
 
 ### Technology Stack Summary
@@ -101,7 +95,7 @@ The system is architected as a distributed microservice stack running in contain
 | **Frontend** | Angular 20, TypeScript, Tailwind CSS, Material Design 3 Tokens, Material Symbols |
 | **Backend API** | Go 1.25, Gin-Gonic, JWT (HS256), `go-redis`, official MongoDB Go driver |
 | **Data Contracts**| Protocol Buffers (`common.proto`) compiled to Go (`common.pb.go`) and Python (`common_pb2.py`) |
-| **AI Workers** | Python 3.12, `google-generativeai`, `ollama`, `fastembed`, `beautifulsoup4`, `requests` |
+| **AI Workers** | Python 3.12, `httpx`, `google-generativeai`, `beautifulsoup4`, `requests` |
 | **Data & Cache** | MongoDB 4.4+ (Replica Set), Redis 7.4 (3-node Sentinel deployment) |
 | **Routing / Edge**| Traefik Reverse Proxy (Docker Provider, SSL, Dashboard) |
 | **Infrastructure**| Docker Swarm (Production on ARM64 Raspberry Pi 4), Docker Compose (Local Dev) |
@@ -115,15 +109,11 @@ cover_letter/
 ├── checkpoints/              # Checkpoints for trained cross-encoder / scorer models
 ├── docker/
 │   ├── lib/                  # Local development stack (stack-dev.yml, helper scripts)
-│   ├── ollama/               # Ollama Dockerfiles & model packaging runbooks
 │   ├── prod/                 # Production Docker Swarm stack (stack.yml, Mongo runbook)
 │   └── x86_64/               # Service Dockerfiles (API, Frontend, Workers, Crawlers)
 ├── docs/                     # Developer workflows, runbooks, architecture specs
 ├── scripts/                  # Test gate, model evaluation, and CI automation scripts
-│   ├── test-gate.sh          # Pre-commit and CI test runner (fast & full modes)
-│   ├── eval-scorer.sh        # Scorer regression evaluation script
-│   ├── publish-ollama-model.sh # OCI model-store publisher
-│   └── smoke-ollama-image.sh # Ollama container health and validation test
+│   └── test-gate.sh          # Pre-commit and CI test runner (fast & full modes)
 ├── src/
 │   ├── go/                   # Go REST API backend
 │   │   ├── cmd/api/          # API entrypoint, routers, domain handlers, and specs
@@ -131,7 +121,7 @@ cover_letter/
 │   ├── js/coverletter-frontend/ # Angular 20 SPA application
 │   └── python/               # Asynchronous worker services
 │       ├── ai_querier/       # Gemini-based cover letter generator & refiner
-│       ├── ai_scorer/        # Ollama-based preference scoring, evals & training pipeline
+│       ├── ai_scorer/        # Gemini Decisions preference scoring, evals & training pipeline
 │       └── web_crawler/      # Dispatcher, scheduler, source crawlers & enrichers
 ├── tests/                    # End-to-end integration and unit tests
 │   └── e2e/                  # Containerized E2E test suites
@@ -210,7 +200,7 @@ cd ../../..
 
 ### 4. Launch the Local Development Stack
 
-Run the automated dev stack launcher, which builds the local images (including the Ollama runtime) and starts Docker Compose:
+Run the automated dev stack launcher, which builds the local images and starts Docker Compose:
 
 ```bash
 ./docker/lib/createLocalDevStack.sh
@@ -232,7 +222,6 @@ docker compose --env-file ~/.docker/coverletter-dev.env -f docker/lib/stack-dev.
 | **Direct API** | `http://localhost:8080/` | Go Gin API Port |
 | **Traefik Dashboard** | `http://localhost:8888/dashboard/` | Proxy and routing monitoring |
 | **Mongo Express** | `http://localhost:8081/` | Web GUI for MongoDB |
-| **Ollama Service** | `http://localhost:11434/` | Local LLM inference server |
 
 ---
 
@@ -275,7 +264,7 @@ bash tests/e2e/run_e2e_suites.sh start_crawl
 
 Available E2E suites:
 - `coverletter`: Tests cover letter generation and Gemini prompt workflows.
-- `ai_scorer`: Tests preference scoring against the local Ollama service.
+- `ai_scorer`: Tests preference scoring in deterministic test mode against real MongoDB and Redis.
 - `start_crawl`: Tests identity-scoped crawler triggers, queue dispatch, and progress reporting.
 - `ai_scorer_crawler`: Tests end-to-end integration between crawler outputs and scoring queue.
 - `workflow1`: Tests multi-crawler fanout, ATS extraction, and enrichment.
@@ -283,44 +272,11 @@ Available E2E suites:
 
 ---
 
-## AI Scorer: Fine-Tuning & Model Packaging
+## AI Scorer: Gemini Decisions API
 
-The scoring engine relies on a local Ollama model fine-tuned for structured, bias-resistant criteria evaluation.
+The production scoring worker calls the Gemini Decisions API (`POST /v1beta/decisions`, model `gemini-decision-2` by default) using `GEMINI_TOKEN` (or `GEMINI_API_KEY`). Each job is scored once with all stale or missing enabled preferences batched into a single request, and `AI_SCORER_PARALLELISM` bounds concurrent jobs. No local model server or embedding runtime is required.
 
-### Training CLI Workflows
-The `Makefile` exposes standardized training workflows:
-
-```bash
-# Verify dataset prerequisites and runtime hardware
-make training-preflight
-make training-runtime
-
-# Execute supervised fine-tuning run
-make training-train RUN_ID=2026-run1
-
-# Validate checkpoints and merge LoRA adapters
-make training-validate-checkpoints RUN_ID=2026-run1
-make training-merge RUN_ID=2026-run1
-
-# Package into GGUF and test against the evaluation gate
-make training-package RUN_ID=2026-run1 CANDIDATE_MODEL=ai-scorer-qwen25:candidate CONVERT_SCRIPT=path/to/convert.py
-make training-eval-gate RUN_ID=2026-run1 CANDIDATE_MODEL=ai-scorer-qwen25:candidate
-```
-
-### Regression Evaluation
-Evaluate a candidate model against checked-in golden evaluation datasets:
-
-```bash
-make eval-scorer CANDIDATE_MODEL=ai-scorer-qwen25:candidate
-```
-
-### Publishing the OCI Model Store
-Promoted Ollama models are distributed as data-only OCI images so production nodes (Raspberry Pis) do not compile or download models over the public internet during deployment:
-
-```bash
-bash scripts/publish-ollama-model.sh
-```
-The script outputs an immutable digest (`@sha256:...`) which is committed into `CICD.sh` and `docker/lib/createLocalDevStack.sh`.
+The offline benchmark and hierarchical decoding tools live under `src/python/ai_scorer/evals/decision_model/` (see its README). Historical training and evaluation code/artifacts remain under `src/python/ai_scorer/training/` for reference only.
 
 ---
 
@@ -341,12 +297,10 @@ Production runs on a 3-node Docker Swarm cluster of Raspberry Pi 4 boards (`rasp
 
 ### Deployment Pipeline (`CICD.sh`)
 Deployments are managed by `CICD.sh`, which:
-1. Validates the immutable Ollama model store image.
-2. Builds candidate images for all services.
-3. Performs a smoke test against the Ollama runtime.
-4. Executes the full test suite (`scripts/test-gate.sh --mode full`).
-5. Promotes candidate images to the target deployment tags upon passing all gates.
-6. Deploys the stack via `docker stack deploy -c docker/prod/stack.yml coverletter`.
+1. Builds candidate images for all services (including `coverletter-ai-scorer`).
+2. Executes the full test suite (`scripts/test-gate.sh --mode full`).
+3. Promotes candidate images to the target deployment tags upon passing all gates.
+4. Deploys the stack via `docker stack deploy -c docker/prod/stack.yml coverletter`.
 
 ---
 
@@ -368,10 +322,10 @@ Every domain and service in this repository follows strict contracts to prevent 
 | └── Recipients Domain | [`src/go/cmd/api/domains/recipients/SPEC.md`](src/go/cmd/api/domains/recipients/SPEC.md) |
 | **Frontend Application** | [`src/js/coverletter-frontend/src/app/SPEC.md`](src/js/coverletter-frontend/src/app/SPEC.md) |
 | **AI Querier (Gemini)** | [`src/python/ai_querier/SPEC.md`](src/python/ai_querier/SPEC.md) |
-| **AI Scorer (Ollama)** | [`src/python/ai_scorer/SPEC.md`](src/python/ai_scorer/SPEC.md) |
+| **AI Scorer (Gemini Decisions)** | [`src/python/ai_scorer/SPEC.md`](src/python/ai_scorer/SPEC.md) |
 | **Web Crawler & Workers**| [`src/python/web_crawler/SPEC.md`](src/python/web_crawler/SPEC.md) |
 | ├── Crawler Dispatcher | [`src/python/web_crawler/dispatcher/SPEC.md`](src/python/web_crawler/dispatcher/SPEC.md) |
 | └── Crawler Scheduler | [`src/python/web_crawler/scheduler/SPEC.md`](src/python/web_crawler/scheduler/SPEC.md) |
 | **Canonical Data Schema** | [`src/go/internal/proto/common/common.proto`](src/go/internal/proto/common/common.proto) |
-| **Production Runbooks** | [`docker/prod/README.md`](docker/prod/README.md) & [`docker/ollama/README.md`](docker/ollama/README.md) |
+| **Production Runbooks** | [`docker/prod/README.md`](docker/prod/README.md) |
 | **Developer Test Cycle**| [`docs/developer-cycle.md`](docs/developer-cycle.md) |
