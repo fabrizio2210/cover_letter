@@ -23,6 +23,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -1535,6 +1536,19 @@ func StreamJobUpdates(c *gin.Context) {
 	}
 }
 
+func decodeJobUpdateEvent(payload []byte) (*models.JobUpdateEvent, error) {
+	event := &models.JobUpdateEvent{}
+	if err := protojson.Unmarshal(payload, event); err == nil {
+		return event, nil
+	}
+
+	event = &models.JobUpdateEvent{}
+	if err := json.Unmarshal(payload, event); err != nil {
+		return nil, err
+	}
+	return event, nil
+}
+
 func ensureJobUpdateBridge() {
 	jobUpdateHub_.bridgeOnce.Do(func() {
 		go func() {
@@ -1546,12 +1560,12 @@ func ensureJobUpdateBridge() {
 
 				channel, closeFn := subscribeChannel(context.Background(), channelName)
 				for message := range channel {
-					var event models.JobUpdateEvent
-					if err := json.Unmarshal([]byte(message.Payload), &event); err != nil {
+					event, err := decodeJobUpdateEvent([]byte(message.Payload))
+					if err != nil {
 						log.Printf("failed to decode job update event: %v", err)
 						continue
 					}
-					jobUpdateHub_.publish(&event)
+					jobUpdateHub_.publish(event)
 				}
 
 				if closeFn != nil {

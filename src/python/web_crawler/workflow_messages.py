@@ -128,5 +128,11 @@ def parse_job_retire_event(raw_payload: str) -> common_pb2.JobRetireEvent:
 
 def job_update_event_to_json(payload: common_pb2.JobUpdateEvent) -> str:
     """Serialize a JobUpdateEvent to a JSON string for publishing to Redis."""
-    wire = MessageToDict(payload, preserving_proto_field_name=True)
+    wire: dict[str, Any] = {
+        "job_id": payload.job_id,
+        "workflow_id": payload.workflow_id,
+        "workflow_run_id": payload.workflow_run_id,
+    }
+    if payload.HasField("emitted_at"):
+        wire["emitted_at"] = _timestamp_to_wire_dict(payload.emitted_at)
     return json.dumps(wire)

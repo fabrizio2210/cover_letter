@@ -1667,6 +1667,43 @@ func TestJobUpdateHub_SubscribePublishAndUnsubscribe(t *testing.T) {
 	}
 }
 
+func TestDecodeJobUpdateEvent_AcceptsWireTimestampAndRFC3339(t *testing.T) {
+	cases := []struct {
+		name    string
+		payload string
+	}{
+		{
+			name:    "seconds_nanos_object",
+			payload: `{"job_id":"job-1","workflow_id":"enrichment_retiring_jobs","workflow_run_id":"run-1","emitted_at":{"seconds":1798398482,"nanos":123000000}}`,
+		},
+		{
+			name:    "rfc3339_string",
+			payload: `{"job_id":"job-1","workflow_id":"enrichment_retiring_jobs","workflow_run_id":"run-1","emitted_at":"2026-12-27T19:08:02.123Z"}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			event, err := decodeJobUpdateEvent([]byte(tc.payload))
+			if err != nil {
+				t.Fatalf("decodeJobUpdateEvent: %v", err)
+			}
+			if event.GetJobId() != "job-1" {
+				t.Fatalf("expected job id job-1, got %q", event.GetJobId())
+			}
+			if event.GetWorkflowId() != "enrichment_retiring_jobs" {
+				t.Fatalf("expected workflow id enrichment_retiring_jobs, got %q", event.GetWorkflowId())
+			}
+			if event.GetWorkflowRunId() != "run-1" {
+				t.Fatalf("expected workflow run id run-1, got %q", event.GetWorkflowRunId())
+			}
+			if event.GetEmittedAt() == nil {
+				t.Fatal("expected emitted_at to be populated")
+			}
+		})
+	}
+}
+
 func TestSetProviders_NilNoop(t *testing.T) {
 	origMongo := getMongoClient
 	origQueue := queuePush
