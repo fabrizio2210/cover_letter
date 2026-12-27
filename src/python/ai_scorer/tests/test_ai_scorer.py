@@ -17,6 +17,7 @@ from src.python.ai_scorer.ai_scorer import (
     build_preference_score_doc,
     build_redis_client,
     compute_and_persist_aggregate,
+    estimate_identity_scoring_backlog,
     normalize_description_markdown,
     now_timestamp_dict,
     parse_object_id,
@@ -611,6 +612,154 @@ class AiScorerUnitTests(unittest.TestCase):
         self.assertEqual(provider.calls, [])
         stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
         self.assertEqual(stored.get("scoring_status"), "skipped")
+
+    def test_process_scoring_job_skips_closed_job_without_provider_call(self):
+        jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()
+        jobs.docs[0]["is_open"] = False
+        provider = FakeDecisionsProvider()
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="ch",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+        )
+
+        self.assertEqual(provider.calls, [])
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        self.assertEqual(stored.get("scoring_status"), "skipped")
+        self.assertEqual(stored.get("preference_scores"), [])
+
+    def test_process_scoring_job_preserves_existing_scores_for_closed_job(self):
+        existing_scores = [
+            {
+                "preference_key": "remote",
+                "preference_guidance": "Remote",
+                "preference_weight": 2.0,
+                "score": 5,
+                "score_available": True,
+                "scored_at": {"seconds": 100, "nanos": 0},
+            },
+        ]
+        jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture(
+            score_docs=[
+                {
+                    "job_id": "",
+                    "identity_id": "",
+                    "scoring_status": "scored",
+                    "preference_scores": existing_scores,
+                    "weighted_score": 5.0,
+                    "weighted_score_available": True,
+                },
+            ],
+        )
+        jobs.docs[0]["is_open"] = False
+        score_docs.docs[0]["job_id"] = str(job_id)
+        score_docs.docs[0]["identity_id"] = str(identity_id)
+        provider = FakeDecisionsProvider()
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="ch",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+        )
+
+        self.assertEqual(provider.calls, [])
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        self.assertEqual(stored.get("scoring_status"), "scored")
+        self.assertEqual(stored.get("preference_scores"), existing_scores)
+        self.assertEqual(stored.get("weighted_score"), 5.0)
+
+    def test_process_scoring_job_marks_empty_queued_closed_job_skipped(self):
+        jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()
+        jobs.docs[0]["is_open"] = False
+        score_docs.docs.append(
+            {
+                "job_id": str(job_id),
+                "identity_id": str(identity_id),
+                "scoring_status": "queued",
+                "preference_scores": [],
+                "weighted_score_available": False,
+            }
+        )
+        provider = FakeDecisionsProvider()
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="ch",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+        )
+
+        self.assertEqual(provider.calls, [])
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        self.assertEqual(stored.get("scoring_status"), "skipped")
+
+    def test_process_scoring_job_scores_job_when_is_open_missing_or_true(self):
+        for is_open in (None, True):
+            with self.subTest(is_open=is_open):
+                jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()
+                if is_open is not None:
+                    jobs.docs[0]["is_open"] = is_open
+                provider = FakeDecisionsProvider()
+
+                process_scoring_job(
+                    job_id=str(job_id),
+                    job_descriptions_col=jobs,
+                    companies_col=companies,
+                    identities_col=identities,
+                    job_preference_scores_col=score_docs,
+                    redis_client=FakeRedisClient(),
+                    scoring_progress_channel="ch",
+                    scoring_run_manager=manager,
+                    decision_provider=provider,
+                    test_mode=False,
+                    identity_id=str(identity_id),
+                )
+
+                self.assertEqual(len(provider.calls), 1)
+                stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+                self.assertEqual(stored.get("scoring_status"), "scored")
+
+    def test_estimate_identity_scoring_backlog_excludes_closed_jobs(self):
+        jobs, companies, identities, score_docs, _, _, _ = self._scoring_fixture()
+        field_id = ObjectId()
+        companies.docs[0]["field"] = field_id
+        identity_doc = identities.docs[0]
+        identity_doc["field"] = field_id
+
+        self.assertEqual(
+            estimate_identity_scoring_backlog(jobs, companies, score_docs, identity_doc),
+            1,
+        )
+
+        jobs.docs[0]["is_open"] = False
+        self.assertEqual(
+            estimate_identity_scoring_backlog(jobs, companies, score_docs, identity_doc),
+            0,
+        )
 
     def test_process_scoring_job_records_skipped_for_unknown_identity(self):
         jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()

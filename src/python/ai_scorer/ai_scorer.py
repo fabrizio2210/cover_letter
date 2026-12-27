@@ -189,6 +189,8 @@ def estimate_identity_scoring_backlog(job_descriptions_col, companies_col, job_p
     )
 
     for job_doc in jobs_cursor:
+        if job_doc.get("is_open") is False:
+            continue
         job_id = to_string_id(job_doc.get("_id"))
         if not job_id:
             continue
@@ -924,6 +926,48 @@ def process_scoring_job(
                 )
             except Exception as exc:
                 print(f"warn: Failed to publish scoring progress start event: {exc}")
+
+    if job_doc and job_doc.get("is_open") is False:
+        job_id_str = get_message_id(job_doc)
+        identity_id_str = (
+            get_message_id(identity_doc) if identity_doc else str(identity_id or "")
+        )
+        existing_doc = None
+        if job_id_str and identity_id_str:
+            existing_doc = job_preference_scores_col.find_one(
+                {"job_id": job_id_str, "identity_id": identity_id_str}
+            )
+        preserved_existing_scores = bool(
+            existing_doc and existing_doc.get("preference_scores")
+        )
+        if identity_id_str and not preserved_existing_scores:
+            upsert_identity_score_doc(
+                job_preference_scores_col,
+                job_id_str,
+                identity_id_str,
+                status=common_pb2.SCORING_STATUS_SKIPPED,
+                preference_scores=[],
+                weighted_score_available=False,
+            )
+        print(
+            "warn: Skipping job scoring due to closed job: "
+            + safe_json_dump(
+                {
+                    "job_id": job_id_str,
+                    "identity_id": identity_id_str,
+                    "reason": "job_closed",
+                    "preserved_existing_scores": preserved_existing_scores,
+                }
+            )
+        )
+        _publish_run_progress(
+            redis_client,
+            scoring_progress_channel,
+            scoring_run_manager,
+            identity_doc,
+            scoring_state,
+        )
+        return
 
     if error in {"company_not_found", "identity_not_found", "no_enabled_preferences"}:
         if identity_doc:
