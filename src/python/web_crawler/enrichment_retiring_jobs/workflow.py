@@ -8,6 +8,7 @@ import requests
 from bson import ObjectId
 from bson.errors import InvalidId
 
+from src.python.ai_scorer.top_jobs import remove_job_from_all_user_top_lists
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.models import WorkflowResult
 
@@ -106,4 +107,25 @@ def run_enrichment_retiring_jobs(
             result.deleted_count += 1
             logger.debug("enrichment_retiring_jobs: deleted expired job %s", job_id)
 
+    if result.updated_count > 0 or result.deleted_count > 0:
+        _remove_job_from_user_top_lists(database, job_id)
+
     return result
+
+
+def _remove_job_from_user_top_lists(database, job_id: str) -> None:
+    client = getattr(database, "client", None)
+    if client is None:
+        return
+    try:
+        remove_job_from_all_user_top_lists(
+            client,
+            job_id,
+            log=logger.warning,
+        )
+    except Exception as exc:
+        logger.warning(
+            "enrichment_retiring_jobs: failed to remove job %s from user top lists: %s",
+            job_id,
+            exc,
+        )

@@ -206,6 +206,46 @@ class EnrichmentRetiringJobsTests(unittest.TestCase):
         self.assertEqual(result.deleted_count, 0)
         self.assertEqual(len(jobs.docs), 1)
 
+    def test_marking_job_closed_removes_it_from_user_top_lists(self):
+        job = self._make_job()
+        jobs = FakeCollection([job])
+
+        class TopListCollection:
+            def __init__(self, docs):
+                self.docs = docs
+
+            def update_many(self, filter_doc, update_doc):
+                job_id = filter_doc["job_ids"]
+                for doc in self.docs:
+                    doc["job_ids"] = [item for item in doc["job_ids"] if item != job_id]
+
+        top_collection = TopListCollection(
+            [{"identity_id": "ident-1", "job_ids": [str(job["_id"]), "other"]}]
+        )
+        user_db = {"top-job-lists": top_collection}
+
+        class FakeClient:
+            def list_database_names(self):
+                return ["cover_letter_user1", "cover_letter_global"]
+
+            def __getitem__(self, name):
+                if name == "cover_letter_user1":
+                    return user_db
+                return {}
+
+        database = FakeDatabase({"job-descriptions": jobs})
+        database.client = FakeClient()
+
+        with patch("requests.Session") as mock_session_cls:
+            mock_session = MagicMock()
+            mock_session.head.return_value = FakeResponse(404)
+            mock_session_cls.return_value = mock_session
+
+            result = run_enrichment_retiring_jobs(database, self.config, str(job["_id"]))
+
+        self.assertEqual(result.updated_count, 1)
+        self.assertEqual(top_collection.docs[0]["job_ids"], ["other"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,15 @@ from .decision_api.types import (
     PreferenceCase,
 )
 from .description_normalization import normalize_description_markdown
+from .top_jobs import (
+    DEFAULT_TOP_JOBS_LIMIT,
+    TOP_JOB_LISTS_COLLECTION,
+    TOP_JOBS_LIMIT_ENV,
+    ensure_top_job_list_indexes,
+    get_top_job_lists_collection,
+    rebuild_top_job_list,
+    resolve_top_jobs_limit,
+)
 
 
 _SCORING_STATUS_BSON: dict[int, str] = {
@@ -869,6 +878,33 @@ def _publish_run_progress(
         print(f"warn: Failed to publish scoring progress update: {exc}")
 
 
+def _refresh_top_job_list(
+    job_preference_scores_col,
+    job_descriptions_col,
+    identity_id,
+    limit=DEFAULT_TOP_JOBS_LIMIT,
+):
+    identity_id = str(identity_id or "")
+    if not identity_id:
+        return
+    top_job_lists_col = get_top_job_lists_collection(job_preference_scores_col)
+    if top_job_lists_col is None:
+        return
+    try:
+        rebuild_top_job_list(
+            top_job_lists_col,
+            job_descriptions_col,
+            job_preference_scores_col,
+            identity_id,
+            limit=limit or DEFAULT_TOP_JOBS_LIMIT,
+        )
+    except Exception as exc:
+        print(
+            f"warn: Failed to refresh top job list for identity '{identity_id}': "
+            f"{type(exc).__name__}: {exc}"
+        )
+
+
 def process_scoring_job(
     job_id,
     job_descriptions_col,
@@ -883,6 +919,7 @@ def process_scoring_job(
     identity_id=None,
     na_threshold=DEFAULT_AI_SCORER_NA_THRESHOLD,
     max_description_chars=None,
+    top_jobs_limit=DEFAULT_TOP_JOBS_LIMIT,
     **kwargs,
 ):
     if decision_provider is None:
@@ -967,6 +1004,12 @@ def process_scoring_job(
             identity_doc,
             scoring_state,
         )
+        _refresh_top_job_list(
+            job_preference_scores_col,
+            job_descriptions_col,
+            identity_id_str,
+            limit=top_jobs_limit,
+        )
         return
 
     if error in {"company_not_found", "identity_not_found", "no_enabled_preferences"}:
@@ -1005,6 +1048,12 @@ def process_scoring_job(
             identity_doc,
             scoring_state,
         )
+        _refresh_top_job_list(
+            job_preference_scores_col,
+            job_descriptions_col,
+            get_message_id(identity_doc) if identity_doc else str(identity_id or ""),
+            limit=top_jobs_limit,
+        )
         return
 
     job_proto = job_proto_from_doc(job_doc)
@@ -1027,6 +1076,12 @@ def process_scoring_job(
             scoring_run_manager,
             identity_doc,
             scoring_state,
+        )
+        _refresh_top_job_list(
+            job_preference_scores_col,
+            job_descriptions_col,
+            get_message_id(identity_proto),
+            limit=top_jobs_limit,
         )
         return
 
@@ -1052,6 +1107,12 @@ def process_scoring_job(
             scoring_run_manager,
             identity_doc,
             scoring_state,
+        )
+        _refresh_top_job_list(
+            job_preference_scores_col,
+            job_descriptions_col,
+            identity_id_str,
+            limit=top_jobs_limit,
         )
         return
 
@@ -1187,6 +1248,13 @@ def process_scoring_job(
             identity_proto,
         )
 
+        _refresh_top_job_list(
+            job_preference_scores_col,
+            job_descriptions_col,
+            identity_id_str,
+            limit=top_jobs_limit,
+        )
+
         _publish_run_progress(
             redis_client,
             scoring_progress_channel,
@@ -1213,6 +1281,12 @@ def process_scoring_job(
             identity_doc,
             scoring_state,
             failure_reason="job_failed",
+        )
+        _refresh_top_job_list(
+            job_preference_scores_col,
+            job_descriptions_col,
+            get_message_id(identity_proto),
+            limit=top_jobs_limit,
         )
         error_text = str(exc)
         if len(error_text) > 500:
@@ -1350,6 +1424,7 @@ def scoring_worker_loop(
 
             with user_managers_lock:
                 if user_id not in user_managers:
+                    ensure_top_job_list_indexes(user_db[TOP_JOB_LISTS_COLLECTION])
                     user_managers[user_id] = ScoringRunManager(
                         global_db["job-descriptions"],
                         global_db["companies"],
@@ -1373,6 +1448,7 @@ def scoring_worker_loop(
                     identity_id=identity_id,
                     na_threshold=scoring_config.get("na_threshold", DEFAULT_AI_SCORER_NA_THRESHOLD),
                     max_description_chars=scoring_config.get("max_description_chars"),
+                    top_jobs_limit=scoring_config.get("top_jobs_limit", DEFAULT_TOP_JOBS_LIMIT),
                 )
             except Exception as exc:
                 print(
@@ -1427,6 +1503,7 @@ def main():
         or DEFAULT_DECISIONS_PATH
     )
     worker_pool_size = parse_worker_pool_size(environ.get("AI_SCORER_PARALLELISM", "1"))
+    top_jobs_limit = resolve_top_jobs_limit(environ.get(TOP_JOBS_LIMIT_ENV))
 
     scoring_config = {
         "test_mode": test_mode,
@@ -1438,6 +1515,7 @@ def main():
         "max_retries": max_retries,
         "na_threshold": na_threshold,
         "max_description_chars": max_description_chars,
+        "top_jobs_limit": top_jobs_limit,
     }
 
     client = build_mongo_client(mongo_uri)
@@ -1478,6 +1556,7 @@ def main():
     print(f"info: Gemini Decisions model = {model}")
     print(f"info: AI_SCORER_NA_THRESHOLD = {na_threshold}")
     print(f"info: AI_SCORER_PARALLELISM (worker pool size) = {worker_pool_size}")
+    print(f"info: TOP_JOBS_LIMIT = {top_jobs_limit}")
 
     try:
         while True:

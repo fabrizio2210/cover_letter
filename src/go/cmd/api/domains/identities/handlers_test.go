@@ -1009,8 +1009,8 @@ func TestUpdateIdentityPreferences_GuidanceChanged_DropsStaleScoredEntry(t *test
 			"preference_scores": bson.A{
 				bson.M{"preference_key": "remote", "preference_guidance": "Old guidance", "preference_weight": float64(1), "score": int32(4)},
 			},
-			"weighted_score":  float64(4),
-			"scoring_status":  "scored",
+			"weighted_score": float64(4),
+			"scoring_status": "scored",
 		}}},
 		updateResult: &mongo.UpdateResult{MatchedCount: 1, ModifiedCount: 1},
 	}
@@ -1501,5 +1501,167 @@ func TestUpdateIdentityPreferences_ScoreDocUpdateError(t *testing.T) {
 	payload := decodeResponseMap(t, rec.Body.Bytes())
 	if payload["error"] != "Failed to update score document" {
 		t.Fatalf("unexpected error: %#v", payload)
+	}
+}
+
+func TestRefreshIdentityTopJobList_OrderingAndEligibility(t *testing.T) {
+	identityID := primitive.NewObjectID().Hex()
+	jobA := primitive.NewObjectID()
+	jobB := primitive.NewObjectID()
+	jobClosed := primitive.NewObjectID()
+	jobSkipped := primitive.NewObjectID()
+	jobUnavailable := primitive.NewObjectID()
+	jobMissing := primitive.NewObjectID()
+
+	scoreCol := &fakeMongoCollection{cursor: &fakeMongoCursor{docs: []bson.M{
+		{
+			"job_id":                   jobA.Hex(),
+			"identity_id":              identityID,
+			"scoring_status":           "scored",
+			"weighted_score":           float64(4),
+			"weighted_score_available": true,
+			"preference_scores": bson.A{
+				bson.M{"preference_key": "a", "score": int32(4), "score_available": true},
+			},
+		},
+		{
+			"job_id":                   jobB.Hex(),
+			"identity_id":              identityID,
+			"scoring_status":           "scored",
+			"weighted_score":           float64(4),
+			"weighted_score_available": true,
+			"preference_scores": bson.A{
+				bson.M{"preference_key": "a", "score": int32(4), "score_available": true},
+				bson.M{"preference_key": "b", "score": int32(4), "score_available": true},
+			},
+		},
+		{
+			"job_id":                   jobClosed.Hex(),
+			"identity_id":              identityID,
+			"scoring_status":           "scored",
+			"weighted_score":           float64(5),
+			"weighted_score_available": true,
+			"preference_scores": bson.A{
+				bson.M{"preference_key": "a", "score": int32(5), "score_available": true},
+			},
+		},
+		{
+			"job_id":                   jobSkipped.Hex(),
+			"identity_id":              identityID,
+			"scoring_status":           "skipped",
+			"weighted_score":           float64(5),
+			"weighted_score_available": true,
+		},
+		{
+			"job_id":                   jobUnavailable.Hex(),
+			"identity_id":              identityID,
+			"scoring_status":           "scored",
+			"weighted_score":           float64(5),
+			"weighted_score_available": false,
+		},
+		{
+			"job_id":                   jobMissing.Hex(),
+			"identity_id":              identityID,
+			"scoring_status":           "scored",
+			"weighted_score":           float64(5),
+			"weighted_score_available": true,
+		},
+		{
+			"job_id":                   primitive.NewObjectID().Hex(),
+			"identity_id":              "other-identity",
+			"scoring_status":           "scored",
+			"weighted_score":           float64(5),
+			"weighted_score_available": true,
+		},
+	}}}
+
+	jobCol := &fakeMongoCollection{cursor: &fakeMongoCursor{docs: []bson.M{
+		{"_id": jobA, "updated_at": bson.M{"seconds": int64(100), "nanos": int32(0)}},
+		{"_id": jobB, "updated_at": bson.M{"seconds": int64(100), "nanos": int32(0)}},
+		{"_id": jobClosed, "updated_at": bson.M{"seconds": int64(500), "nanos": int32(0)}, "is_open": false},
+		{"_id": jobSkipped, "updated_at": bson.M{"seconds": int64(100), "nanos": int32(0)}},
+		{"_id": jobUnavailable, "updated_at": bson.M{"seconds": int64(100), "nanos": int32(0)}},
+	}}}
+	topLists := &fakeMongoCollection{}
+	withFakeMongoMultiCollection(t, map[string]MongoCollectionIface{
+		"job-preference-scores": scoreCol,
+		"job-descriptions":      jobCol,
+		"top-job-lists":         topLists,
+	})
+
+	if err := refreshIdentityTopJobList(&fakeMongoClient{db: &fakeMongoDatabase{collections: map[string]MongoCollectionIface{
+		"job-preference-scores": scoreCol,
+		"job-descriptions":      jobCol,
+		"top-job-lists":         topLists,
+	}}}, "user-1", identityID); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	insertDoc, ok := topLists.insertDoc.(bson.M)
+	if !ok {
+		t.Fatalf("expected top list insert doc, got %T", topLists.insertDoc)
+	}
+	jobIDs, ok := insertDoc["job_ids"].([]string)
+	if !ok {
+		t.Fatalf("expected []string job_ids, got %T", insertDoc["job_ids"])
+	}
+	if len(jobIDs) != 2 || jobIDs[0] != jobB.Hex() || jobIDs[1] != jobA.Hex() {
+		t.Fatalf("expected ordered eligible job ids [B, A], got %#v", jobIDs)
+	}
+	if insertDoc["version"] != int64(1) {
+		t.Fatalf("expected initial version=1, got %#v", insertDoc["version"])
+	}
+}
+
+func TestRefreshIdentityTopJobList_UpdatesExistingWithVersion(t *testing.T) {
+	identityID := primitive.NewObjectID().Hex()
+	jobID := primitive.NewObjectID()
+	scoreCol := &fakeMongoCollection{cursor: &fakeMongoCursor{docs: []bson.M{{
+		"job_id":                   jobID.Hex(),
+		"identity_id":              identityID,
+		"scoring_status":           "scored",
+		"weighted_score":           float64(4.5),
+		"weighted_score_available": true,
+		"preference_scores": bson.A{
+			bson.M{"preference_key": "a", "score": int32(4), "score_available": true},
+		},
+	}}}}
+	jobCol := &fakeMongoCollection{cursor: &fakeMongoCursor{docs: []bson.M{{
+		"_id":        jobID,
+		"updated_at": bson.M{"seconds": int64(100), "nanos": int32(0)},
+	}}}}
+	topLists := &fakeMongoCollection{
+		singleResult: &fakeMongoSingleResult{doc: bson.M{
+			"identity_id": identityID,
+			"job_ids":     bson.A{},
+			"version":     int64(2),
+		}},
+		updateResult: &mongo.UpdateResult{MatchedCount: 1, ModifiedCount: 1},
+	}
+	client := &fakeMongoClient{db: &fakeMongoDatabase{collections: map[string]MongoCollectionIface{
+		"job-preference-scores": scoreCol,
+		"job-descriptions":      jobCol,
+		"top-job-lists":         topLists,
+	}}}
+
+	if err := refreshIdentityTopJobList(client, "user-1", identityID); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	filterDoc, ok := topLists.updateFilter.(bson.M)
+	if !ok || filterDoc["identity_id"] != identityID || filterDoc["version"] != int64(2) {
+		t.Fatalf("expected versioned update filter, got %#v", topLists.updateFilter)
+	}
+	updateDoc, ok := topLists.updateDoc.(bson.M)
+	if !ok {
+		t.Fatalf("expected update doc, got %T", topLists.updateDoc)
+	}
+	setDoc := updateDoc["$set"].(bson.M)
+	if setDoc["version"] != int64(3) {
+		t.Fatalf("expected version bumped to 3, got %#v", setDoc["version"])
+	}
+	ids := setDoc["job_ids"].([]string)
+	if len(ids) != 1 || ids[0] != jobID.Hex() {
+		t.Fatalf("expected updated job_ids=[%s], got %#v", jobID.Hex(), ids)
 	}
 }

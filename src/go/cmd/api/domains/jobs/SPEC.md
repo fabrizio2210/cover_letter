@@ -64,6 +64,23 @@ One `JobPreferenceScore` document exists per `(job_id, identity_id)` pair.
 | `score_available` | `score_available` | `boolean` | `false` means not enough information to judge this preference |
 | `scored_at` | `scored_at` | Timestamp object | `{ "seconds": <unix>, "nanos": 0 }` |
 
+### TopJobList
+
+Materialized per-identity ranked feed stored in the per-user DB collection `top-job-lists`.
+
+| JSON key | BSON key | Type | Notes |
+|---|---|---|---|
+| `identity_id` | `identity_id` | `string` | Hex ObjectID ref to `identities`; unique per collection |
+| `job_ids` | `job_ids` | `string[]` | Ordered hex job ids, capped at `TOP_JOBS_LIMIT` (default `100`) |
+| `version` | `version` | `integer` | Optimistic concurrency version, incremented on each refresh |
+| `updated_at` | `updated_at` | Timestamp object | Last refresh time |
+
+TopJobList rules:
+- Only jobs with a `job-preference-scores` doc where `scoring_status = scored` and `weighted_score_available = true`, and a `job-descriptions` doc that is not closed (`is_open != false`), are eligible.
+- Ordering matches the default score-desc sort: `weighted_score` desc, non-N/A preference count desc, job `updated_at` desc, `job_id` desc.
+- Lists are refreshed by the AI scorer after every scoring write (including skipped/failed/closed outcomes that affect eligibility), by `PUT /api/identities/:id/preferences`, and job retire/delete flows remove stale ids. Reads also ignore ids of jobs that are missing or closed.
+- An idempotent backfill populates existing data via `scripts/backfill_top_job_lists.py` (also available through `make backfill-top-job-lists`).
+
 Proto-first rule:
 - `JobDescription` and `JobPreferenceScore` should become canonical proto-backed schema once added to `common.proto`.
 
@@ -87,6 +104,12 @@ Query params:
 - `hide_closed` optional boolean, default `false`; when `true`, jobs with `is_open: false` are excluded
 - `sort_by` optional enum: `score`, `created_at`, `updated_at`, `title`, `company` (default `score`)
 - `sort_dir` optional enum: `asc`, `desc` (default `desc`)
+
+Fast path:
+- When the query represents the default identity-scoped ranked feed (`identity_id` present, no `company_id`, no `search`, `score_filter_mode=atLeast`, `score_threshold=0`, `min_preferences_met=0`, `remote_only=false`, `hide_closed=false`, `sort_by=score`, `sort_dir=desc`), the handler reads the matching `top-job-lists` document and returns the ordered open jobs for the requested page.
+- `total_count` is the number of visible entries in the (at most `TOP_JOBS_LIMIT`) materialized list; job/company data is joined only for those ids.
+- If the list document is missing (for example before backfill) or the fast path fails, the handler falls back to the full query path.
+- Any non-default filter, search, or sort parameter uses the full query path.
 
 Response `200`: paginated score-neutral jobs payload.
 
@@ -180,6 +203,9 @@ Response `200`:
 ```json
 { "message": "Job description deleted successfully" }
 ```
+
+Behavior:
+- removes the deleted job id from the caller's `top-job-lists` documents.
 
 ### POST /api/job-descriptions/:id/score
 

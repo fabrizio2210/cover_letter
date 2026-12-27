@@ -52,7 +52,7 @@ Each accepted crawl request generates a parent `run_id`. The crawler fans out mo
 
 The crawler uses two workflow kinds:
 1. crawler workflows, which discover jobs, companies, or both;
-2. enrichment workflows, which enrich a single entity (company or job). Enrichment workflows are not limited to ATS-related processing; they can be generic and operate on any entity type. For example, `enrichment_ats_enrichment` enriches company documents with ATS provider and slug metadata, while `enrichment_retiring_jobs` enriches job documents with closure state and removes stale entries.
+2. enrichment workflows, which enrich a single entity (company or job). Enrichment workflows are not limited to ATS-related processing; they can be generic and operate on any entity type. For example, `enrichment_ats_enrichment` enriches company documents with ATS provider and slug metadata, while `enrichment_retiring_jobs` enriches job documents with closure state and removes stale entries (including best-effort removal from user `top-job-lists` when a job is closed or deleted).
 
 Module naming conventions:
 - `*_worker.py`: long-lived Redis queue workers and CLI entrypoints.

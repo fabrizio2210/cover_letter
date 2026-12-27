@@ -64,6 +64,12 @@ Per-preference scoring lifecycle:
 - `weighted_score` is recomputed and persisted whenever `preference_guidance` or `preference_weight` changes;
 - when a preference is removed from an identity, matching embedded entries are removed from `preference_scores` in `job-preference-scores` by `preference_key`, then `weighted_score` is recomputed.
 
+Top-ranked job list:
+- the per-user `top-job-lists` collection stores one materialized ordered list of up to `TOP_JOBS_LIMIT` (default `100`) open, scored, score-available job ids per identity;
+- the default ranked Job Discovery feed is served from this list instead of scanning all job descriptions and scores; filtered/search/other-sort queries keep the existing full query path;
+- the list is refreshed whenever a scoring result is written, an identity preference update recomputes scores, or a job is closed/deleted;
+- an idempotent backfill (`make backfill-top-job-lists` / `scripts/backfill_top_job_lists.py`) populates lists for existing score data.
+
 Separation of concerns:
 - `roles` define discovery scope for crawler queries.
 - `preferences` define scoring criteria and weights.
@@ -111,6 +117,7 @@ Per-user database (name: `cover_letter_<sub>`, where `sub` is the user UUID from
 - `cover-letters`
 - `identities`
 - `job-preference-scores`
+- `top-job-lists`
 - `recipients`
 - `user_settings`
 - `crawls`

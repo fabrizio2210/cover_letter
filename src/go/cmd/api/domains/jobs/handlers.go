@@ -50,6 +50,7 @@ type MongoCollectionIface interface {
 	InsertOne(ctx context.Context, doc interface{}) (*mongo.InsertOneResult, error)
 	FindOne(ctx context.Context, filter interface{}) MongoSingleResultIface
 	UpdateOne(ctx context.Context, filter interface{}, update interface{}) (*mongo.UpdateResult, error)
+	UpdateMany(ctx context.Context, filter interface{}, update interface{}) (*mongo.UpdateResult, error)
 	DeleteOne(ctx context.Context, filter interface{}) (*mongo.DeleteResult, error)
 }
 
@@ -148,6 +149,10 @@ func (r *realMongoCollection) FindOne(ctx context.Context, filter interface{}) M
 
 func (r *realMongoCollection) UpdateOne(ctx context.Context, filter interface{}, update interface{}) (*mongo.UpdateResult, error) {
 	return r.col.UpdateOne(ctx, filter, update)
+}
+
+func (r *realMongoCollection) UpdateMany(ctx context.Context, filter interface{}, update interface{}) (*mongo.UpdateResult, error) {
+	return r.col.UpdateMany(ctx, filter, update)
 }
 
 func (r *realMongoCollection) DeleteOne(ctx context.Context, filter interface{}) (*mongo.DeleteResult, error) {
@@ -849,6 +854,150 @@ func jobsSortLess(left, right bson.M, scoreByJobID map[string]bson.M, sortBy str
 	}
 }
 
+func isDefaultTopJobsQuery(query jobDescriptionsQueryParams) bool {
+	return query.IdentityID != "" &&
+		query.CompanyID == "" &&
+		query.Search == "" &&
+		query.ScoreFilterMode == defaultScoreFilterMode &&
+		query.ScoreThreshold == 0 &&
+		query.MinPreferencesMet == 0 &&
+		!query.RemoteOnly &&
+		!query.HideClosed &&
+		query.SortBy == defaultJobsSortBy &&
+		query.SortDir == defaultJobsSortDir
+}
+
+func extractTopJobIDs(topDoc bson.M) []string {
+	ids := []string{}
+	switch v := topDoc["job_ids"].(type) {
+	case bson.A:
+		for _, item := range v {
+			if id, ok := item.(string); ok && strings.TrimSpace(id) != "" {
+				ids = append(ids, id)
+			}
+		}
+	case []interface{}:
+		for _, item := range v {
+			if id, ok := item.(string); ok && strings.TrimSpace(id) != "" {
+				ids = append(ids, id)
+			}
+		}
+	case []string:
+		for _, id := range v {
+			if strings.TrimSpace(id) != "" {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+func buildPaginatedJobsResponse(items []bson.M, totalCount int, page int, pageSize int) paginatedJobDescriptionsResponse {
+	totalPages := 0
+	if totalCount > 0 {
+		totalPages = int(math.Ceil(float64(totalCount) / float64(pageSize)))
+	}
+	start := (page - 1) * pageSize
+	if start > totalCount {
+		start = totalCount
+	}
+	end := start + pageSize
+	if end > totalCount {
+		end = totalCount
+	}
+	pagedItems := []bson.M{}
+	if start < end {
+		pagedItems = items[start:end]
+	}
+	return paginatedJobDescriptionsResponse{
+		Items:       pagedItems,
+		Page:        page,
+		PageSize:    pageSize,
+		TotalCount:  totalCount,
+		TotalPages:  totalPages,
+		HasNextPage: totalPages > 0 && page < totalPages,
+		HasPrevPage: totalPages > 0 && page > 1,
+	}
+}
+
+// fetchTopJobsPaginated serves the default identity-scoped ranked feed from the
+// materialized top-job-lists collection. found=false means the caller should
+// fall back to the existing full query path (for example before backfill).
+func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDescriptionsQueryParams) (paginatedJobDescriptionsResponse, bool, error) {
+	userID, _ := c.Get("userId")
+	userIDStr, _ := userID.(string)
+	if strings.TrimSpace(userIDStr) == "" {
+		return paginatedJobDescriptionsResponse{}, false, nil
+	}
+
+	dbName := db.GetDatabaseName("job-preference-scores", userIDStr)
+	topJobLists := client.Database(dbName).Collection("top-job-lists")
+	result := topJobLists.FindOne(context.Background(), bson.M{"identity_id": query.IdentityID})
+	if result == nil {
+		return paginatedJobDescriptionsResponse{}, false, nil
+	}
+
+	var topDoc bson.M
+	if err := result.Decode(&topDoc); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return paginatedJobDescriptionsResponse{}, false, nil
+		}
+		return paginatedJobDescriptionsResponse{}, false, err
+	}
+
+	jobIDs := extractTopJobIDs(topDoc)
+	if len(jobIDs) == 0 {
+		return buildPaginatedJobsResponse([]bson.M{}, 0, query.Page, query.PageSize), true, nil
+	}
+
+	objIDs := make([]primitive.ObjectID, 0, len(jobIDs))
+	for _, jobID := range jobIDs {
+		objID, err := primitive.ObjectIDFromHex(jobID)
+		if err != nil {
+			continue
+		}
+		objIDs = append(objIDs, objID)
+	}
+	if len(objIDs) == 0 {
+		return buildPaginatedJobsResponse([]bson.M{}, 0, query.Page, query.PageSize), true, nil
+	}
+
+	jobsCollection, _, _ := jobDescriptionsCollection()
+	pipeline := bson.A{
+		bson.M{"$match": bson.M{"_id": bson.M{"$in": objIDs}}},
+		bson.M{"$lookup": bson.M{"from": "companies", "localField": "company", "foreignField": "_id", "as": "companyInfo"}},
+		bson.M{"$unwind": bson.M{"path": "$companyInfo", "preserveNullAndEmptyArrays": true}},
+	}
+	cursor, err := jobsCollection.Aggregate(context.Background(), pipeline)
+	if err != nil {
+		return paginatedJobDescriptionsResponse{}, false, err
+	}
+	defer cursor.Close(context.Background())
+
+	jobsByID := make(map[string]bson.M, len(jobIDs))
+	for cursor.Next(context.Background()) {
+		var doc bson.M
+		if err := cursor.Decode(&doc); err != nil {
+			return paginatedJobDescriptionsResponse{}, false, err
+		}
+		normalized := normalizeJobDoc(doc)
+		if id := stringValue(normalized["id"]); id != "" {
+			jobsByID[id] = normalized
+		}
+	}
+
+	ordered := []bson.M{}
+	for _, jobID := range jobIDs {
+		job, ok := jobsByID[jobID]
+		if !ok || jobIsClosed(job) {
+			continue
+		}
+		ordered = append(ordered, job)
+	}
+
+	return buildPaginatedJobsResponse(ordered, len(ordered), query.Page, query.PageSize), true, nil
+}
+
 // GetJobDescriptions fetches paginated job descriptions and enriches them with company info.
 func GetJobDescriptions(c *gin.Context) {
 	query, err := parseJobDescriptionsQuery(c)
@@ -858,6 +1007,17 @@ func GetJobDescriptions(c *gin.Context) {
 	}
 
 	collection, client, _ := jobDescriptionsCollection()
+
+	if isDefaultTopJobsQuery(query) {
+		response, found, topErr := fetchTopJobsPaginated(client, c, query)
+		if topErr == nil && found {
+			c.JSON(http.StatusOK, response)
+			return
+		}
+		if topErr != nil {
+			log.Printf("GetJobDescriptions: top-job-list fast path failed, falling back: %v", topErr)
+		}
+	}
 
 	identityFieldID, err := loadIdentityFieldID(client, c, query.IdentityID)
 	if err != nil {
@@ -1182,7 +1342,7 @@ func DeleteJobDescription(c *gin.Context) {
 		return
 	}
 
-	collection, _, _ := jobDescriptionsCollection()
+	collection, client, _ := jobDescriptionsCollection()
 	result, err := collection.DeleteOne(context.Background(), bson.M{"_id": objID})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete job description"})
@@ -1191,6 +1351,19 @@ func DeleteJobDescription(c *gin.Context) {
 	if result.DeletedCount == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Job description not found"})
 		return
+	}
+
+	userID, _ := c.Get("userId")
+	userIDStr, _ := userID.(string)
+	if strings.TrimSpace(userIDStr) != "" && client != nil {
+		topLists := client.Database(db.GetDatabaseName("top-job-lists", userIDStr)).Collection("top-job-lists")
+		if _, err := topLists.UpdateMany(
+			context.Background(),
+			bson.M{"job_ids": id},
+			bson.M{"$pull": bson.M{"job_ids": id}, "$inc": bson.M{"version": 1}},
+		); err != nil {
+			log.Printf("DeleteJobDescription: failed to remove job %s from top lists: %v", id, err)
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Job description deleted successfully"})

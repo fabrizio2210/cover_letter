@@ -8,7 +8,7 @@ generate-proto:
 	# 4. Generate Python code for ai_scorer
 	protoc --plugin=protoc-gen-mypy=/usr/bin/protoc-gen-mypy --mypy_out=src/python/ai_scorer/ --python_out=src/python/ai_scorer/ --proto_path=src/go/internal/proto/common/ common.proto
 
-.PHONY: test-fast test-full install-hooks eval-scorer training-preflight training-runtime training-train training-validate-checkpoints training-merge training-package training-eval-gate
+.PHONY: test-fast test-full install-hooks eval-scorer backfill-top-job-lists training-preflight training-runtime training-train training-validate-checkpoints training-merge training-package training-eval-gate
 
 TRAINING_PYTHON ?= python3
 
@@ -24,6 +24,9 @@ install-hooks:
 
 eval-scorer:
 	bash scripts/eval-scorer.sh $(CANDIDATE_MODEL)
+
+backfill-top-job-lists:
+	PYTHONPATH=. python3 scripts/backfill_top_job_lists.py $(if $(TOP_JOBS_LIMIT),--limit $(TOP_JOBS_LIMIT),)
 
 training-preflight:
 	$(TRAINING_PYTHON) -m src.python.ai_scorer.training.cli preflight --dataset-profile $(or $(DATASET_PROFILE),keep-system)

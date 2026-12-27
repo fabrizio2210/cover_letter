@@ -7,6 +7,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
@@ -232,6 +236,10 @@ func DeleteIdentity(c *gin.Context) {
 	if result.DeletedCount == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Identity not found"})
 		return
+	}
+	topLists := client.Database(db.GetDatabaseName("top-job-lists", userIDStr)).Collection("top-job-lists")
+	if _, err := topLists.DeleteOne(context.Background(), bson.M{"identity_id": id}); err != nil {
+		log.Printf("DeleteIdentity: failed to delete top job list for identity %s: %v", id, err)
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Identity deleted successfully"})
 }
@@ -558,6 +566,7 @@ func UpdateIdentityPreferences(c *gin.Context) {
 
 		// Step 7: enqueue re-score for guidance-changed preferences.
 		if needRescore {
+
 			jobID, _ := scoreDoc["job_id"].(string)
 			log.Printf("UpdateIdentityPreferences: enqueue scoring requested for job_id=%s identity_id=%s queue=%s", jobID, id, queueName)
 			payload := map[string]string{
@@ -578,7 +587,290 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		}
 	}
 
+	if err := refreshIdentityTopJobList(client, userIDStr, id); err != nil {
+		log.Printf("UpdateIdentityPreferences: failed to refresh top job list for identity %s: %v", id, err)
+	}
+
 	c.JSON(http.StatusOK, gin.H{"message": "Identity updated successfully"})
+}
+
+func resolveTopJobsLimit() int {
+	raw := strings.TrimSpace(os.Getenv("TOP_JOBS_LIMIT"))
+	if raw == "" {
+		return 100
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return 100
+	}
+	return value
+}
+
+func topListPreferencesMetCount(scoreDoc bson.M) int {
+	switch prefs := scoreDoc["preference_scores"].(type) {
+	case bson.A:
+		count := 0
+		for _, item := range prefs {
+			entry, ok := item.(bson.M)
+			if !ok {
+				continue
+			}
+			if available, ok := entry["score_available"].(bool); ok && !available {
+				continue
+			}
+			count++
+		}
+		return count
+	case []bson.M:
+		count := 0
+		for _, entry := range prefs {
+			if available, ok := entry["score_available"].(bool); ok && !available {
+				continue
+			}
+			count++
+		}
+		return count
+	default:
+		return 0
+	}
+}
+
+func topListNumeric(value interface{}) float64 {
+	switch v := value.(type) {
+	case int:
+		return float64(v)
+	case int32:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case float32:
+		return float64(v)
+	case float64:
+		return v
+	default:
+		return 0
+	}
+}
+
+func topListTimestampSeconds(value interface{}) int64 {
+	switch v := value.(type) {
+	case bson.M:
+		return int64(topListNumeric(v["seconds"]))
+	case map[string]interface{}:
+		return int64(topListNumeric(v["seconds"]))
+	case int64:
+		return v
+	case int32:
+		return int64(v)
+	case int:
+		return int64(v)
+	default:
+		return 0
+	}
+}
+
+func refreshIdentityTopJobList(client MongoClientIface, userID string, identityID string) error {
+	if strings.TrimSpace(identityID) == "" {
+		return nil
+	}
+	dbName := db.GetDatabaseName("job-preference-scores", userID)
+	scoreCollection := client.Database(dbName).Collection("job-preference-scores")
+	topListsCollection := client.Database(dbName).Collection("top-job-lists")
+	jobCollection := client.Database(db.GetDatabaseName("job-descriptions", "")).Collection("job-descriptions")
+
+	// Load existing top list for optimistic concurrency versioning.
+	existingTopList := bson.M{}
+	existingFound := false
+	result := topListsCollection.FindOne(context.Background(), bson.M{"identity_id": identityID})
+	if result != nil {
+		if err := result.Decode(&existingTopList); err == nil {
+			existingFound = true
+		} else if !errors.Is(err, mongo.ErrNoDocuments) {
+			return err
+		}
+	}
+
+	// Load eligible score docs for this identity.
+	scoreCursor, err := scoreCollection.Aggregate(context.Background(), bson.A{
+		bson.M{"$match": bson.M{"identity_id": identityID}},
+	})
+	if err != nil {
+		return err
+	}
+	defer scoreCursor.Close(context.Background())
+
+	eligible := []bson.M{}
+	jobIDs := []string{}
+	seenJobIDs := map[string]bool{}
+	for scoreCursor.Next(context.Background()) {
+		var scoreDoc bson.M
+		if err := scoreCursor.Decode(&scoreDoc); err != nil {
+			return err
+		}
+		if stringValue(scoreDoc["identity_id"]) != identityID {
+			continue
+		}
+		if stringValue(scoreDoc["scoring_status"]) != "scored" {
+			continue
+		}
+		available, _ := scoreDoc["weighted_score_available"].(bool)
+		if !available {
+			continue
+		}
+		jobID := stringValue(scoreDoc["job_id"])
+		if jobID == "" {
+			continue
+		}
+		eligible = append(eligible, scoreDoc)
+		if !seenJobIDs[jobID] {
+			seenJobIDs[jobID] = true
+			jobIDs = append(jobIDs, jobID)
+		}
+	}
+
+	// Load referenced jobs to check open state and updated_at.
+	jobsByID := map[string]bson.M{}
+	if len(jobIDs) > 0 {
+		objIDs := []primitive.ObjectID{}
+		for _, jobID := range jobIDs {
+			objID, parseErr := primitive.ObjectIDFromHex(jobID)
+			if parseErr == nil {
+				objIDs = append(objIDs, objID)
+			}
+		}
+		if len(objIDs) > 0 {
+			jobCursor, jobErr := jobCollection.Aggregate(context.Background(), bson.A{
+				bson.M{"$match": bson.M{"_id": bson.M{"$in": objIDs}}},
+			})
+			if jobErr != nil {
+				return jobErr
+			}
+			defer jobCursor.Close(context.Background())
+			for jobCursor.Next(context.Background()) {
+				var jobDoc bson.M
+				if decodeErr := jobCursor.Decode(&jobDoc); decodeErr != nil {
+					return decodeErr
+				}
+				if id, ok := jobDoc["_id"].(primitive.ObjectID); ok {
+					jobsByID[id.Hex()] = jobDoc
+				} else if id, ok := jobDoc["_id"].(string); ok {
+					jobsByID[id] = jobDoc
+				}
+			}
+		}
+	}
+
+	type rankedEntry struct {
+		jobID         string
+		weightedScore float64
+		prefsMet      int
+		updatedAt     int64
+	}
+	entries := []rankedEntry{}
+	for _, scoreDoc := range eligible {
+		jobID := stringValue(scoreDoc["job_id"])
+		jobDoc, ok := jobsByID[jobID]
+		if !ok {
+			continue
+		}
+		if open, ok := jobDoc["is_open"].(bool); ok && !open {
+			continue
+		}
+		entries = append(entries, rankedEntry{
+			jobID:         jobID,
+			weightedScore: topListNumeric(scoreDoc["weighted_score"]),
+			prefsMet:      topListPreferencesMetCount(scoreDoc),
+			updatedAt:     topListTimestampSeconds(jobDoc["updated_at"]),
+		})
+	}
+
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].weightedScore != entries[j].weightedScore {
+			return entries[i].weightedScore > entries[j].weightedScore
+		}
+		if entries[i].prefsMet != entries[j].prefsMet {
+			return entries[i].prefsMet > entries[j].prefsMet
+		}
+		if entries[i].updatedAt != entries[j].updatedAt {
+			return entries[i].updatedAt > entries[j].updatedAt
+		}
+		return strings.ToLower(entries[i].jobID) > strings.ToLower(entries[j].jobID)
+	})
+	limit := resolveTopJobsLimit()
+	if len(entries) > limit {
+		entries = entries[:limit]
+	}
+	orderedIDs := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		orderedIDs = append(orderedIDs, entry.jobID)
+	}
+
+	for attempt := 0; attempt < 5; attempt++ {
+		version := int64(0)
+		if existingFound {
+			version = int64(topListNumeric(existingTopList["version"]))
+		}
+		now := time.Now().UTC()
+		updateDoc := bson.M{
+			"$set": bson.M{
+				"identity_id": identityID,
+				"job_ids":     orderedIDs,
+				"version":     version + 1,
+				"updated_at":  bson.M{"seconds": now.Unix(), "nanos": 0},
+			},
+		}
+		if existingFound {
+			versionFilter := bson.M{"identity_id": identityID, "version": version}
+			if version == 0 {
+				versionFilter = bson.M{
+					"identity_id": identityID,
+					"$or": bson.A{
+						bson.M{"version": 0},
+						bson.M{"version": bson.M{"$exists": false}},
+					},
+				}
+			}
+			updateResult, updateErr := topListsCollection.UpdateOne(context.Background(), versionFilter, updateDoc)
+			if updateErr != nil {
+				return updateErr
+			}
+			if updateResult == nil || updateResult.MatchedCount > 0 {
+				return nil
+			}
+			// Version conflict: reload and retry.
+			var refreshed bson.M
+			if findErr := topListsCollection.FindOne(context.Background(), bson.M{"identity_id": identityID}).Decode(&refreshed); findErr == nil {
+				existingTopList = refreshed
+			}
+			continue
+		}
+		insertDoc := bson.M{
+			"identity_id": identityID,
+			"job_ids":     orderedIDs,
+			"version":     int64(1),
+			"updated_at":  bson.M{"seconds": now.Unix(), "nanos": 0},
+		}
+		if _, insertErr := topListsCollection.InsertOne(context.Background(), insertDoc); insertErr != nil {
+			if mongo.IsDuplicateKeyError(insertErr) {
+				var refreshed bson.M
+				if findErr := topListsCollection.FindOne(context.Background(), bson.M{"identity_id": identityID}).Decode(&refreshed); findErr == nil {
+					existingTopList = refreshed
+					existingFound = true
+				}
+				continue
+			}
+			return insertErr
+		}
+		return nil
+	}
+	return errors.New("top job list refresh exceeded retry limit")
+}
+
+func stringValue(value interface{}) string {
+	if str, ok := value.(string); ok {
+		return str
+	}
+	return ""
 }
 
 // AssociateFieldWithIdentity associates a field with an identity.

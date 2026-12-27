@@ -84,6 +84,7 @@ High-level flow:
 | `AI_SCORER_MAX_DESCRIPTION_CHARS` | none | No | Optional upper character cap applied to normalized job descriptions before sending to the Decisions API |
 | `AI_SCORER_PARALLELISM` | `1` | No | Worker-pool size (maximum number of jobs processed in parallel) |
 | `AI_SCORER_TEST_MODE` | `0` | No | If `1`, disable real Gemini Decisions API calls and use deterministic fake responses |
+| `TOP_JOBS_LIMIT` | `100` | No | Maximum number of ordered job ids stored per identity in `top-job-lists` |
 
 Rules:
 - If `AI_SCORER_TEST_MODE=1`, the worker must start and run without `GEMINI_TOKEN` (or `GEMINI_API_KEY`) and without outbound network access.
@@ -93,7 +94,7 @@ Rules:
 - `GEMINI_DECISION_TIMEOUT_SECONDS` must be a positive number and `GEMINI_DECISION_MAX_RETRIES` must be a non-negative integer.
 - Queue-level worker assignment remains per job payload when `AI_SCORER_PARALLELISM > 1`; parallelism scales by concurrent jobs, while preferences within a job are batched into a single Decisions API request.
 - Global reads use `cover_letter_global` (`job-descriptions`, `companies`).
-- Per-user reads/writes use `cover_letter_<user_id>` (`identities`, `job-preference-scores`).
+- Per-user reads/writes use `cover_letter_<user_id>` (`identities`, `job-preference-scores`, `top-job-lists`).
 - No local Ollama endpoint or embedding model configuration is used by the scoring worker.
 
 ---
@@ -107,6 +108,7 @@ The worker is responsible for:
 - upserting one identity-scoring document per `(job_id, identity_id)` in `job-preference-scores` with embedded per-preference scores;
 - computing weighted aggregate ranking deterministically;
 - persisting identity-scoped aggregate fields and scoring lifecycle on `job-preference-scores` documents;
+- refreshing the materialized per-identity `top-job-lists` document after every scoring outcome;
 - publishing scoring-progress snapshots to Redis for API relay to frontend clients.
 
 The worker is not responsible for:
@@ -215,6 +217,14 @@ Progress rules:
 | `companies` (global DB) | read | Resolve company linked to the job |
 | `identities` (per-user DB) | read | Resolve identity linked by company field |
 | `job-preference-scores` (per-user DB) | insert/update/read | Persist one score document per `(job_id, identity_id)` with embedded preference scores, aggregate fields, and lifecycle status |
+| `top-job-lists` (per-user DB) | read/update | One ordered list of up to `TOP_JOBS_LIMIT` eligible open job ids per identity |
+
+Top-job-list maintenance:
+- after each scoring attempt that resolves an identity (success, failure, skipped, or closed job), refresh that identity's list using the shared helper in `top_jobs.py`;
+- eligibility requires `scoring_status = scored`, `weighted_score_available = true`, and an existing job with `is_open != false`;
+- ordering matches the API default: `weighted_score` desc, non-N/A preference count desc, job `updated_at` desc, `job_id` desc;
+- writes use an optimistic `version` compare-and-set so concurrent scoring workers converge on a list that includes every committed score;
+- the `top-job-lists` collection has a unique index on `identity_id`.
 
 ### 6.2 Required Read Path for Job Scoring
 
@@ -356,6 +366,7 @@ The worker must treat model output as per-preference evidence only. Weighted agg
 12. Persist recomputed `weighted_score` on the same `job-preference-scores` document before terminal status write.
 13. Persist `weighted_score_available=false` when no embedded preference score is available (all are N/A).
 14. Update the same `job-preference-scores` document with terminal `scoring_status`.
+15. Refresh the identity's materialized `top-job-lists` document (`job_ids`, `version`, `updated_at`).
 15. Publish scoring-progress updates for run start, incremental completion, and terminal state.
 
 Weighted aggregate recomputation trigger rules:
