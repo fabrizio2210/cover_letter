@@ -353,17 +353,18 @@ func jobDescriptionsCollection() (MongoCollectionIface, MongoClientIface, string
 }
 
 type jobDescriptionsQueryParams struct {
-	Page            int
-	PageSize        int
-	IdentityID      string
-	CompanyID       string
-	Search          string
-	ScoreFilterMode string
-	ScoreThreshold  float64
-	RemoteOnly      bool
-	HideClosed      bool
-	SortBy          string
-	SortDir         string
+	Page              int
+	PageSize          int
+	IdentityID        string
+	CompanyID         string
+	Search            string
+	ScoreFilterMode   string
+	ScoreThreshold    float64
+	MinPreferencesMet int
+	RemoteOnly        bool
+	HideClosed        bool
+	SortBy            string
+	SortDir           string
 }
 
 type paginatedJobDescriptionsResponse struct {
@@ -431,6 +432,14 @@ func parseJobDescriptionsQuery(c *gin.Context) (jobDescriptionsQueryParams, erro
 			return query, errors.New("Invalid score_threshold")
 		}
 		query.ScoreThreshold = parsedThreshold
+	}
+
+	if rawMinPreferencesMet := strings.TrimSpace(c.Query("min_preferences_met")); rawMinPreferencesMet != "" {
+		parsedMinPreferencesMet, err := strconv.Atoi(rawMinPreferencesMet)
+		if err != nil || parsedMinPreferencesMet < 0 {
+			return query, errors.New("Invalid min_preferences_met")
+		}
+		query.MinPreferencesMet = parsedMinPreferencesMet
 	}
 
 	if rawRemoteOnly := strings.TrimSpace(c.Query("remote_only")); rawRemoteOnly != "" {
@@ -550,7 +559,11 @@ func loadScoreByJobID(client MongoClientIface, c *gin.Context, identityID string
 		}
 
 		existing, hasExisting := scoreByJobID[jobID]
-		if !hasExisting || scoreWeightedValue(scoreDoc) > scoreWeightedValue(existing) {
+		candidateScore := scoreWeightedValue(scoreDoc)
+		existingScore := scoreWeightedValue(existing)
+		if !hasExisting ||
+			candidateScore > existingScore ||
+			(candidateScore == existingScore && scorePreferencesMetCount(scoreDoc) > scorePreferencesMetCount(existing)) {
 			scoreByJobID[jobID] = scoreDoc
 		}
 	}
@@ -563,6 +576,44 @@ func scoreWeightedValue(scoreDoc bson.M) float64 {
 		return 0
 	}
 	return numericValue(scoreDoc["weighted_score"])
+}
+
+// scorePreferencesMetCount returns the number of preferences that are not N/A
+// (score_available != false) on a score document.
+func scorePreferencesMetCount(scoreDoc bson.M) int {
+	if scoreDoc == nil {
+		return 0
+	}
+
+	var rawPreferences []interface{}
+	switch v := scoreDoc["preference_scores"].(type) {
+	case bson.A:
+		rawPreferences = v
+	case []interface{}:
+		rawPreferences = v
+	case []bson.M:
+		rawPreferences = make([]interface{}, len(v))
+		for i, item := range v {
+			rawPreferences[i] = item
+		}
+	default:
+		return 0
+	}
+
+	count := 0
+	for _, item := range rawPreferences {
+		preference, ok := item.(bson.M)
+		if !ok {
+			continue
+		}
+		if rawAvailable, exists := preference["score_available"]; exists {
+			if available, ok := rawAvailable.(bool); ok && !available {
+				continue
+			}
+		}
+		count++
+	}
+	return count
 }
 
 func scorePassesFilter(score float64, mode string, threshold float64) bool {
@@ -725,40 +776,68 @@ func jobsSortLess(left, right bson.M, scoreByJobID map[string]bson.M, sortBy str
 
 	leftID := stringValue(left["id"])
 	rightID := stringValue(right["id"])
-	leftScore := scoreWeightedValue(scoreByJobID[leftID])
-	rightScore := scoreWeightedValue(scoreByJobID[rightID])
+	leftScoreDoc := scoreByJobID[leftID]
+	rightScoreDoc := scoreByJobID[rightID]
+	leftScore := scoreWeightedValue(leftScoreDoc)
+	rightScore := scoreWeightedValue(rightScoreDoc)
+
+	compareMetCount := func(leftDoc bson.M, rightDoc bson.M) bool {
+		leftMet := scorePreferencesMetCount(leftDoc)
+		rightMet := scorePreferencesMetCount(rightDoc)
+		if leftMet == rightMet {
+			return false
+		}
+		if directionAsc {
+			return leftMet < rightMet
+		}
+		return leftMet > rightMet
+	}
+
+	compareScores := func(leftDoc bson.M, rightDoc bson.M) bool {
+		leftScoreVal := scoreWeightedValue(leftDoc)
+		rightScoreVal := scoreWeightedValue(rightDoc)
+		if leftScoreVal != rightScoreVal {
+			return compareNumbers(leftScoreVal, rightScoreVal)
+		}
+		return compareMetCount(leftDoc, rightDoc)
+	}
 
 	switch sortBy {
 	case "created_at":
 		leftVal := timestampSeconds(left["created_at"])
 		rightVal := timestampSeconds(right["created_at"])
 		if leftVal == rightVal {
-			return compareNumbers(leftScore, rightScore)
+			return compareScores(leftScoreDoc, rightScoreDoc)
 		}
 		return compareNumbers(float64(leftVal), float64(rightVal))
 	case "updated_at":
 		leftVal := timestampSeconds(left["updated_at"])
 		rightVal := timestampSeconds(right["updated_at"])
 		if leftVal == rightVal {
-			return compareNumbers(leftScore, rightScore)
+			return compareScores(leftScoreDoc, rightScoreDoc)
 		}
 		return compareNumbers(float64(leftVal), float64(rightVal))
 	case "title":
 		leftVal := stringValue(left["title"])
 		rightVal := stringValue(right["title"])
 		if strings.EqualFold(leftVal, rightVal) {
-			return compareNumbers(leftScore, rightScore)
+			return compareScores(leftScoreDoc, rightScoreDoc)
 		}
 		return compareStrings(leftVal, rightVal)
 	case "company":
 		leftVal := jobCompanyName(left)
 		rightVal := jobCompanyName(right)
 		if strings.EqualFold(leftVal, rightVal) {
-			return compareNumbers(leftScore, rightScore)
+			return compareScores(leftScoreDoc, rightScoreDoc)
 		}
 		return compareStrings(leftVal, rightVal)
 	default:
 		if leftScore == rightScore {
+			leftMet := scorePreferencesMetCount(leftScoreDoc)
+			rightMet := scorePreferencesMetCount(rightScoreDoc)
+			if leftMet != rightMet {
+				return compareMetCount(leftScoreDoc, rightScoreDoc)
+			}
 			leftUpdated := timestampSeconds(left["updated_at"])
 			rightUpdated := timestampSeconds(right["updated_at"])
 			if leftUpdated == rightUpdated {
@@ -831,8 +910,12 @@ func GetJobDescriptions(c *gin.Context) {
 			continue
 		}
 
-		score := scoreWeightedValue(scoreByJobID[stringValue(normalized["id"])])
+		scoreDoc := scoreByJobID[stringValue(normalized["id"])]
+		score := scoreWeightedValue(scoreDoc)
 		if !scorePassesFilter(score, query.ScoreFilterMode, query.ScoreThreshold) {
+			continue
+		}
+		if query.MinPreferencesMet > 0 && scorePreferencesMetCount(scoreDoc) < query.MinPreferencesMet {
 			continue
 		}
 

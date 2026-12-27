@@ -101,6 +101,7 @@ export interface JobDescriptionsQuery {
   search?: string;
   scoreFilterMode?: JobScoreFilterMode;
   scoreThreshold?: number;
+  minPreferencesMet?: number;
   remoteOnly?: boolean;
   hideClosed?: boolean;
   sortBy?: 'score' | 'created_at' | 'updated_at' | 'title' | 'company';

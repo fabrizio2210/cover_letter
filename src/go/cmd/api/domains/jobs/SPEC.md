@@ -82,6 +82,7 @@ Query params:
 - `search` optional free-text query applied to job title, company name, and description
 - `score_filter_mode` optional enum: `atLeast`, `exactly`, `atMost` (default `atLeast`)
 - `score_threshold` optional number, default `0`
+- `min_preferences_met` optional non-negative integer; when greater than `0`, only jobs whose score document has at least that many non-N/A preferences (`score_available != false`) are returned
 - `remote_only` optional boolean, default `false`
 - `hide_closed` optional boolean, default `false`; when `true`, jobs with `is_open: false` are excluded
 - `sort_by` optional enum: `score`, `created_at`, `updated_at`, `title`, `company` (default `score`)
@@ -254,6 +255,7 @@ Ranking semantics:
 - `weighted_score` must be recomputed and persisted whenever `preference_guidance`, `preference_weight`, or `preference_scores` membership changes.
 - When an identity preference is removed, matching embedded entries are removed from `preference_scores` by `preference_key`, then `weighted_score` is recomputed.
 - Embedded entries with `score_available=false` are treated as N/A and excluded from weighted aggregation.
+- Score sorting breaks ties on equal `weighted_score` by the number of non-N/A preferences on the score document (descending for `sort_dir=desc`, ascending for `sort_dir=asc`).
 - If no embedded preference score is available after filtering N/A entries, `weighted_score_available` is set to `false`.
 - If `preference_scores` becomes empty for a document, `scoring_status` is set to `skipped` and `weighted_score` is set to `0`.
 

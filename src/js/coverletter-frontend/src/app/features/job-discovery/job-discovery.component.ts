@@ -64,6 +64,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
   searchQuery = '';
   scoreThreshold = 0.0;
   scoreFilterMode: ScoreFilterMode = 'atLeast';
+  minPreferencesMet = 0;
   readonly scorePresetValues = [0, 1, 2, 3, 4, 5];
   remoteOnly = false;
   hideClosed = false;
@@ -114,6 +115,9 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
       const scoreFilterMode = params.get('score_filter_mode') || 'atLeast';
       this.scoreFilterMode = scoreFilterMode === 'exactly' || scoreFilterMode === 'atMost' ? scoreFilterMode : 'atLeast';
 
+      const minPreferencesMet = Number.parseInt(params.get('min_preferences_met') || '', 10);
+      this.minPreferencesMet = Number.isFinite(minPreferencesMet) && minPreferencesMet > 0 ? minPreferencesMet : 0;
+
       this.remoteOnly = params.get('remote_only') === 'true';
 
       this.hideClosed = params.get('hide_closed') === 'true';
@@ -156,6 +160,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
       search: this.searchQuery.trim() || undefined,
       scoreFilterMode: this.scoreFilterMode,
       scoreThreshold: this.scoreThreshold,
+      minPreferencesMet: this.minPreferencesMet > 0 ? this.minPreferencesMet : undefined,
       remoteOnly: this.remoteOnly,
       hideClosed: this.hideClosed,
       sortBy: 'score' as const,
@@ -271,6 +276,43 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
       default:
         return `Score >= ${this.scoreThreshold.toFixed(1)}`;
     }
+  }
+
+  get maxPreferencesMet(): number {
+    const selectedIdentity = this.identities.find((identity) => identity.id === this.selectedIdentityId);
+    if (selectedIdentity?.preferences?.length) {
+      const enabledCount = selectedIdentity.preferences.filter((preference) => preference.enabled).length;
+      if (enabledCount > 0) {
+        return enabledCount;
+      }
+    }
+
+    return this.jobScores.reduce(
+      (max, score) => Math.max(max, score.preference_scores?.length || 0),
+      0,
+    );
+  }
+
+  get minPreferencesPresetValues(): number[] {
+    const max = this.maxPreferencesMet;
+    if (max <= 0) {
+      return [0];
+    }
+    if (max <= 8) {
+      return Array.from({ length: max + 1 }, (_, index) => index);
+    }
+
+    const values = new Set<number>([0]);
+    const step = Math.max(1, Math.ceil(max / 6));
+    for (let value = step; value < max; value += step) {
+      values.add(value);
+    }
+    values.add(max);
+    return Array.from(values);
+  }
+
+  get minPreferencesMetLabel(): string {
+    return this.minPreferencesMet > 0 ? `>= ${this.minPreferencesMet}` : 'Any';
   }
 
   get identityScopedJobsCount(): number {
@@ -597,6 +639,22 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
     return score?.preference_scores || [];
   }
 
+  getMetPreferencesCount(score?: JobPreferenceScore | null): number {
+    return this.getPreferenceScores(score).filter((preference) => preference.score_available !== false).length;
+  }
+
+  getTotalPreferencesCount(score?: JobPreferenceScore | null): number {
+    return this.getPreferenceScores(score).length;
+  }
+
+  formatPreferencesMet(score?: JobPreferenceScore | null): string {
+    const total = this.getTotalPreferencesCount(score);
+    if (total === 0) {
+      return '';
+    }
+    return `${this.getMetPreferencesCount(score)}/${total} prefs`;
+  }
+
   setScorePreset(value: number): void {
     this.scoreThreshold = value;
     this.updateRouteQuery({ page: 1, score_threshold: this.scoreThreshold || null });
@@ -614,6 +672,25 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
   onScoreFilterModeChange(mode: ScoreFilterMode): void {
     this.scoreFilterMode = mode;
     this.updateRouteQuery({ page: 1, score_filter_mode: mode === 'atLeast' ? null : mode });
+  }
+
+  updateMinPreferencesMet(value: number | string): void {
+    const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+    if (!Number.isFinite(parsed)) {
+      return;
+    }
+    const max = this.maxPreferencesMet;
+    this.minPreferencesMet = max > 0
+      ? Math.max(0, Math.min(max, Math.floor(parsed)))
+      : Math.max(0, Math.floor(parsed));
+    this.updateRouteQuery({
+      page: 1,
+      min_preferences_met: this.minPreferencesMet > 0 ? this.minPreferencesMet : null,
+    });
+  }
+
+  setMinPreferencesMetPreset(value: number): void {
+    this.updateMinPreferencesMet(value);
   }
 
   onRemoteOnlyChange(enabled: boolean): void {
@@ -673,8 +750,10 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
     this.selectedIdentityId = normalizedIdentityId;
     this.identityContext.setSelectedIdentityId(normalizedIdentityId);
     this.checkedJobIds.clear();
+    this.minPreferencesMet = 0;
     this.updateRouteQuery({
       identityId: normalizedIdentityId || null,
+      min_preferences_met: null,
       page: 1,
     });
   }

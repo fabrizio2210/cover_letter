@@ -443,6 +443,149 @@ describe('JobDiscoveryComponent refreshJobsOnTerminalProgress', () => {
   });
 });
 
+describe('JobDiscoveryComponent preferences met filter', () => {
+  let component: JobDiscoveryComponent;
+  let apiServiceSpy: jasmine.SpyObj<ApiService>;
+  let routerSpy: jasmine.SpyObj<Router>;
+
+  beforeEach(() => {
+    apiServiceSpy = jasmine.createSpyObj('ApiService', [
+      'getJobDescriptions',
+      'getJobPreferenceScores',
+      'getIdentities',
+      'getActiveCrawls',
+      'getActiveScoring',
+      'getActivitySummary',
+      'subscribeToCrawlProgress',
+      'subscribeToScoringProgress',
+      'subscribeToJobUpdates',
+      'scoreJobDescription',
+      'checkJobDescription',
+      'getJobDescription',
+    ]);
+    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
+
+    const feedbackServiceSpy = jasmine.createSpyObj('FeedbackService', ['showFeedback']);
+    const identityContextStub = jasmine.createSpyObj('IdentityContextService', [
+      'getSelectedIdentityId',
+      'setSelectedIdentityId',
+      'ensureValidIdentityId',
+    ]);
+    identityContextStub.getSelectedIdentityId.and.returnValue('');
+    identityContextStub.ensureValidIdentityId.and.returnValue('');
+
+    TestBed.configureTestingModule({
+      imports: [JobDiscoveryComponent],
+      providers: [
+        { provide: ApiService, useValue: apiServiceSpy },
+        { provide: FeedbackService, useValue: feedbackServiceSpy },
+        { provide: IdentityContextService, useValue: identityContextStub },
+        { provide: Router, useValue: routerSpy },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(JobDiscoveryComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('counts non-N/A preferences and formats the badge', () => {
+    const score = {
+      id: 'score-1',
+      job_id: 'job-1',
+      identity_id: 'identity-1',
+      preference_scores: [
+        { preference_key: 'a', score: 5, score_available: true },
+        { preference_key: 'b', score: 0, score_available: false },
+        { preference_key: 'c', score: 3 },
+      ],
+    };
+
+    expect(component.getMetPreferencesCount(score as any)).toBe(2);
+    expect(component.getTotalPreferencesCount(score as any)).toBe(3);
+    expect(component.formatPreferencesMet(score as any)).toBe('2/3 prefs');
+  });
+
+  it('derives maxPreferencesMet from enabled identity preferences', () => {
+    component.identities = [
+      {
+        id: 'identity-1',
+        identity: 'platform-eng',
+        preferences: [
+          { key: 'a', weight: 1, enabled: true },
+          { key: 'b', weight: 1, enabled: true },
+          { key: 'c', weight: 1, enabled: false },
+        ],
+      },
+    ];
+    component.selectedIdentityId = 'identity-1';
+
+    expect(component.maxPreferencesMet).toBe(2);
+    expect(component.minPreferencesPresetValues).toEqual([0, 1, 2]);
+  });
+
+  it('updates min_preferences_met route query param and clamps to max', () => {
+    component.identities = [
+      {
+        id: 'identity-1',
+        identity: 'platform-eng',
+        preferences: [
+          { key: 'a', weight: 1, enabled: true },
+          { key: 'b', weight: 1, enabled: true },
+        ],
+      },
+    ];
+    component.selectedIdentityId = 'identity-1';
+
+    component.updateMinPreferencesMet(5);
+
+    expect(component.minPreferencesMet).toBe(2);
+    expect(routerSpy.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: { page: 1, min_preferences_met: 2 },
+      queryParamsHandling: 'merge',
+    }));
+
+    routerSpy.navigate.calls.reset();
+    component.setMinPreferencesMetPreset(0);
+
+    expect(component.minPreferencesMet).toBe(0);
+    expect(routerSpy.navigate).toHaveBeenCalledWith([], jasmine.objectContaining({
+      queryParams: { page: 1, min_preferences_met: null },
+      queryParamsHandling: 'merge',
+    }));
+  });
+
+  it('passes minPreferencesMet to getJobDescriptions when set', () => {
+    apiServiceSpy.getJobDescriptions.and.returnValue(of({
+      items: [],
+      page: 1,
+      page_size: 25,
+      total_count: 0,
+      total_pages: 0,
+      has_next_page: false,
+      has_prev_page: false,
+    }));
+    apiServiceSpy.getJobPreferenceScores.and.returnValue(of([]));
+    apiServiceSpy.getIdentities.and.returnValue(of([]));
+    apiServiceSpy.getActiveCrawls.and.returnValue(of([]));
+    apiServiceSpy.getActiveScoring.and.returnValue(of([]));
+    apiServiceSpy.getActivitySummary.and.returnValue(of({} as any));
+
+    component.selectedIdentityId = 'identity-1';
+    component.minPreferencesMet = 2;
+    component.loadData();
+
+    expect(apiServiceSpy.getJobDescriptions).toHaveBeenCalledWith(jasmine.objectContaining({
+      minPreferencesMet: 2,
+    }));
+  });
+});
+
 describe('JobDiscoveryComponent source URL display', () => {
   let fixture: ComponentFixture<JobDiscoveryComponent>;
   let component: JobDiscoveryComponent;

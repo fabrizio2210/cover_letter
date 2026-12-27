@@ -470,9 +470,9 @@ func TestGetJobDescriptions_Success(t *testing.T) {
 	jobDescriptions := &mockMongoCollection{
 		aggregateResults: []aggregateResult{
 			{cursor: &mockMongoCursor{docs: []bson.M{{
-				"_id":     jobID,
-				"company": companyID,
-				"title":   "Backend Engineer",
+				"_id":      jobID,
+				"company":  companyID,
+				"title":    "Backend Engineer",
 				"location": "Remote",
 			}}}},
 		},
@@ -480,9 +480,9 @@ func TestGetJobDescriptions_Success(t *testing.T) {
 	jobScores := &mockMongoCollection{aggregateCursor: &mockMongoCursor{docs: []bson.M{}}}
 	identities := &mockMongoCollection{findOneResult: &mockMongoSingleResult{doc: bson.M{"_id": identityID}}}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
-		"job-descriptions": jobDescriptions,
+		"job-descriptions":      jobDescriptions,
 		"job-preference-scores": jobScores,
-		"identities": identities,
+		"identities":            identities,
 	})
 	defer cleanup()
 
@@ -541,6 +541,8 @@ func TestGetJobDescriptions_InvalidQueryParams(t *testing.T) {
 		"/api/job-descriptions?company_id=bad",
 		"/api/job-descriptions?score_filter_mode=bad",
 		"/api/job-descriptions?score_threshold=not-a-number",
+		"/api/job-descriptions?min_preferences_met=-1",
+		"/api/job-descriptions?min_preferences_met=abc",
 		"/api/job-descriptions?remote_only=not-a-bool",
 		"/api/job-descriptions?hide_closed=not-a-bool",
 		"/api/job-descriptions?sort_by=bad",
@@ -572,7 +574,7 @@ func TestGetJobDescriptions_HideClosedFilter(t *testing.T) {
 	jobScores := &mockMongoCollection{aggregateCursor: &mockMongoCursor{docs: []bson.M{}}}
 	identities := &mockMongoCollection{findOneResult: &mockMongoSingleResult{doc: bson.M{}}}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
-		"job-descriptions":     jobDescriptions,
+		"job-descriptions":      jobDescriptions,
 		"job-preference-scores": jobScores,
 		"identities":            identities,
 	})
@@ -600,6 +602,189 @@ func TestGetJobDescriptions_HideClosedFilter(t *testing.T) {
 	if item["id"] != openJobID.Hex() {
 		t.Fatalf("expected open job id, got %v", item["id"])
 	}
+}
+
+func TestGetJobDescriptions_MinPreferencesMetFilter(t *testing.T) {
+	jobA := primitive.NewObjectID()
+	jobB := primitive.NewObjectID()
+	jobC := primitive.NewObjectID()
+	jobD := primitive.NewObjectID()
+	userID := "user-42"
+
+	newClient := func() map[string]*mockMongoCollection {
+		return map[string]*mockMongoCollection{
+			"job-descriptions": &mockMongoCollection{
+				aggregateResults: []aggregateResult{
+					{cursor: &mockMongoCursor{docs: []bson.M{
+						{"_id": jobA, "title": "Two met"},
+						{"_id": jobB, "title": "One met"},
+						{"_id": jobC, "title": "Unscored"},
+						{"_id": jobD, "title": "All N/A"},
+					}}},
+				},
+			},
+			"job-preference-scores": &mockMongoCollection{
+				aggregateCursor: &mockMongoCursor{docs: []bson.M{
+					{
+						"_id":            primitive.NewObjectID(),
+						"job_id":         jobA.Hex(),
+						"identity_id":    primitive.NewObjectID().Hex(),
+						"weighted_score": 5.0,
+						"preference_scores": bson.A{
+							bson.M{"preference_key": "a", "score": 5, "score_available": true},
+							bson.M{"preference_key": "b", "score": 5, "score_available": true},
+							bson.M{"preference_key": "c", "score": 0, "score_available": false},
+						},
+					},
+					{
+						"_id":            primitive.NewObjectID(),
+						"job_id":         jobB.Hex(),
+						"identity_id":    primitive.NewObjectID().Hex(),
+						"weighted_score": 4.0,
+						"preference_scores": bson.A{
+							// Legacy entry without score_available defaults to available.
+							bson.M{"preference_key": "a", "score": 4},
+							bson.M{"preference_key": "b", "score": 0, "score_available": false},
+						},
+					},
+					{
+						"_id":            primitive.NewObjectID(),
+						"job_id":         jobD.Hex(),
+						"identity_id":    primitive.NewObjectID().Hex(),
+						"weighted_score": 0.0,
+						"preference_scores": bson.A{
+							bson.M{"preference_key": "a", "score": 0, "score_available": false},
+						},
+					},
+				}},
+			},
+		}
+	}
+
+	cleanup := setMockClient(newClient())
+	c, w := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions?min_preferences_met=2", nil)
+	c.Set("userId", userID)
+	GetJobDescriptions(c)
+	cleanup()
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	body := decodeBodyPaginatedMap(t, w.Body.Bytes())
+	itemsRaw, ok := body["items"].([]interface{})
+	if !ok {
+		t.Fatalf("expected items array, got %#v", body["items"])
+	}
+	if len(itemsRaw) != 1 {
+		t.Fatalf("expected only the two-met job, got %d items", len(itemsRaw))
+	}
+	item, _ := itemsRaw[0].(map[string]interface{})
+	if item["id"] != jobA.Hex() {
+		t.Fatalf("expected jobA, got %v", item["id"])
+	}
+	if body["total_count"] != float64(1) {
+		t.Fatalf("expected total_count=1, got %v", body["total_count"])
+	}
+
+	cleanup = setMockClient(newClient())
+	c2, w2 := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions?min_preferences_met=1", nil)
+	c2.Set("userId", userID)
+	GetJobDescriptions(c2)
+	cleanup()
+
+	if w2.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w2.Code, w2.Body.String())
+	}
+	body2 := decodeBodyPaginatedMap(t, w2.Body.Bytes())
+	items2, _ := body2["items"].([]interface{})
+	if len(items2) != 2 {
+		t.Fatalf("expected two jobs with at least one met preference, got %d", len(items2))
+	}
+	if body2["total_count"] != float64(2) {
+		t.Fatalf("expected total_count=2, got %v", body2["total_count"])
+	}
+
+	cleanup = setMockClient(newClient())
+	c3, w3 := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions", nil)
+	c3.Set("userId", userID)
+	GetJobDescriptions(c3)
+	cleanup()
+
+	if w3.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w3.Code, w3.Body.String())
+	}
+	body3 := decodeBodyPaginatedMap(t, w3.Body.Bytes())
+	items3, _ := body3["items"].([]interface{})
+	if len(items3) != 4 {
+		t.Fatalf("expected all 4 jobs by default, got %d", len(items3))
+	}
+}
+
+func TestGetJobDescriptions_ScoreSortTieBreaksByPreferencesMet(t *testing.T) {
+	jobOneMet := primitive.NewObjectID()
+	jobTwoMet := primitive.NewObjectID()
+	userID := "user-42"
+
+	newClient := func() map[string]*mockMongoCollection {
+		return map[string]*mockMongoCollection{
+			"job-descriptions": &mockMongoCollection{
+				aggregateResults: []aggregateResult{
+					{cursor: &mockMongoCursor{docs: []bson.M{
+						{"_id": jobOneMet, "title": "One met"},
+						{"_id": jobTwoMet, "title": "Two met"},
+					}}},
+				},
+			},
+			"job-preference-scores": &mockMongoCollection{
+				aggregateCursor: &mockMongoCursor{docs: []bson.M{
+					{
+						"_id":            primitive.NewObjectID(),
+						"job_id":         jobOneMet.Hex(),
+						"identity_id":    primitive.NewObjectID().Hex(),
+						"weighted_score": 4.0,
+						"preference_scores": bson.A{
+							bson.M{"preference_key": "a", "score": 4, "score_available": true},
+							bson.M{"preference_key": "b", "score": 0, "score_available": false},
+						},
+					},
+					{
+						"_id":            primitive.NewObjectID(),
+						"job_id":         jobTwoMet.Hex(),
+						"identity_id":    primitive.NewObjectID().Hex(),
+						"weighted_score": 4.0,
+						"preference_scores": bson.A{
+							bson.M{"preference_key": "a", "score": 4, "score_available": true},
+							bson.M{"preference_key": "b", "score": 4, "score_available": true},
+						},
+					},
+				}},
+			},
+		}
+	}
+
+	assertOrder := func(url string, expectedFirst string) {
+		t.Helper()
+		cleanup := setMockClient(newClient())
+		defer cleanup()
+		c, w := apptest.CreateGinTestContext(http.MethodGet, url, nil)
+		c.Set("userId", userID)
+		GetJobDescriptions(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected 200 for %s, got %d: %s", url, w.Code, w.Body.String())
+		}
+		body := decodeBodyPaginatedMap(t, w.Body.Bytes())
+		items, _ := body["items"].([]interface{})
+		if len(items) != 2 {
+			t.Fatalf("expected 2 jobs for %s, got %d", url, len(items))
+		}
+		first, _ := items[0].(map[string]interface{})
+		if first["id"] != expectedFirst {
+			t.Fatalf("expected first item %s for %s, got %v", expectedFirst, url, first["id"])
+		}
+	}
+
+	assertOrder("/api/job-descriptions?sort_by=score&sort_dir=desc", jobTwoMet.Hex())
+	assertOrder("/api/job-descriptions?sort_by=score&sort_dir=asc", jobOneMet.Hex())
 }
 
 func TestGetJobDescriptions_AggregateAndDecodeErrors(t *testing.T) {

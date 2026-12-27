@@ -46,6 +46,32 @@
         </button>
       </div>
 
+      <label>
+        Min Preferences Met: {{ minPreferencesMetLabel }}
+        <input
+          type="range"
+          min="0"
+          [max]="maxPreferencesMet > 0 ? maxPreferencesMet : 1"
+          step="1"
+          [disabled]="maxPreferencesMet === 0"
+          [ngModel]="minPreferencesMet"
+          (ngModelChange)="updateMinPreferencesMet($event)"
+        />
+      </label>
+
+      <div class="score-presets">
+        <button
+          type="button"
+          class="score-preset-btn"
+          *ngFor="let value of minPreferencesPresetValues"
+          [class.score-preset-btn-active]="minPreferencesMet === value"
+          [disabled]="maxPreferencesMet === 0"
+          (click)="setMinPreferencesMetPreset(value)"
+        >
+          {{ value === 0 ? 'Any' : value }}
+        </button>
+      </div>
+
       <label class="toggle-row">
         <span>Remote Jobs First</span>
         <input type="checkbox" [ngModel]="remoteOnly" (ngModelChange)="onRemoteOnlyChange($event)" />
@@ -178,6 +204,7 @@
           <div class="score-block">
             <strong>{{ formatScore(job.score?.weighted_score) }}</strong>
             <small>AI Match</small>
+            <span class="prefs-met-badge" *ngIf="getTotalPreferencesCount(job.score) > 0">{{ formatPreferencesMet(job.score) }}</span>
           </div>
         </div>
 

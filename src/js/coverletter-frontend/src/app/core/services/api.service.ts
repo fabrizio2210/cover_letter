@@ -117,6 +117,9 @@ export class ApiService {
     if (typeof query?.scoreThreshold === 'number') {
       params.set('score_threshold', String(query.scoreThreshold));
     }
+    if (typeof query?.minPreferencesMet === 'number') {
+      params.set('min_preferences_met', String(query.minPreferencesMet));
+    }
     if (typeof query?.remoteOnly === 'boolean') {
       params.set('remote_only', String(query.remoteOnly));
     }

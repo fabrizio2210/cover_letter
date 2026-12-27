@@ -199,6 +199,22 @@ describe('ApiService', () => {
     });
   });
 
+  it('getJobDescriptions appends min_preferences_met when provided', () => {
+    service.getJobDescriptions({ minPreferencesMet: 2 }).subscribe();
+
+    const req = httpMock.expectOne('/api/job-descriptions?min_preferences_met=2');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      items: [],
+      page: 1,
+      page_size: 25,
+      total_count: 0,
+      total_pages: 0,
+      has_next_page: false,
+      has_prev_page: false,
+    });
+  });
+
   it('scoreJobDescription calls POST /api/job-descriptions/:id/score with required identity_id', () => {
     service.scoreJobDescription('job-1', 'identity-1').subscribe();
     const req = httpMock.expectOne('/api/job-descriptions/job-1/score');
