@@ -14,16 +14,7 @@
       </label>
 
       <label>
-        Score Filter Mode
-        <select [ngModel]="scoreFilterMode" (ngModelChange)="onScoreFilterModeChange($event)">
-          <option value="atLeast">At least</option>
-          <option value="exactly">Exactly</option>
-          <option value="atMost">At most</option>
-        </select>
-      </label>
-
-      <label>
-        Score Threshold: {{ scoreThreshold | number:'1.1-1' }}
+        Minimum Score: {{ scoreThreshold | number:'1.1-1' }}
         <input
           type="range"
           min="0"

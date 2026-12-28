@@ -91,15 +91,12 @@ export interface JobDescription {
   company_info?: Company;
 }
 
-export type JobScoreFilterMode = 'atLeast' | 'exactly' | 'atMost';
-
 export interface JobDescriptionsQuery {
   page?: number;
   pageSize?: number;
   identityId?: string;
   companyId?: string;
   search?: string;
-  scoreFilterMode?: JobScoreFilterMode;
   scoreThreshold?: number;
   minPreferencesMet?: number;
   remoteOnly?: boolean;

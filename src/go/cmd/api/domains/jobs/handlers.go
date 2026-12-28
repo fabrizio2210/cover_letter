@@ -30,12 +30,11 @@ import (
 const defaultJobUpdateChannel = "job_update_channel"
 
 const (
-	defaultJobsPage        = 1
-	defaultJobsPageSize    = 25
-	maxJobsPageSize        = 100
-	defaultJobsSortBy      = "score"
-	defaultJobsSortDir     = "desc"
-	defaultScoreFilterMode = "atLeast"
+	defaultJobsPage     = 1
+	defaultJobsPageSize = 25
+	maxJobsPageSize     = 100
+	defaultJobsSortBy   = "score"
+	defaultJobsSortDir  = "desc"
 )
 
 type MongoClientIface interface {
@@ -384,7 +383,6 @@ type jobDescriptionsQueryParams struct {
 	IdentityID        string
 	CompanyID         string
 	Search            string
-	ScoreFilterMode   string
 	ScoreThreshold    float64
 	MinPreferencesMet int
 	RemoteOnly        bool
@@ -405,14 +403,13 @@ type paginatedJobDescriptionsResponse struct {
 
 func parseJobDescriptionsQuery(c *gin.Context) (jobDescriptionsQueryParams, error) {
 	query := jobDescriptionsQueryParams{
-		Page:            defaultJobsPage,
-		PageSize:        defaultJobsPageSize,
-		ScoreFilterMode: defaultScoreFilterMode,
-		SortBy:          defaultJobsSortBy,
-		SortDir:         defaultJobsSortDir,
-		IdentityID:      strings.TrimSpace(c.Query("identity_id")),
-		CompanyID:       strings.TrimSpace(c.Query("company_id")),
-		Search:          strings.TrimSpace(c.Query("search")),
+		Page:       defaultJobsPage,
+		PageSize:   defaultJobsPageSize,
+		SortBy:     defaultJobsSortBy,
+		SortDir:    defaultJobsSortDir,
+		IdentityID: strings.TrimSpace(c.Query("identity_id")),
+		CompanyID:  strings.TrimSpace(c.Query("company_id")),
+		Search:     strings.TrimSpace(c.Query("search")),
 	}
 
 	if rawPage := strings.TrimSpace(c.Query("page")); rawPage != "" {
@@ -440,15 +437,6 @@ func parseJobDescriptionsQuery(c *gin.Context) (jobDescriptionsQueryParams, erro
 	if query.CompanyID != "" {
 		if _, err := primitive.ObjectIDFromHex(query.CompanyID); err != nil {
 			return query, errors.New("Invalid company_id")
-		}
-	}
-
-	if rawScoreFilterMode := strings.TrimSpace(c.Query("score_filter_mode")); rawScoreFilterMode != "" {
-		switch rawScoreFilterMode {
-		case "atLeast", "exactly", "atMost":
-			query.ScoreFilterMode = rawScoreFilterMode
-		default:
-			return query, errors.New("Invalid score_filter_mode")
 		}
 	}
 
@@ -640,17 +628,6 @@ func scorePreferencesMetCount(scoreDoc bson.M) int {
 		count++
 	}
 	return count
-}
-
-func scorePassesFilter(score float64, mode string, threshold float64) bool {
-	switch mode {
-	case "exactly":
-		return math.Abs(score-threshold) < 0.05
-	case "atMost":
-		return score <= threshold
-	default:
-		return score >= threshold
-	}
 }
 
 func jobPassesSearch(job bson.M, searchLower string) bool {
@@ -879,7 +856,6 @@ func isDefaultTopJobsQuery(query jobDescriptionsQueryParams) bool {
 	return query.IdentityID != "" &&
 		query.CompanyID == "" &&
 		query.Search == "" &&
-		query.ScoreFilterMode == defaultScoreFilterMode &&
 		query.ScoreThreshold == 0 &&
 		query.MinPreferencesMet == 0 &&
 		!query.RemoteOnly &&
@@ -1026,8 +1002,8 @@ func GetJobDescriptions(c *gin.Context) {
 	}
 
 	log.Printf(
-		"[jobs-perf] GET /api/job-descriptions start identity_id=%q page=%d page_size=%d company_id=%q search=%q score_mode=%s score_threshold=%v min_prefs=%d remote_only=%v hide_closed=%v sort=%s/%s default_fast_path=%v",
-		query.IdentityID, query.Page, query.PageSize, query.CompanyID, query.Search, query.ScoreFilterMode,
+		"[jobs-perf] GET /api/job-descriptions start identity_id=%q page=%d page_size=%d company_id=%q search=%q score_threshold=%v min_prefs=%d remote_only=%v hide_closed=%v sort=%s/%s default_fast_path=%v",
+		query.IdentityID, query.Page, query.PageSize, query.CompanyID, query.Search,
 		query.ScoreThreshold, query.MinPreferencesMet, query.RemoteOnly, query.HideClosed, query.SortBy, query.SortDir,
 		isDefaultTopJobsQuery(query),
 	)
@@ -1111,7 +1087,7 @@ func GetJobDescriptions(c *gin.Context) {
 
 		scoreDoc := scoreByJobID[stringValue(normalized["id"])]
 		score := scoreWeightedValue(scoreDoc)
-		if !scorePassesFilter(score, query.ScoreFilterMode, query.ScoreThreshold) {
+		if score < query.ScoreThreshold {
 			continue
 		}
 		if query.MinPreferencesMet > 0 && scorePreferencesMetCount(scoreDoc) < query.MinPreferencesMet {

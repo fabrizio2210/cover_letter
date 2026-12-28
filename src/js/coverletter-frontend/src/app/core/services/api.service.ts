@@ -111,9 +111,6 @@ export class ApiService {
     if (query?.search) {
       params.set('search', query.search);
     }
-    if (query?.scoreFilterMode) {
-      params.set('score_filter_mode', query.scoreFilterMode);
-    }
     if (typeof query?.scoreThreshold === 'number') {
       params.set('score_threshold', String(query.scoreThreshold));
     }

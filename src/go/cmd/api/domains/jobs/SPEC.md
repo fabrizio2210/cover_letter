@@ -101,8 +101,7 @@ Query params:
 - `identity_id` optional hex ObjectID string; when set, identity-scoped filtering rules apply
 - `company_id` optional hex ObjectID string
 - `search` optional free-text query applied to job title, company name, and description
-- `score_filter_mode` optional enum: `atLeast`, `exactly`, `atMost` (default `atLeast`)
-- `score_threshold` optional number, default `0`
+- `score_threshold` optional number, default `0`; only jobs with a weighted score greater than or equal to this value are returned
 - `min_preferences_met` optional non-negative integer; when greater than `0`, only jobs whose score document has at least that many non-N/A preferences (`score_available != false`) are returned
 - `remote_only` optional boolean, default `false`
 - `hide_closed` optional boolean, default `false`; when `true`, jobs with `is_open: false` are excluded
@@ -110,7 +109,7 @@ Query params:
 - `sort_dir` optional enum: `asc`, `desc` (default `desc`)
 
 Fast path:
-- When the query represents the default identity-scoped ranked feed (`identity_id` present, no `company_id`, no `search`, `score_filter_mode=atLeast`, `score_threshold=0`, `min_preferences_met=0`, `remote_only=false`, `hide_closed=false`, `sort_by=score`, `sort_dir=desc`), the handler reads the matching `top-job-lists` document, slices `entries` for the requested page, and returns each entry's embedded `job` snapshot with an added `score` field. No job/company lookup is performed.
+- When the query represents the default identity-scoped ranked feed (`identity_id` present, no `company_id`, no `search`, `score_threshold=0`, `min_preferences_met=0`, `remote_only=false`, `hide_closed=false`, `sort_by=score`, `sort_dir=desc`), the handler reads the matching `top-job-lists` document, slices `entries` for the requested page, and returns each entry's embedded `job` snapshot with an added `score` field. No job/company lookup is performed.
 - `total_count` is the number of entries in the (at most `TOP_JOBS_LIMIT`) materialized list after read-time filtering of closed snapshots.
 - If the list document is missing, legacy (`entries` absent), or the fast path fails, the handler falls back to the full query path.
 - Any non-default filter, search, or sort parameter uses the full query path; each returned item also includes an embedded `score` field from the loaded score map.

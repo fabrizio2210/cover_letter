@@ -540,12 +540,11 @@ func TestGetJobDescriptions_Success(t *testing.T) {
 
 func TestIsDefaultTopJobsQueryPredicate(t *testing.T) {
 	base := jobDescriptionsQueryParams{
-		Page:            1,
-		PageSize:        25,
-		IdentityID:      primitive.NewObjectID().Hex(),
-		ScoreFilterMode: defaultScoreFilterMode,
-		SortBy:          defaultJobsSortBy,
-		SortDir:         defaultJobsSortDir,
+		Page:       1,
+		PageSize:   25,
+		IdentityID: primitive.NewObjectID().Hex(),
+		SortBy:     defaultJobsSortBy,
+		SortDir:    defaultJobsSortDir,
 	}
 	if !isDefaultTopJobsQuery(base) {
 		t.Fatal("expected default identity query to use top-job fast path")
@@ -554,7 +553,6 @@ func TestIsDefaultTopJobsQueryPredicate(t *testing.T) {
 		func(q *jobDescriptionsQueryParams) { q.IdentityID = "" },
 		func(q *jobDescriptionsQueryParams) { q.CompanyID = primitive.NewObjectID().Hex() },
 		func(q *jobDescriptionsQueryParams) { q.Search = "engineer" },
-		func(q *jobDescriptionsQueryParams) { q.ScoreFilterMode = "atMost" },
 		func(q *jobDescriptionsQueryParams) { q.ScoreThreshold = 1.5 },
 		func(q *jobDescriptionsQueryParams) { q.MinPreferencesMet = 1 },
 		func(q *jobDescriptionsQueryParams) { q.RemoteOnly = true },
@@ -643,7 +641,7 @@ func TestGetJobDescriptions_DefaultQueryServesTopJobListFastPath(t *testing.T) {
 	defer cleanup()
 
 	url := "/api/job-descriptions?page=1&page_size=25&identity_id=" + identityID.Hex() +
-		"&score_filter_mode=atLeast&score_threshold=0&remote_only=false&hide_closed=false&sort_by=score&sort_dir=desc"
+		"&score_threshold=0&remote_only=false&hide_closed=false&sort_by=score&sort_dir=desc"
 	c, w := apptest.CreateGinTestContext(http.MethodGet, url, nil)
 	c.Set("userId", userID)
 	GetJobDescriptions(c)
@@ -837,6 +835,66 @@ func TestGetJobDescriptions_SlowPathEmbedsScoreInItems(t *testing.T) {
 	}
 }
 
+func TestGetJobDescriptions_ScoreThresholdFilter(t *testing.T) {
+	jobHigh := primitive.NewObjectID()
+	jobAtThreshold := primitive.NewObjectID()
+	jobLow := primitive.NewObjectID()
+	jobUnscored := primitive.NewObjectID()
+	userID := "user-42"
+
+	jobDescriptions := &mockMongoCollection{
+		aggregateResults: []aggregateResult{
+			{cursor: &mockMongoCursor{docs: []bson.M{
+				{"_id": jobHigh, "title": "High"},
+				{"_id": jobAtThreshold, "title": "At threshold"},
+				{"_id": jobLow, "title": "Low"},
+				{"_id": jobUnscored, "title": "Unscored"},
+			}}},
+		},
+	}
+	jobScores := &mockMongoCollection{
+		aggregateCursor: &mockMongoCursor{docs: []bson.M{
+			{"_id": primitive.NewObjectID(), "job_id": jobHigh.Hex(), "weighted_score": 4.0},
+			{"_id": primitive.NewObjectID(), "job_id": jobAtThreshold.Hex(), "weighted_score": 2.5},
+			{"_id": primitive.NewObjectID(), "job_id": jobLow.Hex(), "weighted_score": 1.0},
+		}},
+	}
+	identities := &mockMongoCollection{findOneResult: &mockMongoSingleResult{doc: bson.M{}}}
+	cleanup := setMockClient(map[string]*mockMongoCollection{
+		"job-descriptions":      jobDescriptions,
+		"job-preference-scores": jobScores,
+		"identities":            identities,
+	})
+	defer cleanup()
+
+	c, w := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions?score_threshold=2.5", nil)
+	c.Set("userId", userID)
+	GetJobDescriptions(c)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	body := decodeBodyPaginatedMap(t, w.Body.Bytes())
+	itemsRaw, ok := body["items"].([]interface{})
+	if !ok {
+		t.Fatalf("expected items array, got %#v", body["items"])
+	}
+	if len(itemsRaw) != 2 {
+		t.Fatalf("expected two jobs with score >= 2.5, got %d", len(itemsRaw))
+	}
+	ids := map[string]bool{}
+	for _, raw := range itemsRaw {
+		item, _ := raw.(map[string]interface{})
+		ids[item["id"].(string)] = true
+	}
+	if !ids[jobHigh.Hex()] || !ids[jobAtThreshold.Hex()] {
+		t.Fatalf("expected jobs at or above threshold, got %v", ids)
+	}
+	if body["total_count"] != float64(2) {
+		t.Fatalf("expected total_count=2, got %v", body["total_count"])
+	}
+}
+
 func TestGetJobDescriptions_InvalidQueryParams(t *testing.T) {
 	cases := []string{
 		"/api/job-descriptions?page=0",
@@ -844,7 +902,6 @@ func TestGetJobDescriptions_InvalidQueryParams(t *testing.T) {
 		"/api/job-descriptions?page_size=101",
 		"/api/job-descriptions?identity_id=bad",
 		"/api/job-descriptions?company_id=bad",
-		"/api/job-descriptions?score_filter_mode=bad",
 		"/api/job-descriptions?score_threshold=not-a-number",
 		"/api/job-descriptions?min_preferences_met=-1",
 		"/api/job-descriptions?min_preferences_met=abc",

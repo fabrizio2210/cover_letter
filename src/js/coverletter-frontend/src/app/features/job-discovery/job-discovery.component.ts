@@ -11,7 +11,6 @@ import { IdentityContextService } from '../../core/services/identity-context.ser
 import { CrawlProgress, Identity, JobDescription, JobPreferenceScore, JobUpdateEvent, PreferenceScore, ScoredJobDescription, ScoringProgress, ActivitySummaryResponse } from '../../shared/models/models';
 import { getCrawlSnapshotKey, getCrawlStatusRank, getWorkflowLabel } from '../../shared/utils/workflow-utils';
 
-type ScoreFilterMode = 'atLeast' | 'exactly' | 'atMost';
 type ProgressSource = 'crawl' | 'scoring';
 
 interface ActiveProgressSnapshot {
@@ -63,7 +62,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   selectedCompanyName = '';
   searchQuery = '';
   scoreThreshold = 0.0;
-  scoreFilterMode: ScoreFilterMode = 'atLeast';
   minPreferencesMet = 0;
   readonly scorePresetValues = [0, 1, 2, 3, 4, 5];
   remoteOnly = false;
@@ -112,9 +110,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
       const scoreThreshold = Number.parseFloat(params.get('score_threshold') || '0');
       this.scoreThreshold = Number.isFinite(scoreThreshold) ? Math.max(0, Math.min(5, scoreThreshold)) : 0;
-
-      const scoreFilterMode = params.get('score_filter_mode') || 'atLeast';
-      this.scoreFilterMode = scoreFilterMode === 'exactly' || scoreFilterMode === 'atMost' ? scoreFilterMode : 'atLeast';
 
       const minPreferencesMet = Number.parseInt(params.get('min_preferences_met') || '', 10);
       this.minPreferencesMet = Number.isFinite(minPreferencesMet) && minPreferencesMet > 0 ? minPreferencesMet : 0;
@@ -179,7 +174,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       identityId: this.selectedIdentityId || undefined,
       companyId: this.selectedCompanyId || undefined,
       search: this.searchQuery.trim() || undefined,
-      scoreFilterMode: this.scoreFilterMode,
       scoreThreshold: this.scoreThreshold,
       minPreferencesMet: this.minPreferencesMet > 0 ? this.minPreferencesMet : undefined,
       remoteOnly: this.remoteOnly,
@@ -192,7 +186,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       pageSize: this.pageSize,
       identityId: this.selectedIdentityId,
       search: this.searchQuery,
-      scoreFilterMode: this.scoreFilterMode,
       scoreThreshold: this.scoreThreshold,
       minPreferencesMet: this.minPreferencesMet,
       remoteOnly: this.remoteOnly,
@@ -322,17 +315,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
     const matchingJob = this.jobs.find((job) => this.getJobCompanyId(job) === this.selectedCompanyId);
     return this.selectedCompanyName || matchingJob?.company_info?.name || matchingJob?.company_name || 'Selected company';
-  }
-
-  get scoreFilterLabel(): string {
-    switch (this.scoreFilterMode) {
-      case 'exactly':
-        return `Score = ${this.scoreThreshold.toFixed(1)}`;
-      case 'atMost':
-        return `Score <= ${this.scoreThreshold.toFixed(1)}`;
-      default:
-        return `Score >= ${this.scoreThreshold.toFixed(1)}`;
-    }
   }
 
   get maxPreferencesMet(): number {
@@ -726,11 +708,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.updateRouteQuery({ page: 1, score_threshold: this.scoreThreshold || null });
   }
 
-  onScoreFilterModeChange(mode: ScoreFilterMode): void {
-    this.scoreFilterMode = mode;
-    this.updateRouteQuery({ page: 1, score_filter_mode: mode === 'atLeast' ? null : mode });
-  }
-
   updateMinPreferencesMet(value: number | string): void {
     const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : value;
     if (!Number.isFinite(parsed)) {
@@ -813,20 +790,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       min_preferences_met: null,
       page: 1,
     });
-  }
-
-  private passesScoreFilter(job: ScoredJobDescription): boolean {
-    const score = this.getScoreValue(job);
-    const threshold = this.scoreThreshold;
-
-    switch (this.scoreFilterMode) {
-      case 'exactly':
-        return Math.abs(score - threshold) < 0.05;
-      case 'atMost':
-        return score <= threshold;
-      default:
-        return score >= threshold;
-    }
   }
 
   private matchesCompany(job: ScoredJobDescription): boolean {

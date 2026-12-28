@@ -25,6 +25,7 @@ This file owns frontend behavior for job discovery, ranking, crawl triggering, a
 - Job Discovery is the primary route for manual crawl triggering.
 - The Job Discovery activity panel hides `enrichment_retiring_jobs` entries; that workflow is treated as background cleanup for this page.
 - Job-update SSE events from `enrichment_retiring_jobs` must still update the targeted job entry so stale/closed status changes remain visible without list-wide reload.
+- Discovery Settings includes a `Minimum Score` filter (URL param `score_threshold`, range `0`–`5`) that always keeps jobs with `weighted_score >= score_threshold`; there is no filter mode selector.
 - Discovery Settings includes a `Min Preferences Met` filter (URL param `min_preferences_met`) that filters jobs by the number of non-N/A preference scores; switching identity clears the filter.
 - Job cards display an `X/Y prefs` badge showing non-N/A preference count over total scored preferences when preference scores are present.
 - Job Discovery consumes the embedded `score` field returned on `GET /api/job-descriptions` items and does not fetch the full `job-preference-scores` collection on load; scoring completion reloads job descriptions.
