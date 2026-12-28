@@ -542,6 +542,34 @@ services:
       - coverletter_backend
       - traefik_backends
 
+  coverletter-emailer:
+    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-emailer:${DEPLOY_TAG:-x86_64}
+    command:
+      - /bin/sh
+      - -c
+      - export SMTP_USERNAME="$$(cat /run/secrets/COVERLETTER_SMTP_USERNAME)" && export SMTP_PASSWORD="$$(cat /run/secrets/COVERLETTER_SMTP_PASSWORD)" && exec ./emailer
+    restart: always
+    stop_grace_period: 45s
+    environment:
+      REDIS_SENTINELS: *redis-sentinels
+      REDIS_MASTER_NAME: *redis-master
+      EMAILS_TO_SEND_QUEUE: "emails_to_send"
+      SMTP_HOST: "${SMTP_HOST:-mail.tophost.it}"
+      SMTP_PORT: "${SMTP_PORT:-25}"
+      SMTP_FROM: "${SMTP_FROM:-jobs@fabrizio-waldner.com}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-}"
+      SMTP_DIAL_TIMEOUT: "10s"
+      SMTP_MESSAGE_TIMEOUT: "30s"
+    secrets:
+      - COVERLETTER_SMTP_USERNAME
+      - COVERLETTER_SMTP_PASSWORD
+    deploy:
+      replicas: 1
+      labels:
+        <<: *portainer-access-labels
+    networks:
+      - coverletter_backend
+
   coverletter-frontend:
     image: ${DOCKER_ORG:-fabrizio2210}/coverletter-frontend:${DEPLOY_TAG:-x86_64}
     deploy:
@@ -567,6 +595,10 @@ secrets:
   COVERLETTER_JWT_SECRET:
     external: true
   COVERLETTER_SERPER_API_KEY:
+    external: true
+  COVERLETTER_SMTP_USERNAME:
+    external: true
+  COVERLETTER_SMTP_PASSWORD:
     external: true
 
 networks:

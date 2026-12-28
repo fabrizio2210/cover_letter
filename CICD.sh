@@ -112,6 +112,7 @@ export E2E_WORKFLOW1_COMPOSE_FILE="${E2E_WORKFLOW1_COMPOSE_FILE:-tests/e2e/docke
 
 # Service images
 build_candidate_image "coverletter-api" "docker/x86_64/Dockerfile-api"
+build_candidate_image "coverletter-emailer" "docker/x86_64/Dockerfile-emailer"
 build_candidate_image "coverletter-ai" "docker/x86_64/Dockerfile-ai"
 build_candidate_image "coverletter-ai-scorer" "docker/x86_64/Dockerfile-ai-scorer"
 build_candidate_image "coverletter-web-crawler" "docker/x86_64/Dockerfile-web-crawler"
@@ -159,6 +160,7 @@ bash scripts/test-gate.sh --mode full
 # PROMOTE ALL CANDIDATES (unconditional, after tests pass)
 echo "[ci] Promoting all candidate images to $PROMOTE_TAGS"
 promote_candidate_image "coverletter-api" "${CANDIDATE_DIGESTS[coverletter-api]}"
+promote_candidate_image "coverletter-emailer" "${CANDIDATE_DIGESTS[coverletter-emailer]}"
 promote_candidate_image "coverletter-ai" "${CANDIDATE_DIGESTS[coverletter-ai]}"
 promote_candidate_image "coverletter-ai-scorer" "${CANDIDATE_DIGESTS[coverletter-ai-scorer]}"
 promote_candidate_image "coverletter-web-crawler" "${CANDIDATE_DIGESTS[coverletter-web-crawler]}"
@@ -185,7 +187,7 @@ if [ "${DEPLOY:-0}" == "1" ]; then
     exit 2
   fi
 
-  for required_secret in COVERLETTER_GEMINI_TOKEN COVERLETTER_ADMIN_PASSWORD COVERLETTER_AUTH_USERS_JSON COVERLETTER_ADMIN_JWT_SECRET COVERLETTER_JWT_SECRET COVERLETTER_SERPER_API_KEY; do
+  for required_secret in COVERLETTER_GEMINI_TOKEN COVERLETTER_ADMIN_PASSWORD COVERLETTER_AUTH_USERS_JSON COVERLETTER_ADMIN_JWT_SECRET COVERLETTER_JWT_SECRET COVERLETTER_SERPER_API_KEY COVERLETTER_SMTP_USERNAME COVERLETTER_SMTP_PASSWORD; do
     assert_swarm_secret_exists "$required_secret"
   done
 

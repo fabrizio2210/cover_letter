@@ -67,8 +67,8 @@ High-level flow:
 | Queue name env var | `EMAILS_TO_SEND_QUEUE` |
 | Default queue name | `emails_to_send` |
 | Processing list | `<queue>:processing` (for example `emails_to_send:processing`) |
-| Producer direction | `LPUSH` (enqueue at the left/head) |
-| Consumer claim | Atomic move from the right of `<queue>` to the left of `<queue>:processing` (`BRPOPLPUSH` / `BLMOVE RIGHT LEFT`) |
+| Producer direction | `RPUSH` (enqueue at the right/tail) |
+| Consumer claim | Atomic move from the left of `<queue>` to `<queue>:processing`, wrapped with a claim timestamp |
 | Ordering | FIFO by enqueue order |
 
 All email kinds share this single queue. There are no separate OTP or notification queues and no priority lanes. A slow or failing message can delay later messages, including OTP emails.

@@ -702,11 +702,30 @@ func TestSendCoverLetter_ValidationAndQueue(t *testing.T) {
 		recipientsCol := &fakeMongoCollection{
 			findOne: &fakeSingleResult{decodeFn: func(v interface{}) error {
 				out := v.(*bson.M)
-				*out = bson.M{"email": "hr@example.com"}
+				*out = bson.M{"email": "hr@example.com", "company_id": primitive.NewObjectID().Hex()}
 				return nil
 			}},
 		}
-		fakeDB := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{"cover-letters": coverLettersCol, "recipients": recipientsCol}}
+		companiesCol := &fakeMongoCollection{
+			findOne: &fakeSingleResult{decodeFn: func(v interface{}) error {
+				out := v.(*bson.M)
+				*out = bson.M{"name": "Acme", "field_id": "field-1"}
+				return nil
+			}},
+		}
+		identitiesCol := &fakeMongoCollection{
+			findOne: &fakeSingleResult{decodeFn: func(v interface{}) error {
+				out := v.(*bson.M)
+				*out = bson.M{"html_signature": "<p>Signed, Jane</p>"}
+				return nil
+			}},
+		}
+		fakeDB := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+			"cover-letters": coverLettersCol,
+			"recipients":    recipientsCol,
+			"companies":     companiesCol,
+			"identities":    identitiesCol,
+		}}
 
 		var capturedQueue string
 		var capturedPayload []byte
@@ -730,14 +749,90 @@ func TestSendCoverLetter_ValidationAndQueue(t *testing.T) {
 		if err := json.Unmarshal(capturedPayload, &payload); err != nil {
 			t.Fatalf("failed to decode queue payload: %v", err)
 		}
-		if payload["recipient"] != "hr@example.com" {
-			t.Fatalf("unexpected recipient: %#v", payload["recipient"])
+		if payload["type"] != "cover_letter" || payload["id"] != id {
+			t.Fatalf("unexpected envelope identity: %#v", payload)
 		}
-		if payload["user_id"] != "user-123" {
-			t.Fatalf("unexpected user_id: %#v", payload["user_id"])
+		if payload["to"] != "hr@example.com" {
+			t.Fatalf("unexpected recipient: %#v", payload["to"])
 		}
-		if payload["cover_letter"] != "Email body" {
-			t.Fatalf("unexpected cover_letter: %#v", payload["cover_letter"])
+		if payload["subject"] != "Cover Letter – Acme" {
+			t.Fatalf("unexpected subject: %#v", payload["subject"])
+		}
+		html, _ := payload["html"].(string)
+		if !strings.Contains(html, "<p>Email body</p>") || !strings.Contains(html, "<p>Signed, Jane</p>") {
+			t.Fatalf("unexpected html payload: %q", html)
+		}
+		if _, exists := payload["cover_letter"]; exists {
+			t.Fatalf("legacy cover_letter field must not be present: %#v", payload)
+		}
+		if _, exists := payload["user_id"]; exists {
+			t.Fatalf("legacy user_id field must not be present: %#v", payload)
+		}
+	})
+
+	t.Run("missing recipient email returns 400", func(t *testing.T) {
+		id := primitive.NewObjectID().Hex()
+		coverLettersCol := &fakeMongoCollection{
+			findOne: &fakeSingleResult{decodeFn: func(v interface{}) error {
+				out := v.(*bson.M)
+				*out = bson.M{"recipient_id": primitive.NewObjectID().Hex(), "cover_letter": "Email body"}
+				return nil
+			}},
+		}
+		fakeDB := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{"cover-letters": coverLettersCol}}
+		setProvidersForTest(t, &fakeMongoClient{db: fakeDB}, nil)
+
+		c, w := newContextWithID(t, http.MethodPost, "/api/cover-letters/"+id+"/send", id, nil)
+		c.Set("userId", "user-123")
+		SendCoverLetter(c)
+
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
+		}
+	})
+
+	t.Run("missing identity sends unsigned with generic subject", func(t *testing.T) {
+		id := primitive.NewObjectID().Hex()
+		recipientID := primitive.NewObjectID().Hex()
+		coverLettersCol := &fakeMongoCollection{
+			findOne: &fakeSingleResult{decodeFn: func(v interface{}) error {
+				out := v.(*bson.M)
+				*out = bson.M{"recipient_id": recipientID, "cover_letter": "Email body"}
+				return nil
+			}},
+		}
+		recipientsCol := &fakeMongoCollection{
+			findOne: &fakeSingleResult{decodeFn: func(v interface{}) error {
+				out := v.(*bson.M)
+				*out = bson.M{"email": "hr@example.com"}
+				return nil
+			}},
+		}
+		fakeDB := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{"cover-letters": coverLettersCol, "recipients": recipientsCol}}
+
+		var capturedPayload []byte
+		setProvidersForTest(t, &fakeMongoClient{db: fakeDB}, func(ctx context.Context, queueName string, payload []byte) error {
+			capturedPayload = payload
+			return nil
+		})
+
+		c, w := newContextWithID(t, http.MethodPost, "/api/cover-letters/"+id+"/send", id, nil)
+		c.Set("userId", "user-123")
+		SendCoverLetter(c)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected status %d, got %d", http.StatusOK, w.Code)
+		}
+		var payload map[string]interface{}
+		if err := json.Unmarshal(capturedPayload, &payload); err != nil {
+			t.Fatalf("failed to decode queue payload: %v", err)
+		}
+		if payload["subject"] != "Cover Letter" {
+			t.Fatalf("unexpected subject: %#v", payload["subject"])
+		}
+		html, _ := payload["html"].(string)
+		if !strings.Contains(html, "<p>Email body</p>") {
+			t.Fatalf("unexpected html payload: %q", html)
 		}
 	})
 }

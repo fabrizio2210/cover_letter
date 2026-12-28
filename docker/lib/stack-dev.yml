@@ -67,6 +67,25 @@ services:
     networks:
       - backends
 
+  emailer:
+    image: fabrizio2210/coverletter-emailer-dev
+    build:
+      context: ../..
+      dockerfile: docker/x86_64/Dockerfile-emailer
+    restart: always
+    environment:
+      REDIS_HOST: redis_cover_letter
+      REDIS_PORT: 6379
+      EMAILS_TO_SEND_QUEUE: "emails_to_send"
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-25}
+      SMTP_FROM: ${SMTP_FROM:-jobs@fabrizio-waldner.com}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+    networks:
+      - backends
+
   web-crawler:
     image: fabrizio2210/coverletter-web-crawler-dev
     build:

@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
@@ -368,47 +369,50 @@ func SendCoverLetter(c *gin.Context) {
 		return
 	}
 
-	var recipientEmail string
-	if ridStr, ok := doc["recipient_id"].(string); ok {
-		recCol := client.Database(dbName).Collection("recipients")
-		var recipient bson.M
-		if oid, err := primitive.ObjectIDFromHex(ridStr); err == nil {
-			if err := recCol.FindOne(context.Background(), bson.M{"_id": oid}).Decode(&recipient); err == nil {
-				if em, ok := recipient["email"].(string); ok {
-					recipientEmail = em
-				}
-			}
-		} else {
-			if err := recCol.FindOne(context.Background(), bson.M{"_id": ridStr}).Decode(&recipient); err == nil {
-				if em, ok := recipient["email"].(string); ok {
-					recipientEmail = em
-				}
-			}
-		}
+	ctx := context.Background()
+	recCol := client.Database(dbName).Collection("recipients")
+	recipient, ok := findDocumentByID(ctx, recCol, doc["recipient_id"])
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Recipient email not found"})
+		return
+	}
+	recipientEmail := strings.TrimSpace(stringValue(recipient["email"]))
+	if recipientEmail == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Recipient email not found"})
+		return
+	}
+
+	coverLetterText := stringValue(doc["cover_letter"])
+	if strings.TrimSpace(coverLetterText) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Cover letter body is empty"})
+		return
+	}
+
+	signature, companyName := resolveCoverLetterSenderContext(ctx, client, userIDStr, recipient)
+	htmlBody, err := buildCoverLetterHTML(coverLetterText, signature)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to render cover letter"})
+		return
+	}
+
+	envelope := outgoingEmailEnvelope{
+		ID:      objID.Hex(),
+		Type:    "cover_letter",
+		To:      recipientEmail,
+		Subject: coverLetterSubject(companyName),
+		HTML:    htmlBody,
+	}
+	payloadBytes, err := json.Marshal(envelope)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create payload"})
+		return
 	}
 
 	queueName := os.Getenv("EMAILS_TO_SEND_QUEUE")
 	if queueName == "" {
 		queueName = "emails_to_send"
 	}
-
-	coverLetterText := ""
-	if cl, ok := doc["cover_letter"].(string); ok {
-		coverLetterText = cl
-	}
-
-	payload := map[string]interface{}{
-		"user_id":     userIDStr,
-		"recipient":    recipientEmail,
-		"cover_letter": coverLetterText,
-	}
-	payloadBytes, err := json.Marshal(payload)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create payload"})
-		return
-	}
-
-	if err := queuePush(context.Background(), queueName, payloadBytes); err != nil {
+	if err := queuePush(ctx, queueName, payloadBytes); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue email"})
 		return
 	}
