@@ -10,6 +10,7 @@ Implementation contracts are defined in:
 - [AI Querier Specification](src/python/ai_querier/SPEC.md)
 - [AI Scorer Specification](src/python/ai_scorer/SPEC.md)
 - [Web Crawler Specification](src/python/web_crawler/SPEC.md)
+- [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md)
 
 ## Structure of the application
 
@@ -99,8 +100,8 @@ See [AI Querier Specification](src/python/ai_querier/SPEC.md) for refinement beh
 
 #### Send Cover Letters
 
-Once the user is satisfied with a cover letter, they can queue it for delivery to the selected recipient. The backend prepares the final HTML email body and enqueues it for asynchronous sending via SMTP.
-See [Backend API Specification](src/go/cmd/api/SPEC.md) for queue contract details.
+Once the user is satisfied with a cover letter, they can queue it for delivery to the selected recipient. The backend resolves the sender signature, prepares the final HTML email body, and enqueues a generic email envelope for asynchronous sending via SMTP.
+See [Backend API Specification](src/go/cmd/api/SPEC.md) and [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md) for queue contract details.
 
 ## Structure of the data
 
@@ -153,10 +154,10 @@ Redis is used for:
 - crawler-trigger jobs;
 - crawler progress events used to update backend push streams;
 - job-description scoring jobs;
-- queued outgoing emails;
+- queued outgoing emails (cover letters, login OTPs, and new-job notifications);
 - temporary OTP code storage.
 
-Queue payload contracts are defined in [Backend API Specification](src/go/cmd/api/SPEC.md), [AI Querier Specification](src/python/ai_querier/SPEC.md), and [AI Scorer Specification](src/python/ai_scorer/SPEC.md).
+Queue payload contracts are defined in [Backend API Specification](src/go/cmd/api/SPEC.md), [AI Querier Specification](src/python/ai_querier/SPEC.md), [AI Scorer Specification](src/python/ai_scorer/SPEC.md), and [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md).
 
 ## Frontend
 
@@ -237,6 +238,7 @@ User login contract (current):
 Future state:
 - OTP login via email for allowed addresses;
 - temporary OTP codes with expiration stored in Redis;
-- OTP emails sent asynchronously through the email queue.
+- OTP emails sent asynchronously through the email queue and SMTP worker;
+- new-job notification emails sent asynchronously through the same email queue and SMTP worker.
 
 See [Backend API Specification](src/go/cmd/api/SPEC.md) and [Frontend Specification](src/js/coverletter-frontend/src/app/SPEC.md) for implementation details.

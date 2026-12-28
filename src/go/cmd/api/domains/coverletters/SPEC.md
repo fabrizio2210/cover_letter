@@ -146,24 +146,33 @@ Rules:
 
 Env var: `EMAILS_TO_SEND_QUEUE` (default `emails_to_send`)
 
-Consumer: Go `emailer` service (planned).
+Consumer: Go `emailer` service. Full worker and queue contract: [SMTP Emailer Specification](../../../emailer/SPEC.md).
 
 Produced by: `POST /api/cover-letters/:id/send`
 
-Payload:
+Payload (generic email envelope, `cover_letter` type):
 
 ```json
 {
-	"user_id": "<jwt sub>",
-	"recipient": "<email address>",
-	"cover_letter": "<markdown body of the letter>"
+	"id": "<optional correlation id>",
+	"type": "cover_letter",
+	"to": "<email address>",
+	"subject": "<subject>",
+	"html": "<rendered HTML body including signature>",
+	"text": "<optional plain-text body>",
+	"reply_to": "<optional email address>"
 }
 ```
 
-Expected downstream behavior:
-- Resolve recipient `Identity` for `html_signature`.
-- Convert Markdown to HTML.
-- Wrap body with signature and send through SMTP.
+Producer rules:
+- Resolve the recipient email address from the recipient/company linkage.
+- Resolve the identity `html_signature`.
+- Convert the cover letter Markdown to HTML and wrap the body with the signature.
+- Enqueue the generic envelope; the legacy `{ user_id, recipient, cover_letter }` payload is replaced and no longer supported.
+
+Downstream behavior:
+- The emailer validates the envelope and transports it via SMTP;
+- the emailer performs no Markdown conversion, signature wrapping, template rendering, or MongoDB lookups.
 
 ## Implementation
 
