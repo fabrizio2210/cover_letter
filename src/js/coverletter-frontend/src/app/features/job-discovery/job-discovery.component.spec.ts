@@ -316,14 +316,14 @@ describe('JobDiscoveryComponent refreshJobsOnTerminalProgress', () => {
     component.selectedIdentityId = 'identity-1';
   });
 
-  it('scoring completion reloads scores only without triggering full loadData', () => {
+  it('scoring completion reloads job descriptions with embedded scores', () => {
     apiServiceSpy.getJobPreferenceScores.calls.reset();
     apiServiceSpy.getJobDescriptions.calls.reset();
 
     (component as any).refreshJobsOnTerminalProgress('scoring', 'identity-1', 'run-1', 'completed');
 
-    expect(apiServiceSpy.getJobPreferenceScores).toHaveBeenCalledTimes(1);
-    expect(apiServiceSpy.getJobDescriptions).not.toHaveBeenCalled();
+    expect(apiServiceSpy.getJobDescriptions).toHaveBeenCalledTimes(1);
+    expect(apiServiceSpy.getJobPreferenceScores).not.toHaveBeenCalled();
   });
 
   it('crawl completion triggers full loadData', () => {
@@ -352,12 +352,12 @@ describe('JobDiscoveryComponent refreshJobsOnTerminalProgress', () => {
   });
 
   it('scoring completion is deduplicated for the same run_id', () => {
-    apiServiceSpy.getJobPreferenceScores.calls.reset();
+    apiServiceSpy.getJobDescriptions.calls.reset();
 
     (component as any).refreshJobsOnTerminalProgress('scoring', 'identity-1', 'run-3', 'completed');
     (component as any).refreshJobsOnTerminalProgress('scoring', 'identity-1', 'run-3', 'completed');
 
-    expect(apiServiceSpy.getJobPreferenceScores).toHaveBeenCalledTimes(1);
+    expect(apiServiceSpy.getJobDescriptions).toHaveBeenCalledTimes(1);
   });
 
   it('filters enrichment_retiring_jobs from visible activity workflows', () => {
@@ -583,6 +583,50 @@ describe('JobDiscoveryComponent preferences met filter', () => {
     expect(apiServiceSpy.getJobDescriptions).toHaveBeenCalledWith(jasmine.objectContaining({
       minPreferencesMet: 2,
     }));
+  });
+
+  it('uses embedded scores from job-descriptions without fetching all preference scores', () => {
+    const embeddedScore = {
+      id: 'score-1',
+      job_id: 'job-1',
+      identity_id: 'identity-1',
+      weighted_score: 4.5,
+      scoring_status: 'scored',
+      preference_scores: [
+        { preference_key: 'remote', score: 5, score_available: true },
+      ],
+    };
+    apiServiceSpy.getJobDescriptions.and.returnValue(of({
+      items: [{
+        id: 'job-1',
+        title: 'Engineer',
+        description: 'desc',
+        location: 'Remote',
+        platform: 'lever',
+        external_job_id: 'ext-1',
+        source_url: 'https://example.com/1',
+        score: embeddedScore,
+      }],
+      page: 1,
+      page_size: 25,
+      total_count: 1,
+      total_pages: 1,
+      has_next_page: false,
+      has_prev_page: false,
+    }));
+    apiServiceSpy.getJobPreferenceScores.and.returnValue(of([]));
+    apiServiceSpy.getIdentities.and.returnValue(of([]));
+    apiServiceSpy.getActiveCrawls.and.returnValue(of([]));
+    apiServiceSpy.getActiveScoring.and.returnValue(of([]));
+    apiServiceSpy.getActivitySummary.and.returnValue(of({} as any));
+
+    component.selectedIdentityId = 'identity-1';
+    component.loadData();
+
+    expect(apiServiceSpy.getJobPreferenceScores).not.toHaveBeenCalled();
+    expect(component.jobs.length).toBe(1);
+    expect(component.jobs[0].score?.weighted_score).toBe(4.5);
+    expect(component.getMetPreferencesCount(component.jobs[0].score)).toBe(1);
   });
 });
 

@@ -669,6 +669,104 @@ func topListTimestampSeconds(value interface{}) int64 {
 	}
 }
 
+func topListIDString(value interface{}) string {
+	switch v := value.(type) {
+	case primitive.ObjectID:
+		return v.Hex()
+	case string:
+		return v
+	default:
+		return ""
+	}
+}
+
+func topListNormalizeCompanySnapshot(raw interface{}) bson.M {
+	company, ok := raw.(bson.M)
+	if !ok {
+		return nil
+	}
+	normalized := bson.M{}
+	for key, value := range company {
+		switch key {
+		case "_id":
+			if id := topListIDString(value); id != "" {
+				normalized["id"] = id
+			}
+		case "field_id", "field":
+			if id := topListIDString(value); id != "" {
+				if key == "field_id" || normalized["field_id"] == nil {
+					normalized["field_id"] = id
+				}
+				if key == "field" {
+					normalized["field"] = id
+				}
+			}
+		case "fieldInfo":
+			normalized["field_info"] = topListNormalizeFieldInfo(value)
+		default:
+			normalized[key] = value
+		}
+	}
+	return normalized
+}
+
+func topListNormalizeFieldInfo(raw interface{}) bson.M {
+	fieldInfo, ok := raw.(bson.M)
+	if !ok {
+		return nil
+	}
+	normalized := bson.M{}
+	for key, value := range fieldInfo {
+		if key == "_id" {
+			if id := topListIDString(value); id != "" {
+				normalized["id"] = id
+			}
+			continue
+		}
+		normalized[key] = value
+	}
+	return normalized
+}
+
+func topListNormalizeJobSnapshot(jobDoc bson.M) bson.M {
+	normalized := bson.M{}
+	for key, value := range jobDoc {
+		switch key {
+		case "_id":
+			normalized["id"] = topListIDString(value)
+		case "company", "company_id":
+			if id := topListIDString(value); id != "" {
+				normalized["company_id"] = id
+			}
+		case "companyInfo", "company_info":
+			if company := topListNormalizeCompanySnapshot(value); company != nil {
+				normalized["company_info"] = company
+			}
+		default:
+			normalized[key] = value
+		}
+	}
+	return normalized
+}
+
+func topListNormalizeScoreSnapshot(scoreDoc bson.M) bson.M {
+	normalized := bson.M{}
+	for key, value := range scoreDoc {
+		switch key {
+		case "_id":
+			normalized["id"] = topListIDString(value)
+		case "job_id", "identity_id":
+			normalized[key] = topListIDString(value)
+		default:
+			normalized[key] = value
+		}
+	}
+	if _, ok := normalized["preference_scores"]; !ok {
+		normalized["preference_scores"] = bson.A{}
+	}
+	return normalized
+}
+
 func refreshIdentityTopJobList(client MongoClientIface, userID string, identityID string) error {
 	if strings.TrimSpace(identityID) == "" {
 		return nil
@@ -741,6 +839,8 @@ func refreshIdentityTopJobList(client MongoClientIface, userID string, identityI
 		if len(objIDs) > 0 {
 			jobCursor, jobErr := jobCollection.Aggregate(context.Background(), bson.A{
 				bson.M{"$match": bson.M{"_id": bson.M{"$in": objIDs}}},
+				bson.M{"$lookup": bson.M{"from": "companies", "localField": "company", "foreignField": "_id", "as": "companyInfo"}},
+				bson.M{"$unwind": bson.M{"path": "$companyInfo", "preserveNullAndEmptyArrays": true}},
 			})
 			if jobErr != nil {
 				return jobErr
@@ -765,6 +865,8 @@ func refreshIdentityTopJobList(client MongoClientIface, userID string, identityI
 		weightedScore float64
 		prefsMet      int
 		updatedAt     int64
+		scoreDoc      bson.M
+		jobDoc        bson.M
 	}
 	entries := []rankedEntry{}
 	for _, scoreDoc := range eligible {
@@ -781,6 +883,8 @@ func refreshIdentityTopJobList(client MongoClientIface, userID string, identityI
 			weightedScore: topListNumeric(scoreDoc["weighted_score"]),
 			prefsMet:      topListPreferencesMetCount(scoreDoc),
 			updatedAt:     topListTimestampSeconds(jobDoc["updated_at"]),
+			scoreDoc:      scoreDoc,
+			jobDoc:        jobDoc,
 		})
 	}
 
@@ -800,9 +904,13 @@ func refreshIdentityTopJobList(client MongoClientIface, userID string, identityI
 	if len(entries) > limit {
 		entries = entries[:limit]
 	}
-	orderedIDs := make([]string, 0, len(entries))
+	topEntries := make([]bson.M, 0, len(entries))
 	for _, entry := range entries {
-		orderedIDs = append(orderedIDs, entry.jobID)
+		topEntries = append(topEntries, bson.M{
+			"job_id": entry.jobID,
+			"score":  topListNormalizeScoreSnapshot(entry.scoreDoc),
+			"job":    topListNormalizeJobSnapshot(entry.jobDoc),
+		})
 	}
 
 	for attempt := 0; attempt < 5; attempt++ {
@@ -813,11 +921,13 @@ func refreshIdentityTopJobList(client MongoClientIface, userID string, identityI
 		now := time.Now().UTC()
 		updateDoc := bson.M{
 			"$set": bson.M{
-				"identity_id": identityID,
-				"job_ids":     orderedIDs,
-				"version":     version + 1,
-				"updated_at":  bson.M{"seconds": now.Unix(), "nanos": 0},
+				"identity_id":    identityID,
+				"entries":        topEntries,
+				"schema_version": 2,
+				"version":        version + 1,
+				"updated_at":     bson.M{"seconds": now.Unix(), "nanos": 0},
 			},
+			"$unset": bson.M{"job_ids": ""},
 		}
 		if existingFound {
 			versionFilter := bson.M{"identity_id": identityID, "version": version}
@@ -845,10 +955,11 @@ func refreshIdentityTopJobList(client MongoClientIface, userID string, identityI
 			continue
 		}
 		insertDoc := bson.M{
-			"identity_id": identityID,
-			"job_ids":     orderedIDs,
-			"version":     int64(1),
-			"updated_at":  bson.M{"seconds": now.Unix(), "nanos": 0},
+			"identity_id":    identityID,
+			"entries":        topEntries,
+			"schema_version": 2,
+			"version":        int64(1),
+			"updated_at":     bson.M{"seconds": now.Unix(), "nanos": 0},
 		}
 		if _, insertErr := topListsCollection.InsertOne(context.Background(), insertDoc); insertErr != nil {
 			if mongo.IsDuplicateKeyError(insertErr) {

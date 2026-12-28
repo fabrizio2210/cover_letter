@@ -888,29 +888,33 @@ func isDefaultTopJobsQuery(query jobDescriptionsQueryParams) bool {
 		query.SortDir == defaultJobsSortDir
 }
 
-func extractTopJobIDs(topDoc bson.M) []string {
-	ids := []string{}
-	switch v := topDoc["job_ids"].(type) {
-	case bson.A:
-		for _, item := range v {
-			if id, ok := item.(string); ok && strings.TrimSpace(id) != "" {
-				ids = append(ids, id)
-			}
-		}
-	case []interface{}:
-		for _, item := range v {
-			if id, ok := item.(string); ok && strings.TrimSpace(id) != "" {
-				ids = append(ids, id)
-			}
-		}
-	case []string:
-		for _, id := range v {
-			if strings.TrimSpace(id) != "" {
-				ids = append(ids, id)
-			}
-		}
+func extractTopEntries(topDoc bson.M) ([]bson.M, bool) {
+	raw, exists := topDoc["entries"]
+	if !exists {
+		return nil, false
 	}
-	return ids
+	switch v := raw.(type) {
+	case bson.A:
+		entries := make([]bson.M, 0, len(v))
+		for _, item := range v {
+			if entry, ok := item.(bson.M); ok {
+				entries = append(entries, entry)
+			}
+		}
+		return entries, true
+	case []bson.M:
+		return v, true
+	case []interface{}:
+		entries := make([]bson.M, 0, len(v))
+		for _, item := range v {
+			if entry, ok := item.(bson.M); ok {
+				entries = append(entries, entry)
+			}
+		}
+		return entries, true
+	default:
+		return nil, false
+	}
 }
 
 func buildPaginatedJobsResponse(items []bson.M, totalCount int, page int, pageSize int) paginatedJobDescriptionsResponse {
@@ -970,65 +974,38 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 		return paginatedJobDescriptionsResponse{}, false, err
 	}
 
-	jobIDs := extractTopJobIDs(topDoc)
+	entries, hasEntries := extractTopEntries(topDoc)
 	log.Printf(
-		"[jobs-perf] fast-path top-list loaded identity_id=%q stored_ids=%d version=%v lookup_elapsed=%.2fms",
-		query.IdentityID, len(jobIDs), topDoc["version"], time.Since(fastStart).Seconds()*1000,
+		"[jobs-perf] fast-path top-list loaded identity_id=%q stored_entries=%d has_entries=%v version=%v lookup_elapsed=%.2fms",
+		query.IdentityID, len(entries), hasEntries, topDoc["version"], time.Since(fastStart).Seconds()*1000,
 	)
-	if len(jobIDs) == 0 {
+	if !hasEntries {
+		log.Printf("[jobs-perf] fast-path miss identity_id=%q reason=list_document_legacy_without_entries elapsed=%.2fms", query.IdentityID, time.Since(fastStart).Seconds()*1000)
+		return paginatedJobDescriptionsResponse{}, false, nil
+	}
+	if len(entries) == 0 {
 		return buildPaginatedJobsResponse([]bson.M{}, 0, query.Page, query.PageSize), true, nil
 	}
-
-	objIDs := make([]primitive.ObjectID, 0, len(jobIDs))
-	for _, jobID := range jobIDs {
-		objID, err := primitive.ObjectIDFromHex(jobID)
-		if err != nil {
-			continue
-		}
-		objIDs = append(objIDs, objID)
-	}
-	if len(objIDs) == 0 {
-		return buildPaginatedJobsResponse([]bson.M{}, 0, query.Page, query.PageSize), true, nil
-	}
-
-	jobsCollection, _, _ := jobDescriptionsCollection()
-	pipeline := bson.A{
-		bson.M{"$match": bson.M{"_id": bson.M{"$in": objIDs}}},
-		bson.M{"$lookup": bson.M{"from": "companies", "localField": "company", "foreignField": "_id", "as": "companyInfo"}},
-		bson.M{"$unwind": bson.M{"path": "$companyInfo", "preserveNullAndEmptyArrays": true}},
-	}
-	aggregateStart := time.Now()
-	cursor, err := jobsCollection.Aggregate(context.Background(), pipeline)
-	if err != nil {
-		log.Printf("[jobs-perf] fast-path aggregate error identity_id=%q err=%v elapsed=%.2fms", query.IdentityID, err, time.Since(fastStart).Seconds()*1000)
-		return paginatedJobDescriptionsResponse{}, false, err
-	}
-	defer cursor.Close(context.Background())
-
-	jobsByID := make(map[string]bson.M, len(jobIDs))
-	for cursor.Next(context.Background()) {
-		var doc bson.M
-		if err := cursor.Decode(&doc); err != nil {
-			log.Printf("[jobs-perf] fast-path decode error identity_id=%q err=%v elapsed=%.2fms", query.IdentityID, err, time.Since(fastStart).Seconds()*1000)
-			return paginatedJobDescriptionsResponse{}, false, err
-		}
-		normalized := normalizeJobDoc(doc)
-		if id := stringValue(normalized["id"]); id != "" {
-			jobsByID[id] = normalized
-		}
-	}
-	log.Printf(
-		"[jobs-perf] fast-path jobs fetched identity_id=%q requested_ids=%d fetched_jobs=%d aggregate_elapsed=%.2fms",
-		query.IdentityID, len(objIDs), len(jobsByID), time.Since(aggregateStart).Seconds()*1000,
-	)
 
 	ordered := []bson.M{}
-	for _, jobID := range jobIDs {
-		job, ok := jobsByID[jobID]
-		if !ok || jobIsClosed(job) {
+	for _, entry := range entries {
+		jobDoc, ok := entry["job"].(bson.M)
+		if !ok {
 			continue
 		}
-		ordered = append(ordered, job)
+		item := bson.M{}
+		for key, value := range jobDoc {
+			item[key] = value
+		}
+		if scoreDoc, ok := entry["score"].(bson.M); ok {
+			item["score"] = scoreDoc
+		} else if scoreRaw, exists := entry["score"]; exists {
+			item["score"] = scoreRaw
+		}
+		if jobIsClosed(item) {
+			continue
+		}
+		ordered = append(ordered, item)
 	}
 
 	response := buildPaginatedJobsResponse(ordered, len(ordered), query.Page, query.PageSize)
@@ -1166,6 +1143,14 @@ func GetJobDescriptions(c *gin.Context) {
 	items := []bson.M{}
 	if start < end {
 		items = jobs[start:end]
+	}
+	for _, item := range items {
+		if _, hasScore := item["score"]; hasScore {
+			continue
+		}
+		if scoreDoc, ok := scoreByJobID[stringValue(item["id"])]; ok && scoreDoc != nil {
+			item["score"] = scoreDoc
+		}
 	}
 
 	response := paginatedJobDescriptionsResponse{
@@ -1427,8 +1412,11 @@ func DeleteJobDescription(c *gin.Context) {
 		topLists := client.Database(db.GetDatabaseName("top-job-lists", userIDStr)).Collection("top-job-lists")
 		if _, err := topLists.UpdateMany(
 			context.Background(),
-			bson.M{"job_ids": id},
-			bson.M{"$pull": bson.M{"job_ids": id}, "$inc": bson.M{"version": 1}},
+			bson.M{"$or": bson.A{bson.M{"entries.job_id": id}, bson.M{"job_ids": id}}},
+			bson.M{
+				"$pull": bson.M{"entries": bson.M{"job_id": id}, "job_ids": id},
+				"$inc":  bson.M{"version": 1},
+			},
 		); err != nil {
 			log.Printf("DeleteJobDescription: failed to remove job %s from top lists: %v", id, err)
 		}

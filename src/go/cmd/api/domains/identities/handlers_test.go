@@ -1601,15 +1601,25 @@ func TestRefreshIdentityTopJobList_OrderingAndEligibility(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected top list insert doc, got %T", topLists.insertDoc)
 	}
-	jobIDs, ok := insertDoc["job_ids"].([]string)
+	entries, ok := insertDoc["entries"].([]bson.M)
 	if !ok {
-		t.Fatalf("expected []string job_ids, got %T", insertDoc["job_ids"])
+		t.Fatalf("expected []bson.M entries, got %T", insertDoc["entries"])
 	}
-	if len(jobIDs) != 2 || jobIDs[0] != jobB.Hex() || jobIDs[1] != jobA.Hex() {
-		t.Fatalf("expected ordered eligible job ids [B, A], got %#v", jobIDs)
+	if len(entries) != 2 || entries[0]["job_id"] != jobB.Hex() || entries[1]["job_id"] != jobA.Hex() {
+		t.Fatalf("expected ordered eligible entries [B, A], got %#v", entries)
 	}
-	if insertDoc["version"] != int64(1) {
-		t.Fatalf("expected initial version=1, got %#v", insertDoc["version"])
+	if _, ok := entries[0]["score"].(bson.M); !ok {
+		t.Fatalf("expected score snapshot in entry, got %T", entries[0]["score"])
+	}
+	jobSnapshot, ok := entries[0]["job"].(bson.M)
+	if !ok || jobSnapshot["id"] != jobB.Hex() {
+		t.Fatalf("expected normalized job snapshot, got %#v", entries[0]["job"])
+	}
+	if insertDoc["version"] != int64(1) || insertDoc["schema_version"] != 2 {
+		t.Fatalf("expected initial version=1 schema_version=2, got %#v", insertDoc)
+	}
+	if _, hasLegacy := insertDoc["job_ids"]; hasLegacy {
+		t.Fatalf("expected no legacy job_ids field, got %#v", insertDoc)
 	}
 }
 
@@ -1660,8 +1670,12 @@ func TestRefreshIdentityTopJobList_UpdatesExistingWithVersion(t *testing.T) {
 	if setDoc["version"] != int64(3) {
 		t.Fatalf("expected version bumped to 3, got %#v", setDoc["version"])
 	}
-	ids := setDoc["job_ids"].([]string)
-	if len(ids) != 1 || ids[0] != jobID.Hex() {
-		t.Fatalf("expected updated job_ids=[%s], got %#v", jobID.Hex(), ids)
+	entries, ok := setDoc["entries"].([]bson.M)
+	if !ok || len(entries) != 1 || entries[0]["job_id"] != jobID.Hex() {
+		t.Fatalf("expected updated entries=[%s], got %#v", jobID.Hex(), setDoc["entries"])
+	}
+	unsetDoc, ok := updateDoc["$unset"].(bson.M)
+	if !ok || unsetDoc["job_ids"] != "" {
+		t.Fatalf("expected legacy job_ids unset, got %#v", updateDoc["$unset"])
 	}
 }

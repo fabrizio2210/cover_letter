@@ -27,3 +27,4 @@ This file owns frontend behavior for job discovery, ranking, crawl triggering, a
 - Job-update SSE events from `enrichment_retiring_jobs` must still update the targeted job entry so stale/closed status changes remain visible without list-wide reload.
 - Discovery Settings includes a `Min Preferences Met` filter (URL param `min_preferences_met`) that filters jobs by the number of non-N/A preference scores; switching identity clears the filter.
 - Job cards display an `X/Y prefs` badge showing non-N/A preference count over total scored preferences when preference scores are present.
+- Job Discovery consumes the embedded `score` field returned on `GET /api/job-descriptions` items and does not fetch the full `job-preference-scores` collection on load; scoring completion reloads job descriptions.

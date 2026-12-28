@@ -65,10 +65,10 @@ Per-preference scoring lifecycle:
 - when a preference is removed from an identity, matching embedded entries are removed from `preference_scores` in `job-preference-scores` by `preference_key`, then `weighted_score` is recomputed.
 
 Top-ranked job list:
-- the per-user `top-job-lists` collection stores one materialized ordered list of up to `TOP_JOBS_LIMIT` (default `100`) open, scored, score-available job ids per identity;
-- the default ranked Job Discovery feed is served from this list instead of scanning all job descriptions and scores; filtered/search/other-sort queries keep the existing full query path;
-- the list is refreshed whenever a scoring result is written, an identity preference update recomputes scores, or a job is closed/deleted;
-- an idempotent backfill (`make backfill-top-job-lists` / `scripts/backfill_top_job_lists.py`) populates lists for existing score data.
+- the per-user `top-job-lists` collection stores one materialized ordered list of up to `TOP_JOBS_LIMIT` (default `100`) open, scored, score-available jobs per identity, including job/company and score snapshots;
+- the default ranked Job Discovery feed is served from this list with embedded scores instead of scanning job descriptions and scores; filtered/search/other-sort queries keep the full query path but include embedded score fields;
+- single-job scoring updates only the affected entry incrementally (full rebuild only for missing/legacy/empty lists, preference updates, and backfill); job close/delete removes entries directly;
+- an idempotent backfill (`make backfill-top-job-lists` / `scripts/backfill_top_job_lists.py`) populates or migrates lists for existing score data.
 
 Separation of concerns:
 - `roles` define discovery scope for crawler queries.

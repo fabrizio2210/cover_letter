@@ -31,9 +31,9 @@ from .top_jobs import (
     DEFAULT_TOP_JOBS_LIMIT,
     TOP_JOB_LISTS_COLLECTION,
     TOP_JOBS_LIMIT_ENV,
+    apply_scoring_to_top_job_list,
     ensure_top_job_list_indexes,
     get_top_job_lists_collection,
-    rebuild_top_job_list,
     resolve_top_jobs_limit,
 )
 
@@ -881,26 +881,31 @@ def _publish_run_progress(
 def _refresh_top_job_list(
     job_preference_scores_col,
     job_descriptions_col,
+    companies_col,
     identity_id,
+    job_id,
     limit=DEFAULT_TOP_JOBS_LIMIT,
 ):
     identity_id = str(identity_id or "")
-    if not identity_id:
+    job_id = str(job_id or "")
+    if not identity_id or not job_id:
         return
     top_job_lists_col = get_top_job_lists_collection(job_preference_scores_col)
     if top_job_lists_col is None:
         return
     try:
-        rebuild_top_job_list(
+        apply_scoring_to_top_job_list(
             top_job_lists_col,
             job_descriptions_col,
+            companies_col,
             job_preference_scores_col,
             identity_id,
+            job_id,
             limit=limit or DEFAULT_TOP_JOBS_LIMIT,
         )
     except Exception as exc:
         print(
-            f"warn: Failed to refresh top job list for identity '{identity_id}': "
+            f"warn: Failed to update top job list for identity '{identity_id}' job '{job_id}': "
             f"{type(exc).__name__}: {exc}"
         )
 
@@ -1007,7 +1012,9 @@ def process_scoring_job(
         _refresh_top_job_list(
             job_preference_scores_col,
             job_descriptions_col,
+            companies_col,
             identity_id_str,
+            job_id_str,
             limit=top_jobs_limit,
         )
         return
@@ -1051,7 +1058,9 @@ def process_scoring_job(
         _refresh_top_job_list(
             job_preference_scores_col,
             job_descriptions_col,
+            companies_col,
             get_message_id(identity_doc) if identity_doc else str(identity_id or ""),
+            get_message_id(job_doc) if job_doc else str(job_id or ""),
             limit=top_jobs_limit,
         )
         return
@@ -1080,7 +1089,9 @@ def process_scoring_job(
         _refresh_top_job_list(
             job_preference_scores_col,
             job_descriptions_col,
+            companies_col,
             get_message_id(identity_proto),
+            get_message_id(job_proto),
             limit=top_jobs_limit,
         )
         return
@@ -1111,7 +1122,9 @@ def process_scoring_job(
         _refresh_top_job_list(
             job_preference_scores_col,
             job_descriptions_col,
+            companies_col,
             identity_id_str,
+            job_id_str,
             limit=top_jobs_limit,
         )
         return
@@ -1251,7 +1264,9 @@ def process_scoring_job(
         _refresh_top_job_list(
             job_preference_scores_col,
             job_descriptions_col,
+            companies_col,
             identity_id_str,
+            job_id_str,
             limit=top_jobs_limit,
         )
 
@@ -1285,7 +1300,9 @@ def process_scoring_job(
         _refresh_top_job_list(
             job_preference_scores_col,
             job_descriptions_col,
+            companies_col,
             get_message_id(identity_proto),
+            get_message_id(job_proto),
             limit=top_jobs_limit,
         )
         error_text = str(exc)

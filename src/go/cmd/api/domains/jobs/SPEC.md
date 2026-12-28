@@ -71,15 +71,19 @@ Materialized per-identity ranked feed stored in the per-user DB collection `top-
 | JSON key | BSON key | Type | Notes |
 |---|---|---|---|
 | `identity_id` | `identity_id` | `string` | Hex ObjectID ref to `identities`; unique per collection |
-| `job_ids` | `job_ids` | `string[]` | Ordered hex job ids, capped at `TOP_JOBS_LIMIT` (default `100`) |
-| `version` | `version` | `integer` | Optimistic concurrency version, incremented on each refresh |
-| `updated_at` | `updated_at` | Timestamp object | Last refresh time |
+| `entries` | `entries` | `object[]` | Ordered entries, capped at `TOP_JOBS_LIMIT` (default `100`) |
+| `schema_version` | `schema_version` | `integer` | Current schema is `2` |
+| `version` | `version` | `integer` | Optimistic concurrency version, incremented on each write |
+| `updated_at` | `updated_at` | Timestamp object | Last write time |
+
+Each entry contains `job_id`, a `score` snapshot of the `JobPreferenceScore` document (including `preference_scores`), and a normalized `job` snapshot of the `JobDescription` including `company_info`.
 
 TopJobList rules:
 - Only jobs with a `job-preference-scores` doc where `scoring_status = scored` and `weighted_score_available = true`, and a `job-descriptions` doc that is not closed (`is_open != false`), are eligible.
 - Ordering matches the default score-desc sort: `weighted_score` desc, non-N/A preference count desc, job `updated_at` desc, `job_id` desc.
-- Lists are refreshed by the AI scorer after every scoring write (including skipped/failed/closed outcomes that affect eligibility), by `PUT /api/identities/:id/preferences`, and job retire/delete flows remove stale ids. Reads also ignore ids of jobs that are missing or closed.
-- An idempotent backfill populates existing data via `scripts/backfill_top_job_lists.py` (also available through `make backfill-top-job-lists`).
+- Single-job scoring updates only that job's entry incrementally (insert/reorder/remove; no-op when outside the limit). A full rebuild is used only for missing/legacy/empty lists, preference updates, and backfill. Lists may shrink below the limit when an entry is removed because the previous #101 is not promoted.
+- Job retire/delete flows remove matching entries directly. Legacy documents with only `job_ids` are treated as missing by the fast path and fall back to the full query path until backfilled.
+- An idempotent backfill populates or migrates existing data via `scripts/backfill_top_job_lists.py` (also available through `make backfill-top-job-lists`).
 
 Proto-first rule:
 - `JobDescription` and `JobPreferenceScore` should become canonical proto-backed schema once added to `common.proto`.
@@ -106,10 +110,10 @@ Query params:
 - `sort_dir` optional enum: `asc`, `desc` (default `desc`)
 
 Fast path:
-- When the query represents the default identity-scoped ranked feed (`identity_id` present, no `company_id`, no `search`, `score_filter_mode=atLeast`, `score_threshold=0`, `min_preferences_met=0`, `remote_only=false`, `hide_closed=false`, `sort_by=score`, `sort_dir=desc`), the handler reads the matching `top-job-lists` document and returns the ordered open jobs for the requested page.
-- `total_count` is the number of visible entries in the (at most `TOP_JOBS_LIMIT`) materialized list; job/company data is joined only for those ids.
-- If the list document is missing (for example before backfill) or the fast path fails, the handler falls back to the full query path.
-- Any non-default filter, search, or sort parameter uses the full query path.
+- When the query represents the default identity-scoped ranked feed (`identity_id` present, no `company_id`, no `search`, `score_filter_mode=atLeast`, `score_threshold=0`, `min_preferences_met=0`, `remote_only=false`, `hide_closed=false`, `sort_by=score`, `sort_dir=desc`), the handler reads the matching `top-job-lists` document, slices `entries` for the requested page, and returns each entry's embedded `job` snapshot with an added `score` field. No job/company lookup is performed.
+- `total_count` is the number of entries in the (at most `TOP_JOBS_LIMIT`) materialized list after read-time filtering of closed snapshots.
+- If the list document is missing, legacy (`entries` absent), or the fast path fails, the handler falls back to the full query path.
+- Any non-default filter, search, or sort parameter uses the full query path; each returned item also includes an embedded `score` field from the loaded score map.
 
 Response `200`: paginated score-neutral jobs payload.
 

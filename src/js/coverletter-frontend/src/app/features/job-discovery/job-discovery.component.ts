@@ -39,7 +39,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  rawJobs: JobDescription[] = [];
+  rawJobs: ScoredJobDescription[] = [];
   jobScores: JobPreferenceScore[] = [];
   jobs: ScoredJobDescription[] = [];
   identities: Identity[] = [];
@@ -205,29 +205,29 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
         totalCount: jobs?.total_count,
         totalPages: jobs?.total_pages,
         pageSize: jobs?.page_size,
-      }))),
-      scores: this.api.getJobPreferenceScores(this.selectedIdentityId ? { identityId: this.selectedIdentityId } : undefined).pipe(tap((scores) => logPerf('http job-preference-scores done', {
-        scores: scores?.length,
-        preferenceEntries: (scores || []).reduce((sum, score) => sum + (score.preference_scores?.length || 0), 0),
+        embeddedScores: (jobs?.items || []).filter((job) => !!job.score).length,
       }))),
       identities: this.api.getIdentities().pipe(tap((identities) => logPerf('http identities done', { identities: identities?.length }))),
       activeCrawls: this.api.getActiveCrawls().pipe(tap((activeCrawls) => logPerf('http active crawls done', { activeCrawls: activeCrawls?.length }))),
       activeScoring: this.api.getActiveScoring().pipe(tap((activeScoring) => logPerf('http active scoring done', { activeScoring: activeScoring?.length }))),
     }).subscribe({
-      next: ({ jobs, scores, identities, activeCrawls, activeScoring }) => {
+      next: ({ jobs, identities, activeCrawls, activeScoring }) => {
+        const rawJobs = jobs?.items || [];
         logPerf('forkJoin next start', {
-          rawJobs: jobs?.items?.length || 0,
-          scores: scores?.length || 0,
+          rawJobs: rawJobs.length,
+          embeddedScores: rawJobs.filter((job) => !!job.score).length,
           identities: identities?.length || 0,
         });
-        this.rawJobs = jobs?.items || [];
+        this.rawJobs = rawJobs;
         this.totalCount = jobs?.total_count || 0;
         this.totalPages = jobs?.total_pages || 0;
         this.hasNextPage = !!jobs?.has_next_page;
         this.hasPrevPage = !!jobs?.has_prev_page;
         this.page = jobs?.page || this.page;
         this.pageSize = jobs?.page_size || this.pageSize;
-        this.jobScores = scores || [];
+        this.jobScores = rawJobs
+          .map((job) => job.score)
+          .filter((score): score is JobPreferenceScore => !!score);
         this.identities = identities || [];
         this.setCrawlSnapshots(activeCrawls || []);
         this.setScoringSnapshots(activeScoring || []);
@@ -955,8 +955,11 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   private applyScoresToJobs(): void {
     this.jobs = this.rawJobs.map((job) => ({
       ...job,
-      score: this.getPreferredScoreForJob(job.id),
+      score: job.score ?? this.getPreferredScoreForJob(job.id),
     }));
+    this.jobScores = this.jobs
+      .map((job) => job.score)
+      .filter((score): score is JobPreferenceScore => !!score);
 
     if (this.jobs.length > 0) {
       if (!this.selectedJobId || !this.jobs.some((job) => job.id === this.selectedJobId)) {
@@ -1162,14 +1165,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   }
 
   private reloadScoresOnly(): void {
-    this.api.getJobPreferenceScores().subscribe({
-      next: (scores) => {
-        this.jobScores = scores || [];
-        this.applyScoresToJobs();
-        this.loadActivitySummary(true);
-      },
-      error: () => {},
-    });
+    this.loadData();
   }
 
   private getTimestampSeconds(value?: string | { seconds: number; nanos: number } | null): number {
@@ -1216,10 +1212,12 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
           return;
         }
         const index = this.rawJobs.findIndex((j) => j.id === jobId);
+        const incomingScore = (updatedJob as ScoredJobDescription).score;
         if (index >= 0) {
-          this.rawJobs[index] = updatedJob;
+          const existingScore = this.rawJobs[index].score;
+          this.rawJobs[index] = { ...updatedJob, score: incomingScore ?? existingScore ?? null };
         } else {
-          this.rawJobs = [...this.rawJobs, updatedJob];
+          this.rawJobs = [...this.rawJobs, { ...updatedJob, score: incomingScore ?? null }];
         }
         this.applyScoresToJobs();
       },

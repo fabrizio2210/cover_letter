@@ -578,20 +578,62 @@ func TestGetJobDescriptions_DefaultQueryServesTopJobListFastPath(t *testing.T) {
 	identityID := primitive.NewObjectID()
 	userID := "user-42"
 
-	jobDescriptions := &mockMongoCollection{
-		aggregateResults: []aggregateResult{
-			{cursor: &mockMongoCursor{docs: []bson.M{
-				{"_id": jobA, "title": "Lower"},
-				{"_id": jobB, "title": "Top"},
-				{"_id": jobClosed, "title": "Closed", "is_open": false},
-			}}},
-		},
-	}
+	jobDescriptions := &mockMongoCollection{}
 	topLists := &mockMongoCollection{
 		findOneResult: &mockMongoSingleResult{doc: bson.M{
-			"identity_id": identityID.Hex(),
-			"job_ids":     bson.A{jobB.Hex(), jobClosed.Hex(), jobA.Hex(), primitive.NewObjectID().Hex()},
-			"version":     1,
+			"identity_id":    identityID.Hex(),
+			"schema_version": 2,
+			"version":        2,
+			"entries": bson.A{
+				bson.M{
+					"job_id": jobB.Hex(),
+					"score": bson.M{
+						"id":                       "score-b",
+						"job_id":                   jobB.Hex(),
+						"identity_id":              identityID.Hex(),
+						"scoring_status":           "scored",
+						"weighted_score":           5.0,
+						"weighted_score_available": true,
+						"preference_scores": bson.A{
+							bson.M{"preference_key": "remote", "score": int32(5), "score_available": true},
+						},
+					},
+					"job": bson.M{
+						"id":           jobB.Hex(),
+						"title":        "Top",
+						"description":  "Top description",
+						"company_info": bson.M{"id": "company-1", "name": "Acme"},
+						"company_id":   "company-1",
+						"updated_at":   bson.M{"seconds": int64(200), "nanos": int32(0)},
+					},
+				},
+				bson.M{
+					"job_id": jobClosed.Hex(),
+					"score":  bson.M{"job_id": jobClosed.Hex(), "identity_id": identityID.Hex(), "weighted_score": 5.0},
+					"job": bson.M{
+						"id":      jobClosed.Hex(),
+						"title":   "Closed",
+						"is_open": false,
+					},
+				},
+				bson.M{
+					"job_id": jobA.Hex(),
+					"score": bson.M{
+						"id":                       "score-a",
+						"job_id":                   jobA.Hex(),
+						"identity_id":              identityID.Hex(),
+						"scoring_status":           "scored",
+						"weighted_score":           4.0,
+						"weighted_score_available": true,
+						"preference_scores":        bson.A{},
+					},
+					"job": bson.M{
+						"id":          jobA.Hex(),
+						"title":       "Lower",
+						"description": "Lower description",
+					},
+				},
+			},
 		}},
 	}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
@@ -619,17 +661,65 @@ func TestGetJobDescriptions_DefaultQueryServesTopJobListFastPath(t *testing.T) {
 	if first["id"] != jobB.Hex() || second["id"] != jobA.Hex() {
 		t.Fatalf("expected top-list order [B, A], got [%v, %v]", first["id"], second["id"])
 	}
+	firstScore, ok := first["score"].(map[string]interface{})
+	if !ok || firstScore["weighted_score"] != float64(5) {
+		t.Fatalf("expected embedded score for top job, got %#v", first["score"])
+	}
+	firstCompany, ok := first["company_info"].(map[string]interface{})
+	if !ok || firstCompany["name"] != "Acme" {
+		t.Fatalf("expected embedded company snapshot, got %#v", first["company_info"])
+	}
 	if body["total_count"] != float64(2) {
 		t.Fatalf("expected total_count=2, got %v", body["total_count"])
 	}
-
-	pipeline, ok := jobDescriptions.lastAggregatePipeline.(bson.A)
-	if !ok || len(pipeline) != 3 {
-		t.Fatalf("expected match+lookup+unwind fast-path pipeline, got %#v", jobDescriptions.lastAggregatePipeline)
+	if jobDescriptions.aggregateCalls != 0 {
+		t.Fatalf("expected fast path not to query job-descriptions, got %d aggregate calls", jobDescriptions.aggregateCalls)
 	}
-	matchStage, ok := pipeline[0].(bson.M)
-	if !ok || matchStage["$match"] == nil {
-		t.Fatalf("expected first fast-path stage to be $match, got %#v", pipeline[0])
+	if topLists.aggregateCalls != 0 {
+		t.Fatalf("expected fast path not to query top-job-lists aggregate, got %d", topLists.aggregateCalls)
+	}
+}
+
+func TestGetJobDescriptions_TopJobListLegacyDocFallsBackToFullQuery(t *testing.T) {
+	jobID := primitive.NewObjectID()
+	identityID := primitive.NewObjectID()
+	userID := "user-42"
+	jobDescriptions := &mockMongoCollection{
+		aggregateResults: []aggregateResult{
+			{cursor: &mockMongoCursor{docs: []bson.M{{"_id": jobID, "title": "Legacy"}}}},
+		},
+	}
+	jobScores := &mockMongoCollection{aggregateCursor: &mockMongoCursor{docs: []bson.M{}}}
+	identities := &mockMongoCollection{findOneResult: &mockMongoSingleResult{doc: bson.M{"_id": identityID}}}
+	topLists := &mockMongoCollection{
+		findOneResult: &mockMongoSingleResult{doc: bson.M{
+			"identity_id": identityID.Hex(),
+			"job_ids":     bson.A{jobID.Hex()},
+			"version":     1,
+		}},
+	}
+	cleanup := setMockClient(map[string]*mockMongoCollection{
+		"job-descriptions":      jobDescriptions,
+		"job-preference-scores": jobScores,
+		"identities":            identities,
+		"top-job-lists":         topLists,
+	})
+	defer cleanup()
+
+	c, w := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions?identity_id="+identityID.Hex(), nil)
+	c.Set("userId", userID)
+	GetJobDescriptions(c)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	body := decodeBodyPaginatedMap(t, w.Body.Bytes())
+	items, _ := body["items"].([]interface{})
+	if len(items) != 1 {
+		t.Fatalf("expected fallback to return one job, got %d", len(items))
+	}
+	if jobDescriptions.aggregateCalls == 0 {
+		t.Fatal("expected legacy top-list document to trigger full query fallback")
 	}
 }
 
@@ -639,19 +729,12 @@ func TestGetJobDescriptions_TopJobListPaginationAndEmpty(t *testing.T) {
 	identityID := primitive.NewObjectID()
 	userID := "user-42"
 
-	newCollections := func(jobIDs []string) (map[string]*mockMongoCollection, *mockMongoCollection) {
-		jobDescriptions := &mockMongoCollection{
-			aggregateResults: []aggregateResult{
-				{cursor: &mockMongoCursor{docs: []bson.M{
-					{"_id": jobA, "title": "A"},
-					{"_id": jobB, "title": "B"},
-				}}},
-			},
-		}
+	newCollections := func(entries bson.A) (map[string]*mockMongoCollection, *mockMongoCollection) {
+		jobDescriptions := &mockMongoCollection{}
 		topLists := &mockMongoCollection{
 			findOneResult: &mockMongoSingleResult{doc: bson.M{
 				"identity_id": identityID.Hex(),
-				"job_ids":     jobIDs,
+				"entries":     entries,
 			}},
 		}
 		return map[string]*mockMongoCollection{
@@ -660,7 +743,10 @@ func TestGetJobDescriptions_TopJobListPaginationAndEmpty(t *testing.T) {
 		}, jobDescriptions
 	}
 
-	cols, _ := newCollections([]string{jobB.Hex(), jobA.Hex()})
+	cols, _ := newCollections(bson.A{
+		bson.M{"job_id": jobB.Hex(), "score": bson.M{"weighted_score": 5.0}, "job": bson.M{"id": jobB.Hex(), "title": "B"}},
+		bson.M{"job_id": jobA.Hex(), "score": bson.M{"weighted_score": 4.0}, "job": bson.M{"id": jobA.Hex(), "title": "A"}},
+	})
 	cleanup := setMockClient(cols)
 	c, w := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions?identity_id="+identityID.Hex()+"&page=2&page_size=1", nil)
 	c.Set("userId", userID)
@@ -682,7 +768,7 @@ func TestGetJobDescriptions_TopJobListPaginationAndEmpty(t *testing.T) {
 		t.Fatalf("unexpected pagination metadata: %#v", body)
 	}
 
-	cols, jobDescriptions := newCollections([]string{})
+	cols, jobDescriptions := newCollections(bson.A{})
 	cleanup = setMockClient(cols)
 	c2, w2 := apptest.CreateGinTestContext(http.MethodGet, "/api/job-descriptions?identity_id="+identityID.Hex(), nil)
 	c2.Set("userId", userID)
@@ -698,6 +784,56 @@ func TestGetJobDescriptions_TopJobListPaginationAndEmpty(t *testing.T) {
 	}
 	if jobDescriptions.aggregateCalls != 0 {
 		t.Fatalf("expected empty top list not to query job-descriptions, got %d aggregate calls", jobDescriptions.aggregateCalls)
+	}
+}
+
+func TestGetJobDescriptions_SlowPathEmbedsScoreInItems(t *testing.T) {
+	jobID := primitive.NewObjectID()
+	identityID := primitive.NewObjectID()
+	userID := "user-42"
+	jobDescriptions := &mockMongoCollection{
+		aggregateResults: []aggregateResult{
+			{cursor: &mockMongoCursor{docs: []bson.M{{"_id": jobID, "title": "Filtered Job"}}}},
+		},
+	}
+	jobScores := &mockMongoCollection{
+		aggregateCursor: &mockMongoCursor{docs: []bson.M{{
+			"_id":                      primitive.NewObjectID(),
+			"job_id":                   jobID.Hex(),
+			"identity_id":              identityID.Hex(),
+			"scoring_status":           "scored",
+			"weighted_score":           4.25,
+			"weighted_score_available": true,
+			"preference_scores": bson.A{
+				bson.M{"preference_key": "remote", "score": int32(4), "score_available": true},
+			},
+		}}},
+	}
+	identities := &mockMongoCollection{findOneResult: &mockMongoSingleResult{doc: bson.M{"_id": identityID}}}
+	cleanup := setMockClient(map[string]*mockMongoCollection{
+		"job-descriptions":      jobDescriptions,
+		"job-preference-scores": jobScores,
+		"identities":            identities,
+	})
+	defer cleanup()
+
+	url := "/api/job-descriptions?identity_id=" + identityID.Hex() + "&search=Filtered"
+	c, w := apptest.CreateGinTestContext(http.MethodGet, url, nil)
+	c.Set("userId", userID)
+	GetJobDescriptions(c)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	body := decodeBodyPaginatedMap(t, w.Body.Bytes())
+	items, _ := body["items"].([]interface{})
+	if len(items) != 1 {
+		t.Fatalf("expected one item, got %d", len(items))
+	}
+	item, _ := items[0].(map[string]interface{})
+	score, ok := item["score"].(map[string]interface{})
+	if !ok || score["weighted_score"] != float64(4.25) {
+		t.Fatalf("expected embedded score on slow-path item, got %#v", item["score"])
 	}
 }
 
@@ -1296,8 +1432,15 @@ func TestDeleteJobDescription_RemovesFromTopLists(t *testing.T) {
 		t.Fatalf("expected top-list update document, got %T", topLists.lastUpdateDoc)
 	}
 	pullDoc, ok := updateDoc["$pull"].(bson.M)
-	if !ok || pullDoc["job_ids"] != jobID.Hex() {
-		t.Fatalf("expected $pull job_ids=%s, got %#v", jobID.Hex(), updateDoc)
+	if !ok {
+		t.Fatalf("expected $pull document, got %#v", updateDoc)
+	}
+	entriesPull, ok := pullDoc["entries"].(bson.M)
+	if !ok || entriesPull["job_id"] != jobID.Hex() {
+		t.Fatalf("expected $pull entries.job_id=%s, got %#v", jobID.Hex(), updateDoc)
+	}
+	if pullDoc["job_ids"] != jobID.Hex() {
+		t.Fatalf("expected legacy job_ids pull too, got %#v", updateDoc)
 	}
 }
 

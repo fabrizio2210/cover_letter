@@ -217,13 +217,14 @@ Progress rules:
 | `companies` (global DB) | read | Resolve company linked to the job |
 | `identities` (per-user DB) | read | Resolve identity linked by company field |
 | `job-preference-scores` (per-user DB) | insert/update/read | Persist one score document per `(job_id, identity_id)` with embedded preference scores, aggregate fields, and lifecycle status |
-| `top-job-lists` (per-user DB) | read/update | One ordered list of up to `TOP_JOBS_LIMIT` eligible open job ids per identity |
+| `top-job-lists` (per-user DB) | read/update | One ordered list of up to `TOP_JOBS_LIMIT` eligible open jobs per identity with embedded `score` and `job`/`company_info` snapshots |
 
 Top-job-list maintenance:
-- after each scoring attempt that resolves an identity (success, failure, skipped, or closed job), refresh that identity's list using the shared helper in `top_jobs.py`;
+- after each scoring attempt that resolves an identity (success, failure, skipped, or closed job), incrementally apply only that job's latest state via `apply_scoring_to_top_job_list` in `top_jobs.py`: remove the old entry, insert/reorder if eligible, truncate to the limit, and skip the write when unchanged;
+- full rebuild (`rebuild_top_job_list`) is used only when the list document is missing, legacy (`entries` absent), empty and receiving an eligible job, or during backfill/preference updates;
 - eligibility requires `scoring_status = scored`, `weighted_score_available = true`, and an existing job with `is_open != false`;
 - ordering matches the API default: `weighted_score` desc, non-N/A preference count desc, job `updated_at` desc, `job_id` desc;
-- writes use an optimistic `version` compare-and-set so concurrent scoring workers converge on a list that includes every committed score;
+- writes use an optimistic `version` compare-and-set; on conflict the single-job mutation is reapplied to the latest list;
 - the `top-job-lists` collection has a unique index on `identity_id`.
 
 ### 6.2 Required Read Path for Job Scoring
@@ -366,7 +367,7 @@ The worker must treat model output as per-preference evidence only. Weighted agg
 12. Persist recomputed `weighted_score` on the same `job-preference-scores` document before terminal status write.
 13. Persist `weighted_score_available=false` when no embedded preference score is available (all are N/A).
 14. Update the same `job-preference-scores` document with terminal `scoring_status`.
-15. Refresh the identity's materialized `top-job-lists` document (`job_ids`, `version`, `updated_at`).
+15. Incrementally update the identity's materialized `top-job-lists` `entries` for this job (`score`/`job` snapshots, `version`, `updated_at`).
 15. Publish scoring-progress updates for run start, incremental completion, and terminal state.
 
 Weighted aggregate recomputation trigger rules:

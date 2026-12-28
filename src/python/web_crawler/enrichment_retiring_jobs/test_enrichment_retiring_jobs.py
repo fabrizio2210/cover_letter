@@ -215,12 +215,24 @@ class EnrichmentRetiringJobsTests(unittest.TestCase):
                 self.docs = docs
 
             def update_many(self, filter_doc, update_doc):
-                job_id = filter_doc["job_ids"]
+                job_id = update_doc["$pull"]["job_ids"]
+                entries_job_id = update_doc["$pull"]["entries"]["job_id"]
                 for doc in self.docs:
                     doc["job_ids"] = [item for item in doc["job_ids"] if item != job_id]
+                    doc["entries"] = [
+                        entry
+                        for entry in doc.get("entries", [])
+                        if entry.get("job_id") != entries_job_id
+                    ]
 
         top_collection = TopListCollection(
-            [{"identity_id": "ident-1", "job_ids": [str(job["_id"]), "other"]}]
+            [
+                {
+                    "identity_id": "ident-1",
+                    "job_ids": [str(job["_id"]), "other"],
+                    "entries": [{"job_id": str(job["_id"])}, {"job_id": "other"}],
+                }
+            ]
         )
         user_db = {"top-job-lists": top_collection}
 
@@ -245,6 +257,7 @@ class EnrichmentRetiringJobsTests(unittest.TestCase):
 
         self.assertEqual(result.updated_count, 1)
         self.assertEqual(top_collection.docs[0]["job_ids"], ["other"])
+        self.assertEqual([entry["job_id"] for entry in top_collection.docs[0]["entries"]], ["other"])
 
 
 if __name__ == "__main__":

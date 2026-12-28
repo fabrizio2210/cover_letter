@@ -109,7 +109,7 @@ export interface JobDescriptionsQuery {
 }
 
 export interface PaginatedJobDescriptionsResponse {
-  items: JobDescription[];
+  items: ScoredJobDescription[];
   page: number;
   page_size: number;
   total_count: number;

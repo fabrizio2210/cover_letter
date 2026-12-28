@@ -215,7 +215,7 @@ Preference update lifecycle:
 	- recompute and persist `weighted_score` deterministically after all per-document mutations, excluding entries where `score_available=false` (N/A);
 	- persist `weighted_score_available=false` when no entry remains available for weighting.
 5. If a score document has zero remaining embedded `preference_scores` after removal, set `scoring_status` to `skipped` and persist `weighted_score = 0`.
-6. Refresh the identity's materialized `top-job-lists` document after all score documents are updated (best-effort; failure is logged without failing the request).
+6. Rebuild the identity's materialized `top-job-lists` document (`entries` with `score` and `job`/`company_info` snapshots) after all score documents are updated (best-effort; failure is logged without failing the request).
 
 Identity deletion rule:
 - Deleting an identity also removes its `top-job-lists` document.
