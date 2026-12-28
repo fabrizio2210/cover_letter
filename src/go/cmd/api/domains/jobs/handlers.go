@@ -313,6 +313,7 @@ func loadNormalizedScoreDocs(scoreCollection MongoCollectionIface, match bson.M)
 
 // GetJobPreferenceScores fetches score documents, optionally filtered by job_id and identity_id.
 func GetJobPreferenceScores(c *gin.Context) {
+	requestStart := time.Now()
 	jobID := strings.TrimSpace(c.Query("job_id"))
 	identityID := strings.TrimSpace(c.Query("identity_id"))
 
@@ -339,7 +340,26 @@ func GetJobPreferenceScores(c *gin.Context) {
 		return
 	}
 
+	preferenceEntries := 0
+	for _, score := range scores {
+		if prefs, ok := score["preference_scores"].([]bson.M); ok {
+			preferenceEntries += len(prefs)
+		}
+	}
+	log.Printf(
+		"[jobs-perf] GET /api/job-preference-scores identity_id=%q job_id=%q scores=%d preference_entries=%d elapsed=%.2fms",
+		identityID, jobID, len(scores), preferenceEntries, time.Since(requestStart).Seconds()*1000,
+	)
+
 	c.JSON(http.StatusOK, scores)
+}
+
+func jobsDescriptionChars(items []bson.M) int {
+	total := 0
+	for _, item := range items {
+		total += len(stringValue(item["description"]))
+	}
+	return total
 }
 
 func collectionHasDocuments(collection MongoCollectionIface) bool {
@@ -925,9 +945,11 @@ func buildPaginatedJobsResponse(items []bson.M, totalCount int, page int, pageSi
 // materialized top-job-lists collection. found=false means the caller should
 // fall back to the existing full query path (for example before backfill).
 func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDescriptionsQueryParams) (paginatedJobDescriptionsResponse, bool, error) {
+	fastStart := time.Now()
 	userID, _ := c.Get("userId")
 	userIDStr, _ := userID.(string)
 	if strings.TrimSpace(userIDStr) == "" {
+		log.Printf("[jobs-perf] fast-path skipped identity_id=%q reason=missing_user_id", query.IdentityID)
 		return paginatedJobDescriptionsResponse{}, false, nil
 	}
 
@@ -935,18 +957,24 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 	topJobLists := client.Database(dbName).Collection("top-job-lists")
 	result := topJobLists.FindOne(context.Background(), bson.M{"identity_id": query.IdentityID})
 	if result == nil {
+		log.Printf("[jobs-perf] fast-path miss identity_id=%q reason=no_findone_result elapsed=%.2fms", query.IdentityID, time.Since(fastStart).Seconds()*1000)
 		return paginatedJobDescriptionsResponse{}, false, nil
 	}
 
 	var topDoc bson.M
 	if err := result.Decode(&topDoc); err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
+			log.Printf("[jobs-perf] fast-path miss identity_id=%q reason=list_document_missing elapsed=%.2fms", query.IdentityID, time.Since(fastStart).Seconds()*1000)
 			return paginatedJobDescriptionsResponse{}, false, nil
 		}
 		return paginatedJobDescriptionsResponse{}, false, err
 	}
 
 	jobIDs := extractTopJobIDs(topDoc)
+	log.Printf(
+		"[jobs-perf] fast-path top-list loaded identity_id=%q stored_ids=%d version=%v lookup_elapsed=%.2fms",
+		query.IdentityID, len(jobIDs), topDoc["version"], time.Since(fastStart).Seconds()*1000,
+	)
 	if len(jobIDs) == 0 {
 		return buildPaginatedJobsResponse([]bson.M{}, 0, query.Page, query.PageSize), true, nil
 	}
@@ -969,8 +997,10 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 		bson.M{"$lookup": bson.M{"from": "companies", "localField": "company", "foreignField": "_id", "as": "companyInfo"}},
 		bson.M{"$unwind": bson.M{"path": "$companyInfo", "preserveNullAndEmptyArrays": true}},
 	}
+	aggregateStart := time.Now()
 	cursor, err := jobsCollection.Aggregate(context.Background(), pipeline)
 	if err != nil {
+		log.Printf("[jobs-perf] fast-path aggregate error identity_id=%q err=%v elapsed=%.2fms", query.IdentityID, err, time.Since(fastStart).Seconds()*1000)
 		return paginatedJobDescriptionsResponse{}, false, err
 	}
 	defer cursor.Close(context.Background())
@@ -979,6 +1009,7 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 	for cursor.Next(context.Background()) {
 		var doc bson.M
 		if err := cursor.Decode(&doc); err != nil {
+			log.Printf("[jobs-perf] fast-path decode error identity_id=%q err=%v elapsed=%.2fms", query.IdentityID, err, time.Since(fastStart).Seconds()*1000)
 			return paginatedJobDescriptionsResponse{}, false, err
 		}
 		normalized := normalizeJobDoc(doc)
@@ -986,6 +1017,10 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 			jobsByID[id] = normalized
 		}
 	}
+	log.Printf(
+		"[jobs-perf] fast-path jobs fetched identity_id=%q requested_ids=%d fetched_jobs=%d aggregate_elapsed=%.2fms",
+		query.IdentityID, len(objIDs), len(jobsByID), time.Since(aggregateStart).Seconds()*1000,
+	)
 
 	ordered := []bson.M{}
 	for _, jobID := range jobIDs {
@@ -996,41 +1031,65 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 		ordered = append(ordered, job)
 	}
 
-	return buildPaginatedJobsResponse(ordered, len(ordered), query.Page, query.PageSize), true, nil
+	response := buildPaginatedJobsResponse(ordered, len(ordered), query.Page, query.PageSize)
+	log.Printf(
+		"[jobs-perf] fast-path done identity_id=%q page=%d page_size=%d visible_total=%d returned_items=%d description_chars=%d elapsed=%.2fms",
+		query.IdentityID, query.Page, query.PageSize, len(ordered), len(response.Items), jobsDescriptionChars(response.Items), time.Since(fastStart).Seconds()*1000,
+	)
+	return response, true, nil
 }
 
 // GetJobDescriptions fetches paginated job descriptions and enriches them with company info.
 func GetJobDescriptions(c *gin.Context) {
+	requestStart := time.Now()
 	query, err := parseJobDescriptionsQuery(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
+	log.Printf(
+		"[jobs-perf] GET /api/job-descriptions start identity_id=%q page=%d page_size=%d company_id=%q search=%q score_mode=%s score_threshold=%v min_prefs=%d remote_only=%v hide_closed=%v sort=%s/%s default_fast_path=%v",
+		query.IdentityID, query.Page, query.PageSize, query.CompanyID, query.Search, query.ScoreFilterMode,
+		query.ScoreThreshold, query.MinPreferencesMet, query.RemoteOnly, query.HideClosed, query.SortBy, query.SortDir,
+		isDefaultTopJobsQuery(query),
+	)
+
 	collection, client, _ := jobDescriptionsCollection()
 
 	if isDefaultTopJobsQuery(query) {
 		response, found, topErr := fetchTopJobsPaginated(client, c, query)
 		if topErr == nil && found {
+			log.Printf(
+				"[jobs-perf] GET /api/job-descriptions served=fast-path identity_id=%q total_count=%d returned_items=%d total_elapsed=%.2fms",
+				query.IdentityID, response.TotalCount, len(response.Items), time.Since(requestStart).Seconds()*1000,
+			)
 			c.JSON(http.StatusOK, response)
 			return
 		}
 		if topErr != nil {
-			log.Printf("GetJobDescriptions: top-job-list fast path failed, falling back: %v", topErr)
+			log.Printf("[jobs-perf] fast-path failed identity_id=%q err=%v fallback=full-query", query.IdentityID, topErr)
+		} else {
+			log.Printf("[jobs-perf] fast-path unavailable identity_id=%q fallback=full-query", query.IdentityID)
 		}
 	}
 
+	identityContextStart := time.Now()
 	identityFieldID, err := loadIdentityFieldID(client, c, query.IdentityID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch identity context"})
 		return
 	}
+	log.Printf("[jobs-perf] slow-path identity context loaded identity_id=%q field_id=%q elapsed=%.2fms", query.IdentityID, identityFieldID, time.Since(identityContextStart).Seconds()*1000)
 
+	scoresLoadStart := time.Now()
 	scoreByJobID, err := loadScoreByJobID(client, c, query.IdentityID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch job scores"})
 		return
 	}
+	log.Printf("[jobs-perf] slow-path scores loaded identity_id=%q score_job_ids=%d elapsed=%.2fms", query.IdentityID, len(scoreByJobID), time.Since(scoresLoadStart).Seconds()*1000)
+	slowPathStart := time.Now()
 
 	pipeline := bson.A{
 		bson.M{"$lookup": bson.M{"from": "companies", "localField": "company", "foreignField": "_id", "as": "companyInfo"}},
@@ -1045,6 +1104,7 @@ func GetJobDescriptions(c *gin.Context) {
 	defer cursor.Close(context.Background())
 
 	jobs := []bson.M{}
+	scannedJobs := 0
 	searchLower := strings.ToLower(strings.TrimSpace(query.Search))
 	for cursor.Next(context.Background()) {
 		var doc bson.M
@@ -1053,6 +1113,7 @@ func GetJobDescriptions(c *gin.Context) {
 			return
 		}
 
+		scannedJobs++
 		normalized := normalizeJobDoc(doc)
 
 		if query.CompanyID != "" && stringValue(normalized["company_id"]) != query.CompanyID {
@@ -1116,6 +1177,12 @@ func GetJobDescriptions(c *gin.Context) {
 		HasNextPage: totalPages > 0 && query.Page < totalPages,
 		HasPrevPage: totalPages > 0 && query.Page > 1,
 	}
+
+	log.Printf(
+		"[jobs-perf] GET /api/job-descriptions served=full-query identity_id=%q scanned_jobs=%d matched_jobs=%d total_count=%d returned_items=%d description_chars=%d query_elapsed=%.2fms total_elapsed=%.2fms",
+		query.IdentityID, scannedJobs, len(jobs), totalCount, len(items), jobsDescriptionChars(items),
+		time.Since(slowPathStart).Seconds()*1000, time.Since(requestStart).Seconds()*1000,
+	)
 
 	c.JSON(http.StatusOK, response)
 }

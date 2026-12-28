@@ -1,9 +1,9 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, Subject, forkJoin } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, tap } from 'rxjs/operators';
 
 import { ApiService } from '../../core/services/api.service';
 import { FeedbackService } from '../../core/services/feedback.service';
@@ -32,7 +32,7 @@ interface ActiveProgressSnapshot {
   templateUrl: './job-discovery.component.html',
   styleUrls: ['./job-discovery.component.css']
 })
-export class JobDiscoveryComponent implements OnInit, OnDestroy {
+export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecked {
   private api = inject(ApiService);
   private feedbackService = inject(FeedbackService);
   private identityContext = inject(IdentityContextService);
@@ -75,6 +75,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
   private jobUpdateStreamSubscription?: Subscription;
   private searchDebounceSubscription?: Subscription;
   private activitySummaryRefreshTimeout?: ReturnType<typeof setTimeout>;
+  private pendingViewCheckedStart: number | null = null;
   private crawlSnapshotsByKey = new Map<string, CrawlProgress>();
   private scoringSnapshotsByIdentity = new Map<string, ScoringProgress>();
   private completedProgressEvents = new Set<string>();
@@ -138,6 +139,16 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
     this.subscribeToJobUpdates();
   }
 
+  ngAfterViewChecked(): void {
+    if (this.pendingViewCheckedStart === null) {
+      return;
+    }
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsed = (now - this.pendingViewCheckedStart).toFixed(1);
+    this.pendingViewCheckedStart = null;
+    console.debug(`[jobs-perf] view checked after load elapsed=${elapsed}ms ${JSON.stringify({ filteredJobs: this.filteredJobs.length })}`);
+  }
+
   ngOnDestroy(): void {
     this.crawlStreamSubscription?.unsubscribe();
     this.scoringStreamSubscription?.unsubscribe();
@@ -150,6 +161,16 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
   }
 
   loadData(): void {
+    const loadStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const elapsedMs = (): string => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      return (now - loadStart).toFixed(1);
+    };
+    const logPerf = (stage: string, details?: Record<string, unknown>): void => {
+      const suffix = details ? ` ${JSON.stringify(details)}` : '';
+      console.debug(`[jobs-perf] ${stage} elapsed=${elapsedMs()}ms${suffix}`);
+    };
+
     this.loading = true;
 
     const jobsQuery = {
@@ -166,15 +187,39 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
       sortBy: 'score' as const,
       sortDir: 'desc' as const,
     };
+    logPerf('loadData start', {
+      page: this.page,
+      pageSize: this.pageSize,
+      identityId: this.selectedIdentityId,
+      search: this.searchQuery,
+      scoreFilterMode: this.scoreFilterMode,
+      scoreThreshold: this.scoreThreshold,
+      minPreferencesMet: this.minPreferencesMet,
+      remoteOnly: this.remoteOnly,
+      hideClosed: this.hideClosed,
+    });
 
     forkJoin({
-      jobs: this.api.getJobDescriptions(jobsQuery),
-      scores: this.api.getJobPreferenceScores(this.selectedIdentityId ? { identityId: this.selectedIdentityId } : undefined),
-      identities: this.api.getIdentities(),
-      activeCrawls: this.api.getActiveCrawls(),
-      activeScoring: this.api.getActiveScoring(),
+      jobs: this.api.getJobDescriptions(jobsQuery).pipe(tap((jobs) => logPerf('http job-descriptions done', {
+        items: jobs?.items?.length,
+        totalCount: jobs?.total_count,
+        totalPages: jobs?.total_pages,
+        pageSize: jobs?.page_size,
+      }))),
+      scores: this.api.getJobPreferenceScores(this.selectedIdentityId ? { identityId: this.selectedIdentityId } : undefined).pipe(tap((scores) => logPerf('http job-preference-scores done', {
+        scores: scores?.length,
+        preferenceEntries: (scores || []).reduce((sum, score) => sum + (score.preference_scores?.length || 0), 0),
+      }))),
+      identities: this.api.getIdentities().pipe(tap((identities) => logPerf('http identities done', { identities: identities?.length }))),
+      activeCrawls: this.api.getActiveCrawls().pipe(tap((activeCrawls) => logPerf('http active crawls done', { activeCrawls: activeCrawls?.length }))),
+      activeScoring: this.api.getActiveScoring().pipe(tap((activeScoring) => logPerf('http active scoring done', { activeScoring: activeScoring?.length }))),
     }).subscribe({
       next: ({ jobs, scores, identities, activeCrawls, activeScoring }) => {
+        logPerf('forkJoin next start', {
+          rawJobs: jobs?.items?.length || 0,
+          scores: scores?.length || 0,
+          identities: identities?.length || 0,
+        });
         this.rawJobs = jobs?.items || [];
         this.totalCount = jobs?.total_count || 0;
         this.totalPages = jobs?.total_pages || 0;
@@ -195,12 +240,17 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
         }
 
         this.applyScoresToJobs();
+        logPerf('applyScoresToJobs done', { scoredJobs: this.jobs.length });
         this.checkDisplayedJobs();
+        logPerf('checkDisplayedJobs done');
         this.loadActivitySummary();
 
         this.loading = false;
+        logPerf('loadData state ready', { filteredJobs: this.filteredJobs.length });
+        this.pendingViewCheckedStart = loadStart;
       },
       error: () => {
+        logPerf('loadData error');
         this.loading = false;
         this.feedbackService.showFeedback('Failed to load Job Discovery data.', true);
       }
@@ -208,16 +258,23 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy {
   }
 
   private loadActivitySummary(silent = false): void {
+    const summaryStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const summaryElapsedMs = (): string => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      return (now - summaryStart).toFixed(1);
+    };
     // Keep current card mounted during background refreshes to avoid UI flicker.
     if (!silent || !this.activitySummary) {
       this.activitySummaryLoading = true;
     }
     this.api.getActivitySummary(this.selectedIdentityId).subscribe({
       next: (summary) => {
+        console.debug(`[jobs-perf] activity-summary done elapsed=${summaryElapsedMs()}ms workflows=${summary?.active_workflows?.length || 0}`);
         this.activitySummary = summary;
         this.activitySummaryLoading = false;
       },
       error: () => {
+        console.debug(`[jobs-perf] activity-summary error elapsed=${summaryElapsedMs()}ms`);
         // Preserve previous data on background refresh failures.
         if (!silent) {
           this.activitySummary = null;
