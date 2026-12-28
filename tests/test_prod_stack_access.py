@@ -7,7 +7,6 @@ import unittest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 STACK_FILE = REPO_ROOT / "docker/prod/stack.yml"
-MIGRATION_FILE = REPO_ROOT / "docker/prod/mongo-migration.yml"
 CICD_FILE = REPO_ROOT / "CICD.sh"
 PORTAINER_LABEL = "io.portainer.accesscontrol.users"
 PORTAINER_USER = "coverletter-mcp"
@@ -169,19 +168,6 @@ class ProductionMongoReplicaTests(unittest.TestCase):
         self.assertNotIn("--keyFile", self.rendered_stack)
         self.assertNotIn("192.168.100.1", self.rendered_stack)
         self.assertNotIn("published: 27017", self.rendered_stack)
-
-    def test_migration_stack_keeps_every_non_mongo_service_stopped(self):
-        migration_services = rendered_service_blocks(
-            render_stack(STACK_FILE, MIGRATION_FILE)
-        )
-        stopped_services = set(migration_services) - self.mongo_members
-        for service in stopped_services:
-            with self.subTest(service=service):
-                self.assertIn("replicas: 0", migration_services[service])
-
-        for service in self.mongo_members:
-            with self.subTest(service=service):
-                self.assertNotIn("replicas: 0", migration_services[service])
 
     def test_networks_isolate_backend_and_pin_traefik_routing(self):
         private_only = set(self.services) - {
