@@ -70,7 +70,7 @@ Per-user collections:
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Crawls domain |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Crawls domain SSE relay |
 | `SCORING_PROGRESS_CHANNEL_NAME` | `scoring_progress_channel` | No | Crawls domain SSE relay |
-| `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain |
+| `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Cover letters domain and SMTP emailer |
@@ -100,6 +100,8 @@ Queue contract rule:
 - Async queue payloads that are user-scoped must include `user_id` and workers must derive per-user DB name from that field.
 - No user-controlled field may override per-user DB derivation from authenticated identity.
 - Scoring payloads for `job_scoring_queue` must include `identity_id`.
+- `job_scoring_queue` is a Redis sorted set, not a list. Producers canonicalize the payload to compact sorted-key JSON and enqueue with `ZADD NX` using the enqueue timestamp in Unix milliseconds as score; consumers pop with `BZPOPMIN`; queue depth uses `ZCARD`.
+- Identical scoring messages already waiting in the sorted set are deduplicated by `ZADD NX` and do not change queue order. Duplicates are eligible again after being popped.
 - The SMTP emailer queue is transport-only and does not access per-user databases; its generic envelope contract is defined in `../emailer/SPEC.md`.
 
 Timestamp format used across domains:
@@ -155,7 +157,7 @@ Full login contract lives in `domains/auth/SPEC.md`.
 
 - `cover_letter_generation_queue`: `domains/recipients/SPEC.md` and `domains/coverletters/SPEC.md`
 - `emails_to_send`: `domains/coverletters/SPEC.md` and `../emailer/SPEC.md`
-- `job_scoring_queue`: `domains/jobs/SPEC.md`
+- `job_scoring_queue` (Redis sorted set): `domains/jobs/SPEC.md`
 - `enrichment_retiring_jobs_queue`: `domains/jobs/SPEC.md`
 - `job_update_channel`: `domains/jobs/SPEC.md`
 - `crawler_trigger_queue`: `domains/crawls/SPEC.md`

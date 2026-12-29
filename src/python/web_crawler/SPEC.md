@@ -106,7 +106,7 @@ High-level orchestration:
 | `CRAWLER_HACKERNEWS_QUEUE_NAME` | `crawler_hackernews_queue` | No | Redis queue consumed by the `crawler_hackernews` worker |
 | `CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME` | `crawler_ats_job_extraction_queue` | No | Redis queue consumed by the `crawler_ats_job_extraction` worker |
 | `CRAWLER_LEVELSFYI_QUEUE_NAME` | `crawler_levelsfyi_queue` | No | Redis queue consumed by the `crawler_levelsfyi` worker |
-| `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Redis queue name for scoring payloads |
+| `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Redis sorted-set key for scoring payloads |
 | `CRAWLER_ENABLE_SCORING_ENQUEUE` | `0` | No | If `1`, enqueue job ids after successful persistence |
 | `CRAWLER_HTTP_TIMEOUT_SECONDS` | `20` | No | HTTP timeout per request |
 | `CRAWLER_MAX_RETRIES` | `3` | No | Retry limit for transient failures |
@@ -480,7 +480,13 @@ Queue handoff is configurable and disabled by default.
 
 When `CRAWLER_ENABLE_SCORING_ENQUEUE=1`:
 - Queue name: env `JOB_SCORING_QUEUE_NAME` (default `job_scoring_queue`).
-- Payload shape per job:
+- Data type: Redis sorted set (`ZSET`). All other crawler queues remain Redis lists.
+- Member: canonical compact JSON with lexicographically sorted keys and no extra whitespace. Equivalent payloads must produce the exact same member string across all producers.
+- Score: enqueue timestamp in Unix milliseconds.
+- Enqueue operation: `ZADD <queue> NX <timestamp_ms> <member>`. A return value of `0` means an identical message is already waiting and is treated as a duplicate, not a failure.
+- Consumer: `ai_scorer` pops the oldest entry with `BZPOPMIN`.
+
+Payload shape per job (before canonicalization):
 
 ```json
 {
@@ -490,11 +496,20 @@ When `CRAWLER_ENABLE_SCORING_ENQUEUE=1`:
 }
 ```
 
+Canonical member example:
+
+```json
+{"identity_id":"<identity hex object id>","job_id":"<job description hex object id>","user_id":"<jwt sub>"}
+```
+
 Rules:
 - Enqueue only after successful insert or update with a valid document id.
-- On job updates from recrawls, always re-enqueue when enqueue is enabled.
+- On job updates from recrawls, re-enqueue when enqueue is enabled; `ZADD NX` suppresses duplicates that are still waiting.
 - Enqueue payload must use key names `job_id` and `identity_id` exactly.
 - `identity_id` is required by `ai_scorer`; messages without it are dropped by the scorer.
+- Duplicate suppression only applies while a message remains in the queue; once popped, the same message may be enqueued again.
+- Queue depth reporting uses `ZCARD`, not `LLEN`.
+- Counters such as `enqueued_count` increase only when `ZADD NX` adds a new member. Duplicates are logged at DEBUG and do not increment `enqueue_failed_count`.
 - If enqueue fails, persistence remains committed, the error is logged, and crawler continues.
 
 Ownership boundary:

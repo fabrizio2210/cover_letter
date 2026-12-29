@@ -58,7 +58,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - Publish a single `queued` progress snapshot before dispatching any workflows.
 - Generate one `workflow_run_id` per downstream workflow and push one `WorkflowDispatchMessage` per target queue.
 - Query MongoDB `companies` collection for all companies that need ATS enrichment (no terminal failure, and `ats_provider` or `ats_slug` missing/null) and push one `CompanyDiscoveryEvent(reason="no_ats_slug")` per company to `CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME`.
-- Provide the shared `enqueue_scoring_if_needed` helper used by other workers to enqueue `job_scoring_queue` messages only when `(job_id, identity_id)` has no terminal score (`failed`/`skipped` are re-queueable).
+- Provide the shared `enqueue_scoring_if_needed` helper used by other workers to enqueue `job_scoring_queue` messages only when `(job_id, identity_id)` has no terminal score (`failed`/`skipped` are re-queueable). The helper enqueues canonical sorted-key JSON into the Redis sorted set with `ZADD NX` and the enqueue timestamp in Unix milliseconds; if an identical message is already waiting, it logs DEBUG and does not add a duplicate.
 - Log each dispatched workflow with `user_id`, `run_id`, `workflow_run_id`, and `identity_id`.
 - Reconnect to Redis automatically on connection loss and retry after a brief sleep.
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import time
 from typing import Callable
@@ -16,6 +15,7 @@ from src.python.web_crawler.company_resolver import (
 )
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.redis_client import connect_redis
+from src.python.web_crawler.scoring_queue import enqueue_scoring_job
 from src.python.web_crawler.models import DiscoveredCompany, WorkflowResult
 from src.python.web_crawler.progress import utc_timestamp
 from src.python.web_crawler.role_filtering import load_identity_roles, text_matches_roles
@@ -86,20 +86,21 @@ def _upsert_job(
         return job_id, False
 
 
-def _try_enqueue(redis_client, config: CrawlerConfig, job_id: str, user_id: str, identity_id: str = "") -> bool:
+def _try_enqueue(redis_client, config: CrawlerConfig, job_id: str, user_id: str, identity_id: str = "") -> str:
     if not user_id:
         logger.warning("crawler_levelsfyi: missing user_id for scoring enqueue job_id=%s", job_id)
-        return False
+        return "failed"
     try:
         msg: dict = {"job_id": job_id, "user_id": user_id}
         if identity_id:
             msg["identity_id"] = identity_id
-        payload = json.dumps(msg)
-        redis_client.rpush(config.job_scoring_queue_name, payload)
-        return True
+        if enqueue_scoring_job(redis_client, config.job_scoring_queue_name, msg):
+            return "enqueued"
+        logger.debug("crawler_levelsfyi: scoring message already queued for job_id=%s", job_id)
+        return "duplicate"
     except Exception as exc:
         logger.warning("crawler_levelsfyi: failed to enqueue job_id=%s: %s", job_id, exc)
-        return False
+        return "failed"
 
 
 def _connect_redis(config: CrawlerConfig):
@@ -313,9 +314,10 @@ def run_crawler_levelsfyi(
             result.updated_count += 1
 
         if redis_client is not None and config.enable_scoring_enqueue:
-            if _try_enqueue(redis_client, config, job_id, user_id, identity_id=identity_id or ""):
+            enqueue_result = _try_enqueue(redis_client, config, job_id, user_id, identity_id=identity_id or "")
+            if enqueue_result == "enqueued":
                 result.enqueued_count += 1
-            else:
+            elif enqueue_result == "failed":
                 result.enqueue_failed_count += 1
 
     if progress_callback:

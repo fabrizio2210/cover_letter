@@ -77,7 +77,7 @@ Query params:
 - `identity_id` optional: filters active workflows to the selected identity.
 
 Rules:
-- Queue-depth values are global Redis `LLEN` results, not identity-scoped.
+- Queue-depth values are global Redis results, not identity-scoped: `ZCARD` for the `job_scoring_queue` sorted set and `LLEN` for all list-based queues.
 - Active workflows include `queued` and `running` states.
 
 ### GET /api/crawls/last-run/workflow-stats

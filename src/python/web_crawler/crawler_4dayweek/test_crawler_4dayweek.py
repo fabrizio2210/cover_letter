@@ -130,6 +130,25 @@ def _make_card(
 
 
 class Crawler4DayWeekWorkflowTests(unittest.TestCase):
+    def test_try_enqueue_success_duplicate_and_failure(self):
+        config = _make_config()
+        redis_client = Mock()
+        redis_client.zadd.return_value = 1
+
+        self.assertEqual(workflow_module._try_enqueue(redis_client, config, "abc", "user-1"), "enqueued")
+        queue_name, mapping = redis_client.zadd.call_args.args
+        self.assertEqual(queue_name, config.job_scoring_queue_name)
+        self.assertTrue(redis_client.zadd.call_args.kwargs["nx"])
+        member, _ = next(iter(mapping.items()))
+        self.assertEqual(json.loads(member), {"job_id": "abc", "user_id": "user-1"})
+        self.assertEqual(member, json.dumps({"job_id": "abc", "user_id": "user-1"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+
+        redis_client.zadd.return_value = 0
+        self.assertEqual(workflow_module._try_enqueue(redis_client, config, "abc", "user-1"), "duplicate")
+
+        redis_client.zadd.side_effect = RuntimeError("boom")
+        self.assertEqual(workflow_module._try_enqueue(redis_client, config, "def", "user-1"), "failed")
+
     def test_run_crawler_4dayweek_returns_early_when_no_roles(self):
         identity_id = str(ObjectId())
         db = FakeDatabase(

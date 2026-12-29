@@ -84,6 +84,11 @@ var queuePush = func(ctx context.Context, queueName string, payload []byte) erro
 	return defaultRedisClient().RPush(ctx, queueName, payload).Err()
 }
 
+var scoringQueuePush = func(ctx context.Context, queueName string, payload []byte) error {
+	_, err := redisutil.EnqueueScoringMessage(ctx, defaultRedisClient(), queueName, payload)
+	return err
+}
+
 var subscribeChannel = func(ctx context.Context, channelName string) (<-chan *redis.Message, func() error) {
 	pubsub := defaultRedisClient().Subscribe(ctx, channelName)
 	return pubsub.Channel(), pubsub.Close
@@ -103,6 +108,14 @@ func SetQueuePushProvider(provider func(ctx context.Context, queueName string, p
 		return
 	}
 	queuePush = provider
+}
+
+// SetScoringQueuePushProvider allows wrappers/tests to inject scoring queue behavior.
+func SetScoringQueuePushProvider(provider func(ctx context.Context, queueName string, payload []byte) error) {
+	if provider == nil {
+		return
+	}
+	scoringQueuePush = provider
 }
 
 // SetSubscribeChannelProvider allows wrappers/tests to inject pub/sub behavior.
@@ -1517,7 +1530,7 @@ func ScoreJobDescription(c *gin.Context) {
 		return
 	}
 
-	if err := queuePush(context.Background(), queueName, payloadBytes); err != nil {
+	if err := scoringQueuePush(context.Background(), queueName, payloadBytes); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue scoring"})
 		return
 	}

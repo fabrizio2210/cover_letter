@@ -176,6 +176,12 @@ func setQueuePushProviderForTest(provider func(ctx context.Context, queueName st
 	return func() { queuePush = orig }
 }
 
+func setScoringQueuePushProviderForTest(provider func(ctx context.Context, queueName string, payload []byte) error) func() {
+	orig := scoringQueuePush
+	SetScoringQueuePushProvider(provider)
+	return func() { scoringQueuePush = orig }
+}
+
 func setSubscribeChannelProviderForTest(provider func(ctx context.Context, channelName string) (<-chan *redis.Message, func() error)) func() {
 	orig := subscribeChannel
 	SetSubscribeChannelProvider(provider)
@@ -1646,7 +1652,7 @@ func TestScoreJobDescription_QueueOverrideAndFailure(t *testing.T) {
 	t.Setenv("JOB_SCORING_QUEUE_NAME", "custom_score_queue")
 
 	var gotQueue string
-	restoreQueue := setQueuePushProviderForTest(func(_ context.Context, queueName string, _ []byte) error {
+	restoreQueue := setScoringQueuePushProviderForTest(func(_ context.Context, queueName string, _ []byte) error {
 		gotQueue = queueName
 		return errors.New("queue down")
 	})
@@ -1679,7 +1685,7 @@ func TestScoreJobDescription_IncludesIdentityIDInQueuedPayload(t *testing.T) {
 
 	var gotQueue string
 	var gotPayload []byte
-	restoreQueue := setQueuePushProviderForTest(func(_ context.Context, queueName string, payload []byte) error {
+	restoreQueue := setScoringQueuePushProviderForTest(func(_ context.Context, queueName string, payload []byte) error {
 		gotQueue = queueName
 		gotPayload = payload
 		return nil
@@ -1718,7 +1724,7 @@ func TestScoreJobDescription_IncludesIdentityIDInQueuedPayload(t *testing.T) {
 
 func TestScoreJobDescription_RequiresIdentityID(t *testing.T) {
 	queueCalled := false
-	restoreQueue := setQueuePushProviderForTest(func(_ context.Context, _ string, _ []byte) error {
+	restoreQueue := setScoringQueuePushProviderForTest(func(_ context.Context, _ string, _ []byte) error {
 		queueCalled = true
 		return nil
 	})
@@ -1739,7 +1745,7 @@ func TestScoreJobDescription_RequiresIdentityID(t *testing.T) {
 
 func TestScoreJobDescription_InvalidIdentityID(t *testing.T) {
 	queueCalled := false
-	restoreQueue := setQueuePushProviderForTest(func(_ context.Context, _ string, _ []byte) error {
+	restoreQueue := setScoringQueuePushProviderForTest(func(_ context.Context, _ string, _ []byte) error {
 		queueCalled = true
 		return nil
 	})
@@ -1907,18 +1913,21 @@ func TestDecodeJobUpdateEvent_AcceptsWireTimestampAndRFC3339(t *testing.T) {
 func TestSetProviders_NilNoop(t *testing.T) {
 	origMongo := getMongoClient
 	origQueue := queuePush
+	origScoringQueue := scoringQueuePush
 	origSub := subscribeChannel
 	defer func() {
 		getMongoClient = origMongo
 		queuePush = origQueue
+		scoringQueuePush = origScoringQueue
 		subscribeChannel = origSub
 	}()
 
 	SetMongoClientProvider(nil)
 	SetQueuePushProvider(nil)
+	SetScoringQueuePushProvider(nil)
 	SetSubscribeChannelProvider(nil)
 
-	if getMongoClient == nil || queuePush == nil || subscribeChannel == nil {
+	if getMongoClient == nil || queuePush == nil || scoringQueuePush == nil || subscribeChannel == nil {
 		t.Fatal("expected nil providers to be ignored")
 	}
 }

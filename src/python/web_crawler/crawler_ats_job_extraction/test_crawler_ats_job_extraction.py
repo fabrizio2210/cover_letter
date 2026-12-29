@@ -304,18 +304,41 @@ class CrawlerAtsJobExtractionTests(unittest.TestCase):
         )
 
         fake_redis = Mock()
-        fake_redis.rpush = Mock()
+        fake_redis.zadd = Mock(return_value=1)
 
         with patch("src.python.web_crawler.crawler_ats_job_extraction.workflow.fetch_jobs", side_effect=self._stub_fetch_jobs), \
              patch("src.python.web_crawler.crawler_ats_job_extraction.workflow._connect_redis", return_value=fake_redis):
             result = run_crawler_ats_job_extraction(db, config, user_id="user-1", identity_id=str(self.identity_oid), identity_database=db)
 
-        fake_redis.rpush.assert_called_once()
-        call_args = fake_redis.rpush.call_args
+        fake_redis.zadd.assert_called_once()
+        call_args = fake_redis.zadd.call_args
         self.assertEqual(call_args[0][0], "custom_job_scoring_queue")
-        payload = json.loads(call_args[0][1])
+        self.assertTrue(call_args[1]["nx"])
+        mapping = call_args[0][1]
+        member, score = next(iter(mapping.items()))
+        payload = json.loads(member)
+        self.assertEqual(member, json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
         self.assertIn("job_id", payload)
+        self.assertIsInstance(score, int)
         self.assertEqual(result.enqueued_count, 1)
+        self.assertEqual(result.enqueue_failed_count, 0)
+
+    def test_run_crawler_ats_job_extraction_duplicate_does_not_fail_or_count_enqueue(self):
+        config = _make_config(enable_scoring_enqueue=True)
+        db = self._make_fake_database(
+            companies=[self._make_company_doc()],
+            identities=[self._make_identity_doc()],
+        )
+
+        fake_redis = Mock()
+        fake_redis.zadd = Mock(return_value=0)
+
+        with patch("src.python.web_crawler.crawler_ats_job_extraction.workflow.fetch_jobs", side_effect=self._stub_fetch_jobs), \
+             patch("src.python.web_crawler.crawler_ats_job_extraction.workflow._connect_redis", return_value=fake_redis):
+            result = run_crawler_ats_job_extraction(db, config, user_id="user-1", identity_id=str(self.identity_oid), identity_database=db)
+
+        fake_redis.zadd.assert_called_once()
+        self.assertEqual(result.enqueued_count, 0)
         self.assertEqual(result.enqueue_failed_count, 0)
 
     def test_run_crawler_ats_job_extraction_sets_scoring_status_failed_on_enqueue_failure(self):
@@ -326,7 +349,7 @@ class CrawlerAtsJobExtractionTests(unittest.TestCase):
         )
 
         fake_redis = Mock()
-        fake_redis.rpush = Mock(side_effect=Exception("redis down"))
+        fake_redis.zadd = Mock(side_effect=Exception("redis down"))
 
         with patch("src.python.web_crawler.crawler_ats_job_extraction.workflow.fetch_jobs", side_effect=self._stub_fetch_jobs), \
              patch("src.python.web_crawler.crawler_ats_job_extraction.workflow._connect_redis", return_value=fake_redis):

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import time
 from typing import cast
@@ -12,6 +11,7 @@ import redis
 from src.python.ai_querier import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.redis_client import connect_redis
+from src.python.web_crawler.scoring_queue import enqueue_scoring_job
 from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
 from src.python.web_crawler.workflow_messages import (
@@ -90,9 +90,15 @@ def enqueue_scoring_if_needed(
             )
             return
 
-        payload = json.dumps({"job_id": job_id, "user_id": user_id, "identity_id": identity_id})
-        redis_client.rpush(config.job_scoring_queue_name, payload)
-        logger.info("dispatcher: enqueued scoring for job %s identity %s", job_id, identity_id)
+        payload = {"job_id": job_id, "user_id": user_id, "identity_id": identity_id}
+        if enqueue_scoring_job(redis_client, config.job_scoring_queue_name, payload):
+            logger.info("dispatcher: enqueued scoring for job %s identity %s", job_id, identity_id)
+        else:
+            logger.debug(
+                "dispatcher: scoring message already queued for job %s identity %s",
+                job_id,
+                identity_id,
+            )
     except Exception as exc:
         logger.warning("dispatcher: failed to enqueue scoring for job %s: %s", job_id, exc)
 

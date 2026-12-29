@@ -26,19 +26,19 @@ import (
 )
 
 const (
-	defaultCrawlerTriggerQueue          = "crawler_trigger_queue"
-	defaultCrawlerProgressChannel       = "crawler_progress_channel"
-	defaultScoringProgressChannel       = "scoring_progress_channel"
+	defaultCrawlerTriggerQueue       = "crawler_trigger_queue"
+	defaultCrawlerProgressChannel    = "crawler_progress_channel"
+	defaultScoringProgressChannel    = "scoring_progress_channel"
 	defaultCrawlerYCombinatorQueue   = "crawler_ycombinator_queue"
 	defaultCrawlerHackerNewsQueue    = "crawler_hackernews_queue"
 	defaultCrawlerATSExtractionQueue = "crawler_ats_job_extraction_queue"
 	defaultCrawlerLevelsfyiQueue     = "crawler_levelsfyi_queue"
-	defaultCrawler4DayWeekQueue         = "crawler_4dayweek_queue"
-	defaultCrawlerEnrichmentAtsQueue    = "enrichment_ats_enrichment_queue"
-	defaultJobScoringQueue              = "job_scoring_queue"
-	statsCollectionName                 = "stats"
-	workflowCountersDocID               = "crawler_workflow_cumulative_jobs"
-	workflowCountersField               = "discovered_jobs_by_workflow"
+	defaultCrawler4DayWeekQueue      = "crawler_4dayweek_queue"
+	defaultCrawlerEnrichmentAtsQueue = "enrichment_ats_enrichment_queue"
+	defaultJobScoringQueue           = "job_scoring_queue"
+	statsCollectionName              = "stats"
+	workflowCountersDocID            = "crawler_workflow_cumulative_jobs"
+	workflowCountersField            = "discovered_jobs_by_workflow"
 
 	workflowCrawlerYCombinator   = "crawler_ycombinator"
 	workflowCrawlerHackerNews    = "crawler_hackernews"
@@ -207,10 +207,10 @@ func TriggerCrawl(c *gin.Context) {
 		return
 	}
 
-userIDRaw, _ := c.Get("userId")
-        userIDStr, _ := userIDRaw.(string)
+	userIDRaw, _ := c.Get("userId")
+	userIDStr, _ := userIDRaw.(string)
 
-        {
+	{
 		dbName := db.GetDatabaseName("identities", userIDStr)
 		collection := getMongoClient().Database(dbName).Collection("identities")
 		var identity bson.M
@@ -356,14 +356,14 @@ func GetActivitySummary(c *gin.Context) {
 		IdentityID:      identityID,
 		ActiveWorkflows: activeWorkflows,
 		GlobalQueueDepth: activityQueueDepth{
-			CrawlerTrigger:          queueDepths[queueCrawlerTrigger],
-			CrawlerYCombinator:      queueDepths[queueCrawlerYCombinator],
-			CrawlerHackerNews:       queueDepths[queueCrawlerHackerNews],
-			CrawlerATSExtraction:    queueDepths[queueCrawlerATSExtraction],
-			CrawlerLevelsfyi:        queueDepths[queueCrawlerLevelsfyi],
-			Crawler4DayWeek:         queueDepths[queueCrawler4DayWeek],
-			CrawlerEnrichmentAts:    queueDepths[queueCrawlerEnrichmentAts],
-			JobScoring:              queueDepths[queueJobScoring],
+			CrawlerTrigger:       queueDepths[queueCrawlerTrigger],
+			CrawlerYCombinator:   queueDepths[queueCrawlerYCombinator],
+			CrawlerHackerNews:    queueDepths[queueCrawlerHackerNews],
+			CrawlerATSExtraction: queueDepths[queueCrawlerATSExtraction],
+			CrawlerLevelsfyi:     queueDepths[queueCrawlerLevelsfyi],
+			Crawler4DayWeek:      queueDepths[queueCrawler4DayWeek],
+			CrawlerEnrichmentAts: queueDepths[queueCrawlerEnrichmentAts],
+			JobScoring:           queueDepths[queueJobScoring],
 		},
 	}
 
@@ -963,10 +963,10 @@ const (
 	queueCrawlerYCombinator   = "crawler_ycombinator"
 	queueCrawlerHackerNews    = "crawler_hackernews"
 	queueCrawlerATSExtraction = "crawler_ats_job_extraction"
-	queueCrawlerLevelsfyi        = "crawler_levelsfyi"
-	queueCrawler4DayWeek         = "crawler_4dayweek"
-	queueCrawlerEnrichmentAts    = "crawler_enrichment_ats"
-	queueJobScoring              = "job_scoring"
+	queueCrawlerLevelsfyi     = "crawler_levelsfyi"
+	queueCrawler4DayWeek      = "crawler_4dayweek"
+	queueCrawlerEnrichmentAts = "crawler_enrichment_ats"
+	queueJobScoring           = "job_scoring"
 )
 
 type activityQueueDepth struct {
@@ -974,10 +974,10 @@ type activityQueueDepth struct {
 	CrawlerYCombinator   int64 `json:"crawler_ycombinator"`
 	CrawlerHackerNews    int64 `json:"crawler_hackernews"`
 	CrawlerATSExtraction int64 `json:"crawler_ats_job_extraction"`
-	CrawlerLevelsfyi        int64 `json:"crawler_levelsfyi"`
-	Crawler4DayWeek         int64 `json:"crawler_4dayweek"`
-	CrawlerEnrichmentAts    int64 `json:"crawler_enrichment_ats"`
-	JobScoring              int64 `json:"job_scoring"`
+	CrawlerLevelsfyi     int64 `json:"crawler_levelsfyi"`
+	Crawler4DayWeek      int64 `json:"crawler_4dayweek"`
+	CrawlerEnrichmentAts int64 `json:"crawler_enrichment_ats"`
+	JobScoring           int64 `json:"job_scoring"`
 }
 
 type activeWorkflowItem struct {
@@ -998,10 +998,10 @@ func getQueueNames() map[string]string {
 		queueCrawlerYCombinator:   os.Getenv("CRAWLER_YCOMBINATOR_QUEUE_NAME"),
 		queueCrawlerHackerNews:    os.Getenv("CRAWLER_HACKERNEWS_QUEUE_NAME"),
 		queueCrawlerATSExtraction: os.Getenv("CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME"),
-		queueCrawlerLevelsfyi:        os.Getenv("CRAWLER_LEVELSFYI_QUEUE_NAME"),
-		queueCrawler4DayWeek:         os.Getenv("CRAWLER_4DAYWEEK_QUEUE_NAME"),
-		queueCrawlerEnrichmentAts:    os.Getenv("CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME"),
-		queueJobScoring:              os.Getenv("JOB_SCORING_QUEUE_NAME"),
+		queueCrawlerLevelsfyi:     os.Getenv("CRAWLER_LEVELSFYI_QUEUE_NAME"),
+		queueCrawler4DayWeek:      os.Getenv("CRAWLER_4DAYWEEK_QUEUE_NAME"),
+		queueCrawlerEnrichmentAts: os.Getenv("CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME"),
+		queueJobScoring:           os.Getenv("JOB_SCORING_QUEUE_NAME"),
 	}
 }
 
@@ -1011,10 +1011,10 @@ func applyQueueDefaults(queueNames map[string]string) map[string]string {
 		queueCrawlerYCombinator:   defaultCrawlerYCombinatorQueue,
 		queueCrawlerHackerNews:    defaultCrawlerHackerNewsQueue,
 		queueCrawlerATSExtraction: defaultCrawlerATSExtractionQueue,
-		queueCrawlerLevelsfyi:        defaultCrawlerLevelsfyiQueue,
-		queueCrawler4DayWeek:         defaultCrawler4DayWeekQueue,
-		queueCrawlerEnrichmentAts:    defaultCrawlerEnrichmentAtsQueue,
-		queueJobScoring:              defaultJobScoringQueue,
+		queueCrawlerLevelsfyi:     defaultCrawlerLevelsfyiQueue,
+		queueCrawler4DayWeek:      defaultCrawler4DayWeekQueue,
+		queueCrawlerEnrichmentAts: defaultCrawlerEnrichmentAtsQueue,
+		queueJobScoring:           defaultJobScoringQueue,
 	}
 	for key, defaultValue := range defaults {
 		if queueNames[key] == "" {
@@ -1022,6 +1022,18 @@ func applyQueueDefaults(queueNames map[string]string) map[string]string {
 		}
 	}
 	return queueNames
+}
+
+type queueDepthClient interface {
+	LLen(ctx context.Context, key string) *redis.IntCmd
+	ZCard(ctx context.Context, key string) *redis.IntCmd
+}
+
+func readQueueDepth(ctx context.Context, client queueDepthClient, queueKey, queueName string) (int64, error) {
+	if queueKey == queueJobScoring {
+		return client.ZCard(ctx, queueName).Result()
+	}
+	return client.LLen(ctx, queueName).Result()
 }
 
 var getQueueDepths = func(queueNames map[string]string) map[string]int64 {
@@ -1034,12 +1046,12 @@ var getQueueDepths = func(queueNames map[string]string) map[string]int64 {
 			depths[key] = 0
 			continue
 		}
-		len, err := redisClient.LLen(context.Background(), queueName).Result()
+		depth, err := readQueueDepth(context.Background(), redisClient, key, queueName)
 		if err != nil && err != redis.Nil {
 			log.Printf("failed to get queue depth for %s: %v", queueName, err)
 			depths[key] = 0
 		} else {
-			depths[key] = len
+			depths[key] = depth
 		}
 	}
 

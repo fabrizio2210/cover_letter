@@ -1479,6 +1479,14 @@ def scoring_worker_loop(
             http_client.close()
 
 
+def dequeue_scoring_message(redis_client, queue_name, timeout=30):
+    """Pop the oldest scoring message from a Redis sorted-set queue."""
+    item = redis_client.bzpopmin([queue_name], timeout=timeout)
+    if not item:
+        return None
+    return item[1]
+
+
 def main():
     environ = os.environ
     redis_host = environ.get("REDIS_HOST", "localhost")
@@ -1578,13 +1586,13 @@ def main():
     try:
         while True:
             try:
-                msg: Any = redis_client.blpop([queue_name], timeout=30)
-                if not msg:
+                data = dequeue_scoring_message(redis_client, queue_name, timeout=30)
+                if data is None:
                     continue
 
-                data = msg[1]
                 try:
-                    payload = json.loads(data.decode("utf-8"))
+                    raw_payload = data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else str(data)
+                    payload = json.loads(raw_payload)
                 except Exception as exc:
                     print(f"error: Invalid JSON in queue message: {exc}")
                     continue

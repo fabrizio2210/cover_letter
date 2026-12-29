@@ -924,9 +924,9 @@ func TestAssociateFieldWithIdentity_ConvertsFieldIDToObjectID(t *testing.T) {
 
 func withFakeQueuePush(t *testing.T) *[]map[string]string {
 	t.Helper()
-	prev := queuePush
+	prev := scoringQueuePush
 	calls := &[]map[string]string{}
-	SetQueuePushProvider(func(_ context.Context, _ string, payload []byte) error {
+	SetScoringQueuePushProvider(func(_ context.Context, _ string, payload []byte) error {
 		var m map[string]string
 		if err := json.Unmarshal(payload, &m); err != nil {
 			return err
@@ -934,7 +934,7 @@ func withFakeQueuePush(t *testing.T) *[]map[string]string {
 		*calls = append(*calls, m)
 		return nil
 	})
-	t.Cleanup(func() { queuePush = prev })
+	t.Cleanup(func() { scoringQueuePush = prev })
 	return calls
 }
 

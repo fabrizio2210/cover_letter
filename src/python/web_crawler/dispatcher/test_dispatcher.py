@@ -301,6 +301,35 @@ class EnqueueScoringIfNeededTests(unittest.TestCase):
 
     def test_enqueues_when_no_score_doc_exists(self):
         redis_client = MagicMock()
+        redis_client.zadd.return_value = 1
+        user_db = FakeUserDatabase({"job-preference-scores": FakeScoreCollection(None)})
+        job_id = str(ObjectId())
+        identity_id = str(ObjectId())
+
+        with patch("src.python.web_crawler.dispatcher.main.get_user_database", return_value=user_db):
+            enqueue_scoring_if_needed(
+                redis_client,
+                self.config,
+                job_id=job_id,
+                user_id="user-1",
+                identity_id=identity_id,
+            )
+
+        redis_client.zadd.assert_called_once()
+        self.assertTrue(redis_client.zadd.call_args.kwargs["nx"])
+        queue_name, mapping = redis_client.zadd.call_args.args
+        member, score = next(iter(mapping.items()))
+        payload = json.loads(member)
+        self.assertEqual(queue_name, "job_scoring_queue")
+        self.assertEqual(payload["user_id"], "user-1")
+        self.assertEqual(payload["job_id"], job_id)
+        self.assertEqual(payload["identity_id"], identity_id)
+        self.assertEqual(member, json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+        self.assertIsInstance(score, int)
+
+    def test_duplicate_scoring_message_is_ignored(self):
+        redis_client = MagicMock()
+        redis_client.zadd.return_value = 0
         user_db = FakeUserDatabase({"job-preference-scores": FakeScoreCollection(None)})
 
         with patch("src.python.web_crawler.dispatcher.main.get_user_database", return_value=user_db):
@@ -312,13 +341,7 @@ class EnqueueScoringIfNeededTests(unittest.TestCase):
                 identity_id=str(ObjectId()),
             )
 
-        redis_client.rpush.assert_called_once()
-        queue_name, payload_raw = redis_client.rpush.call_args.args
-        payload = json.loads(payload_raw)
-        self.assertEqual(queue_name, "job_scoring_queue")
-        self.assertEqual(payload["user_id"], "user-1")
-        self.assertIn("job_id", payload)
-        self.assertIn("identity_id", payload)
+        redis_client.zadd.assert_called_once()
 
 
 if __name__ == "__main__":

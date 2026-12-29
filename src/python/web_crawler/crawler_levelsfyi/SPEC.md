@@ -25,7 +25,7 @@ This package combines company discovery and direct job extraction into a single 
 | Docker CMD | `python -m src.python.web_crawler.crawler_levelsfyi.worker --worker` |
 | Input queue | `CRAWLER_LEVELSFYI_QUEUE_NAME` (default `crawler_levelsfyi_queue`) |
 | Enrichment output queue | `CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME` — one `CompanyDiscoveryEvent` per new company without `ats_slug` |
-| Scoring output queue | `JOB_SCORING_QUEUE_NAME` — optional, per-job |
+| Scoring output queue | `JOB_SCORING_QUEUE_NAME` — optional Redis sorted set, per-job |
 | Progress channel | `CRAWLER_PROGRESS_CHANNEL_NAME` |
 | Workflow ID | `crawler_levelsfyi` |
 | Platform identifier | `"levelsfyi"` (stored in `jobs.platform`) |
@@ -63,7 +63,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - For each job card: validate `job_title` or `description` against `identity.roles` using case-insensitive substring matching; skip non-matching cards.
 - For each matching job card: resolve the company `ObjectId`; upsert the job via `_upsert_job` with `platform = "levelsfyi"` and dedup key `(platform, external_job_id)`.
 - Determine newly discovered companies missing `ats_slug` and emit `CompanyDiscoveryEvent(reason="new_company_or_newly_actionable")` per company to the enrichment queue.
-- If `CRAWLER_ENABLE_SCORING_ENQUEUE=1`: enqueue `{"user_id": "<jwt sub>", "job_id": "<hex>", "identity_id": "<hex>"}` to `JOB_SCORING_QUEUE_NAME`.
+- If `CRAWLER_ENABLE_SCORING_ENQUEUE=1`: enqueue the canonical compact sorted-key payload with `ZADD <queue> NX <timestamp_ms> <member>` to the `JOB_SCORING_QUEUE_NAME` sorted set.
 - Publish `running` → `completed` / `failed` progress snapshots.
 - Report intra-run progress via `progress_callback`.
 
@@ -129,7 +129,12 @@ Only companies without `ats_slug` are included. Events are emitted **after** job
 
 ## 9. Scoring Queue Handoff
 
-Same semantics as `crawler_ats_job_extraction`. See that package's SPEC section 7.
+Uses the shared sorted-set handoff contract in `../SPEC.md` section 10:
+- Canonical member: compact JSON with sorted keys (`identity_id`, `job_id`, `user_id`).
+- Score: enqueue timestamp in Unix milliseconds.
+- Enqueue with `ZADD <queue> NX <timestamp_ms> <member>`.
+- Duplicate members already waiting are ignored and are neither counted as enqueued nor as failures.
+- Redis command failures log WARNING and increment `enqueue_failed_count`.
 
 ---
 

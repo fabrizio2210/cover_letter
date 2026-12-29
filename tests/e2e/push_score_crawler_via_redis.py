@@ -69,19 +69,29 @@ if not client:
     raise SystemExit('Redis not reachable')
 
 # Message A — happy path: includes identity_id
-msg_a = json.dumps({
-    'user_id': USER_ID,
-    'job_id': JOB_ID_WITH_IDENTITY,
-    'identity_id': identity_id,
-})
-client.rpush(QUEUE_NAME, msg_a)
+msg_a = json.dumps(
+    {
+        'user_id': USER_ID,
+        'job_id': JOB_ID_WITH_IDENTITY,
+        'identity_id': identity_id,
+    },
+    sort_keys=True,
+    separators=(',', ':'),
+    ensure_ascii=False,
+)
+client.zadd(QUEUE_NAME, {msg_a: int(time.time() * 1000)}, nx=True)
 
 # Message B — fail-fast: no identity_id, company has no field_id
-msg_b = json.dumps({
-    'user_id': USER_ID,
-    'job_id': JOB_ID_WITHOUT_IDENTITY,
-})
-client.rpush(QUEUE_NAME, msg_b)
+msg_b = json.dumps(
+    {
+        'user_id': USER_ID,
+        'job_id': JOB_ID_WITHOUT_IDENTITY,
+    },
+    sort_keys=True,
+    separators=(',', ':'),
+    ensure_ascii=False,
+)
+client.zadd(QUEUE_NAME, {msg_b: int(time.time() * 1000) + 1}, nx=True)
 
 print(f'PUSHED user_id={USER_ID} identity_id={identity_id}')
 print(f'  msg_a job_id={JOB_ID_WITH_IDENTITY} (with identity_id)')

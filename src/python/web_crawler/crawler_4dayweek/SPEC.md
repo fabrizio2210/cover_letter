@@ -24,7 +24,7 @@ This package must apply identity role filtering before job persistence, using th
 | Worker module | `src.python.web_crawler.crawler_4dayweek.worker` |
 | Docker CMD | `python -m src.python.web_crawler.crawler_4dayweek.worker --worker` |
 | Input queue | `CRAWLER_4DAYWEEK_QUEUE_NAME` (default `crawler_4dayweek_queue`) |
-| Scoring output queue | `JOB_SCORING_QUEUE_NAME` — optional, per-job |
+| Scoring output queue | `JOB_SCORING_QUEUE_NAME` — optional Redis sorted set, per-job |
 | Progress channel | `CRAWLER_PROGRESS_CHANNEL_NAME` |
 | Workflow ID | `crawler_4dayweek` |
 | Platform identifier | `"4dayweek"` (stored in `jobs.platform`) |
@@ -60,7 +60,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - Resolve or create company in `companies` using canonicalized company name.
 - Validate extracted jobs against per-user `identity.roles` before persistence; skip non-matching jobs.
 - Upsert matching jobs into `job-descriptions` with `platform = "4dayweek"` and dedup key `(platform, external_job_id)`.
-- If `CRAWLER_ENABLE_SCORING_ENQUEUE=1`: enqueue `{"user_id": "<jwt sub>", "job_id": "<hex>", "identity_id": "<hex>"}` to `JOB_SCORING_QUEUE_NAME`.
+- If `CRAWLER_ENABLE_SCORING_ENQUEUE=1`: enqueue the canonical compact sorted-key payload with `ZADD <queue> NX <timestamp_ms> <member>` to the `JOB_SCORING_QUEUE_NAME` sorted set.
 - Publish `running` → `completed` / `failed` progress snapshots.
 - Role filtering is required before any job upsert.
 
@@ -144,7 +144,12 @@ Upsert on `{platform, external_job_id}`: inserts on first sight, updates `title`
 
 ## 8. Scoring Queue Handoff
 
-Same semantics as `crawler_ats_job_extraction`. See that package's SPEC section 7.
+Uses the shared sorted-set handoff contract in `../SPEC.md` section 10:
+- Canonical member: compact JSON with sorted keys (`identity_id`, `job_id`, `user_id`).
+- Score: enqueue timestamp in Unix milliseconds.
+- Enqueue with `ZADD <queue> NX <timestamp_ms> <member>`.
+- Duplicate members already waiting are ignored and are neither counted as enqueued nor as failures.
+- Redis command failures log WARNING and increment `enqueue_failed_count`.
 
 ---
 

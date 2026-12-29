@@ -1260,6 +1260,51 @@ func TestGetActivitySummary(t *testing.T) {
 	}
 }
 
+type fakeQueueDepthClient struct {
+	llenCalls  []string
+	zcardCalls []string
+	value      int64
+}
+
+func (f *fakeQueueDepthClient) LLen(_ context.Context, key string) *redis.IntCmd {
+	f.llenCalls = append(f.llenCalls, key)
+	return redis.NewIntResult(f.value, nil)
+}
+
+func (f *fakeQueueDepthClient) ZCard(_ context.Context, key string) *redis.IntCmd {
+	f.zcardCalls = append(f.zcardCalls, key)
+	return redis.NewIntResult(f.value, nil)
+}
+
+func TestReadQueueDepthUsesZCardForScoringQueueAndLLenOtherwise(t *testing.T) {
+	client := &fakeQueueDepthClient{value: 7}
+
+	scoringDepth, err := readQueueDepth(context.Background(), client, queueJobScoring, "job_scoring_queue")
+	if err != nil {
+		t.Fatalf("read scoring queue depth: %v", err)
+	}
+	if scoringDepth != 7 {
+		t.Fatalf("expected scoring depth 7, got %d", scoringDepth)
+	}
+	if len(client.zcardCalls) != 1 || client.zcardCalls[0] != "job_scoring_queue" {
+		t.Fatalf("expected ZCard on job_scoring_queue, got %#v", client.zcardCalls)
+	}
+	if len(client.llenCalls) != 0 {
+		t.Fatalf("expected no LLen call for scoring queue, got %#v", client.llenCalls)
+	}
+
+	listDepth, err := readQueueDepth(context.Background(), client, queueCrawlerTrigger, "crawler_trigger_queue")
+	if err != nil {
+		t.Fatalf("read list queue depth: %v", err)
+	}
+	if listDepth != 7 {
+		t.Fatalf("expected list depth 7, got %d", listDepth)
+	}
+	if len(client.llenCalls) != 1 || client.llenCalls[0] != "crawler_trigger_queue" {
+		t.Fatalf("expected LLen on crawler_trigger_queue, got %#v", client.llenCalls)
+	}
+}
+
 func TestApplyQueueDefaults(t *testing.T) {
 	queues := map[string]string{
 		queueCrawlerTrigger:       "",

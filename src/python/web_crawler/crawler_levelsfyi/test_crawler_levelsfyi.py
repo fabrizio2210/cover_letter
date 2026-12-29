@@ -234,26 +234,39 @@ class CrawlerLevelsFyiHelperTests(unittest.TestCase):
         self.assertEqual(jobs.docs[0]["title"], "Engineer II")
         self.assertEqual(jobs.docs[0]["created_at"], created_at)
 
-    def test_try_enqueue_success_and_failure(self):
+    def test_try_enqueue_success_duplicate_and_failure(self):
         config = _make_config()
         redis_client = Mock()
+        redis_client.zadd.return_value = 1
 
-        self.assertTrue(workflow_module._try_enqueue(redis_client, config, "abc", "user-1"))
-        queue_name, payload = redis_client.rpush.call_args[0]
+        self.assertEqual(workflow_module._try_enqueue(redis_client, config, "abc", "user-1"), "enqueued")
+        queue_name, mapping = redis_client.zadd.call_args.args
         self.assertEqual(queue_name, config.job_scoring_queue_name)
-        self.assertEqual(json.loads(payload), {"job_id": "abc", "user_id": "user-1"})
+        self.assertTrue(redis_client.zadd.call_args.kwargs["nx"])
+        member, score = next(iter(mapping.items()))
+        self.assertEqual(json.loads(member), {"job_id": "abc", "user_id": "user-1"})
+        self.assertEqual(member, json.dumps({"job_id": "abc", "user_id": "user-1"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+        self.assertIsInstance(score, int)
 
-        redis_client.rpush.side_effect = RuntimeError("boom")
-        self.assertFalse(workflow_module._try_enqueue(redis_client, config, "def", "user-1"))
+        redis_client.zadd.return_value = 0
+        self.assertEqual(workflow_module._try_enqueue(redis_client, config, "abc", "user-1"), "duplicate")
+
+        redis_client.zadd.side_effect = RuntimeError("boom")
+        self.assertEqual(workflow_module._try_enqueue(redis_client, config, "def", "user-1"), "failed")
 
     def test_try_enqueue_includes_identity_id_when_provided(self):
         config = _make_config()
         redis_client = Mock()
+        redis_client.zadd.return_value = 1
 
-        self.assertTrue(workflow_module._try_enqueue(redis_client, config, "abc", "user-1", identity_id="id-123"))
-        queue_name, payload = redis_client.rpush.call_args[0]
+        self.assertEqual(
+            workflow_module._try_enqueue(redis_client, config, "abc", "user-1", identity_id="id-123"),
+            "enqueued",
+        )
+        queue_name, mapping = redis_client.zadd.call_args.args
         self.assertEqual(queue_name, config.job_scoring_queue_name)
-        self.assertEqual(json.loads(payload), {"job_id": "abc", "user_id": "user-1", "identity_id": "id-123"})
+        member, _ = next(iter(mapping.items()))
+        self.assertEqual(json.loads(member), {"job_id": "abc", "user_id": "user-1", "identity_id": "id-123"})
 
 
 class CrawlerLevelsFyiWorkflowTests(unittest.TestCase):
@@ -494,6 +507,7 @@ class CrawlerLevelsFyiWorkflowTests(unittest.TestCase):
         fake_adapter = Mock()
         fake_adapter.discover_jobs.return_value = [_make_card(external_id="job-score")]
         fake_redis = Mock()
+        fake_redis.zadd.return_value = 1
 
         with patch("src.python.web_crawler.crawler_levelsfyi.workflow.LevelsFyiAdapter", return_value=fake_adapter), \
             patch("src.python.web_crawler.crawler_levelsfyi.workflow.upsert_companies", return_value=(0, 0, [str(company_oid)])), \
@@ -518,7 +532,7 @@ class CrawlerLevelsFyiWorkflowTests(unittest.TestCase):
         fake_adapter = Mock()
         fake_adapter.discover_jobs.return_value = [_make_card(external_id="job-score-fail")]
         fake_redis = Mock()
-        fake_redis.rpush.side_effect = RuntimeError("redis down")
+        fake_redis.zadd.side_effect = RuntimeError("redis down")
 
         with patch("src.python.web_crawler.crawler_levelsfyi.workflow.LevelsFyiAdapter", return_value=fake_adapter), \
             patch("src.python.web_crawler.crawler_levelsfyi.workflow.upsert_companies", return_value=(0, 0, [str(company_oid)])), \

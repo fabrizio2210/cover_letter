@@ -222,7 +222,8 @@ Request body (required):
 
 Behavior:
 - `identity_id` is mandatory and must be a valid MongoDB hex ObjectID string.
-- The validated `identity_id` is always forwarded in the `job_scoring_queue` payload.
+- The validated `identity_id` is always forwarded in the `job_scoring_queue` payload and canonical sorted-set member.
+- The handler enqueues with `ZADD NX`; an already-waiting identical message is idempotent and still returns `200`.
 
 Response `200`:
 
@@ -294,11 +295,23 @@ Ranking semantics:
 
 Env var: `JOB_SCORING_QUEUE_NAME` (default `job_scoring_queue`)
 
-Consumer: Python `ai_scorer`.
+Data type: Redis sorted set (`ZSET`).
 
-Produced by: `POST /api/job-descriptions/:id/score` and automatic post-crawl enqueue.
+Consumer: Python `ai_scorer`, using `BZPOPMIN` to pop the oldest member.
 
-Payload:
+Produced by: `POST /api/job-descriptions/:id/score`, preference-change re-scoring in the identities domain, and automatic post-crawl enqueue.
+
+Canonical member (compact JSON, sorted keys, no whitespace):
+
+```json
+{"identity_id":"<identity hex object id>","job_id":"<job description hex object id>","user_id":"<jwt sub>"}
+```
+
+Score: enqueue timestamp in Unix milliseconds.
+
+Enqueue operation: `ZADD job_scoring_queue NX <timestamp_ms> <canonical_member>`. A result of `0` means an identical message is already waiting and is treated as an idempotent duplicate; the HTTP producer still succeeds.
+
+Payload before canonicalization:
 
 ```json
 {
@@ -311,8 +324,10 @@ Payload:
 Rules:
 - Missing `user_id`, `job_id`, or `identity_id` makes the message invalid and it is dropped with an error log.
 - `identity_id` is mandatory for API-triggered and crawler-triggered scoring messages.
-- Re-crawl updates should enqueue a new `job_id` for rescoring.
+- Re-crawl updates enqueue the job for rescoring; while an identical message is still waiting, `ZADD NX` suppresses the duplicate without changing its position.
+- Duplicate suppression applies only while the message is queued; once popped by the worker, a later request may enqueue it again.
 - Jobs missing scoring prerequisites may be marked `skipped` and not enqueued.
+- Queue depth reporting for this key uses `ZCARD`, not `LLEN`.
 - Scoring worker derives per-user DB name from `user_id` and reads global job/company data from `cover_letter_global`.
 
 ### Queue: `enrichment_retiring_jobs_queue`
@@ -337,7 +352,7 @@ Worker rules:
 - Missing `user_id`, `job_id`, or `identity_id` makes the message invalid and it is dropped with a warning log.
 - Worker probes `source_url`; on HTTP 404 the job is marked closed (`is_open=false`).
 - If job remains closed for more than 60 days, it is deleted.
-- After probing, the worker checks `job-preference-scores` in the per-user DB for a score with `(job_id, identity_id)`. If no doc exists, or `scoring_status` is `failed` or `skipped`, the job is enqueued to `job_scoring_queue`.
+- After probing, the worker checks `job-preference-scores` in the per-user DB for a score with `(job_id, identity_id)`. If no doc exists, or `scoring_status` is `failed` or `skipped`, the job is enqueued to the `job_scoring_queue` sorted set with `ZADD NX`.
 
 ### Channel: `job_update_channel`
 

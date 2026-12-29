@@ -22,7 +22,7 @@ The `crawler_ats_job_extraction` package fetches job listings from ATS providers
 | Worker module | `src.python.web_crawler.crawler_ats_job_extraction.worker` |
 | Docker CMD | `python -m src.python.web_crawler.crawler_ats_job_extraction.worker --worker` |
 | Input queue | `CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME` (default `crawler_ats_job_extraction_queue`) |
-| Scoring output queue | `JOB_SCORING_QUEUE_NAME` (default `job_scoring_queue`) — optional |
+| Scoring output queue | `JOB_SCORING_QUEUE_NAME` (default `job_scoring_queue`) — optional Redis sorted set |
 | Progress channel | `CRAWLER_PROGRESS_CHANNEL_NAME` |
 | Workflow ID | `crawler_ats_job_extraction` |
 
@@ -55,7 +55,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - For each company call `fetch_jobs(provider, slug, config, session)` from `sources/ats_job_fetcher.py`.
 - Filter each returned job with `_job_matches_roles(job, identity_roles)` — case-insensitive substring match against `title` and `description`; skip non-matching jobs.
 - Upsert matching jobs into `database["job-descriptions"]` via `upsert_job`; deduplication key is `(platform, external_job_id)`.
-- If `CRAWLER_ENABLE_SCORING_ENQUEUE=1` and Redis is available: push `{"user_id": "<jwt sub>", "job_id": "<hex>", "identity_id": "<identity hex>"}` to the scoring queue.
+- If `CRAWLER_ENABLE_SCORING_ENQUEUE=1` and Redis is available: enqueue canonical `{"identity_id":"<identity hex>","job_id":"<hex>","user_id":"<jwt sub>"}` (keys sorted, compact JSON) with `ZADD <queue> NX <timestamp_ms> <member>` to the scoring sorted set.
 - New jobs are inserted without score-bearing fields; identity-scoped score lifecycle belongs to `job-preference-scores`.
 - Report progress via `progress_callback` when supplied.
 - Publish `running` → `completed` / `failed` progress snapshots per dispatch message.
@@ -136,8 +136,9 @@ Upsert on `{platform, external_job_id}`: inserts on first sight, updates `title`
 ## 8. Scoring Queue Handoff
 
 Enabled via `config.enable_scoring_enqueue`. When active:
-1. After a successful job upsert, push `{"user_id": "<jwt sub>", "job_id": "<hex>", "identity_id": "<hex>"}` to `JOB_SCORING_QUEUE_NAME`.
-2. On Redis push failure: log WARNING and continue.
+1. After a successful job upsert, canonicalize the payload to compact JSON with sorted keys and enqueue it to the `JOB_SCORING_QUEUE_NAME` Redis sorted set with `ZADD <queue> NX <timestamp_ms> <member>`.
+2. If `ZADD NX` adds the member, increment `enqueued_count`. If it returns `0` because an identical message is already waiting, log DEBUG and do not increment `enqueued_count` or `enqueue_failed_count`.
+3. On Redis command failure or missing `user_id`: log WARNING, increment `enqueue_failed_count`, and continue.
 
 ---
 

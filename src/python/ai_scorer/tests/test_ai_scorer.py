@@ -17,6 +17,7 @@ from src.python.ai_scorer.ai_scorer import (
     build_preference_score_doc,
     build_redis_client,
     compute_and_persist_aggregate,
+    dequeue_scoring_message,
     estimate_identity_scoring_backlog,
     normalize_description_markdown,
     now_timestamp_dict,
@@ -1299,6 +1300,31 @@ class ConfigResolverTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 ai_scorer_module.main()
+
+
+class DequeueScoringMessageTests(unittest.TestCase):
+    def test_dequeue_returns_member_from_bzpopmin_result(self):
+        class FakeRedis:
+            def __init__(self):
+                self.calls = []
+
+            def bzpopmin(self, queues, timeout=0):
+                self.calls.append((queues, timeout))
+                return (b"job_scoring_queue", b'{"job_id":"j1"}', 1767000000123.0)
+
+        redis_client = FakeRedis()
+
+        member = dequeue_scoring_message(redis_client, "job_scoring_queue", timeout=30)
+
+        self.assertEqual(member, b'{"job_id":"j1"}')
+        self.assertEqual(redis_client.calls, [(["job_scoring_queue"], 30)])
+
+    def test_dequeue_returns_none_on_timeout(self):
+        class FakeRedis:
+            def bzpopmin(self, queues, timeout=0):
+                return None
+
+        self.assertIsNone(dequeue_scoring_message(FakeRedis(), "job_scoring_queue"))
 
 
 class BuildClientTests(unittest.TestCase):

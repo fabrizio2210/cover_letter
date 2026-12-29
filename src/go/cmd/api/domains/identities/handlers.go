@@ -62,16 +62,17 @@ func SetMongoClientProvider(provider func() MongoClientIface) {
 	getMongoClient = provider
 }
 
-var queuePush = func(ctx context.Context, queueName string, payload []byte) error {
-	return defaultRedisClient().RPush(ctx, queueName, payload).Err()
+var scoringQueuePush = func(ctx context.Context, queueName string, payload []byte) error {
+	_, err := redisutil.EnqueueScoringMessage(ctx, defaultRedisClient(), queueName, payload)
+	return err
 }
 
-// SetQueuePushProvider allows wrappers/tests to inject queue behaviour.
-func SetQueuePushProvider(provider func(ctx context.Context, queueName string, payload []byte) error) {
+// SetScoringQueuePushProvider allows wrappers/tests to inject scoring queue behaviour.
+func SetScoringQueuePushProvider(provider func(ctx context.Context, queueName string, payload []byte) error) {
 	if provider == nil {
 		return
 	}
-	queuePush = provider
+	scoringQueuePush = provider
 }
 
 func defaultRedisClient() *redis.Client {
@@ -579,7 +580,7 @@ func UpdateIdentityPreferences(c *gin.Context) {
 				log.Printf("UpdateIdentityPreferences: marshal queue payload error: %v", err)
 				continue
 			}
-			if err := queuePush(context.Background(), queueName, payloadBytes); err != nil {
+			if err := scoringQueuePush(context.Background(), queueName, payloadBytes); err != nil {
 				log.Printf("UpdateIdentityPreferences: queue push error: %v", err)
 			} else {
 				log.Printf("UpdateIdentityPreferences: enqueue scoring succeeded for job_id=%s identity_id=%s queue=%s", jobID, id, queueName)
