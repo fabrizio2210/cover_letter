@@ -37,10 +37,94 @@
             <span class="field-label">Saved address</span>
             <p class="saved-email">{{ savedEmail }}</p>
           </div>
-          <span class="status-badge" [class.verified]="settings?.email_verified">
-            {{ settings?.email_verified ? 'Verified' : 'Not verified' }}
+          <span class="status-badge" [class.verified]="isVerified">
+            {{ isVerified ? 'Verified' : 'Not verified' }}
           </span>
         </div>
+
+        @if (!isVerified) {
+          <section class="verification-panel" aria-labelledby="verification-heading">
+            <div class="verification-heading">
+              <h5 id="verification-heading">Email verification</h5>
+              <p>Confirm that you can receive messages at this address.</p>
+            </div>
+
+            @if (hasUnsavedEmailChanges) {
+              <p class="verification-hint" role="status">
+                Save your new email address before verifying it.
+              </p>
+            }
+
+            @if (!codeRequested) {
+              @if (verificationNotice) {
+                <p class="verification-notice" role="status">{{ verificationNotice }}</p>
+              }
+              @if (verificationError) {
+                <p class="verification-error" role="alert">{{ verificationError }}</p>
+              }
+
+              <div class="verification-actions">
+                <button
+                  class="secondary-button"
+                  type="button"
+                  (click)="sendCode()"
+                  [disabled]="!canSendCode"
+                >
+                  {{ sendingCode ? 'Sending…' : 'Send verification code' }}
+                </button>
+                @if (resendSeconds > 0 && !sendingCode) {
+                  <span class="countdown-note">Try again in {{ resendSeconds }}s</span>
+                }
+              </div>
+            } @else {
+              @if (verificationNotice) {
+                <p class="verification-notice" role="status">{{ verificationNotice }}</p>
+              }
+
+              <form class="code-form" (ngSubmit)="verifyCode()" novalidate>
+                <label for="verification-code">6-digit code</label>
+                <input
+                  id="verification-code"
+                  name="verificationCode"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  placeholder="000000"
+                  [(ngModel)]="verificationCode"
+                  (ngModelChange)="onCodeChange()"
+                  [attr.disabled]="isBusy || hasUnsavedEmailChanges ? '' : null"
+                  [readonly]="isBusy || hasUnsavedEmailChanges"
+                  [attr.aria-invalid]="verificationError ? 'true' : null"
+                />
+
+                @if (verificationError) {
+                  <p class="verification-error" role="alert">{{ verificationError }}</p>
+                }
+
+                <div class="verification-actions">
+                  <button class="primary-button" type="submit" [disabled]="!canVerifyCode">
+                    {{ verifyingCode ? 'Verifying…' : 'Verify email' }}
+                  </button>
+                  <button
+                    class="secondary-button"
+                    type="button"
+                    (click)="resendCode()"
+                    [disabled]="!canResendCode"
+                  >
+                    {{
+                      resendSeconds > 0
+                        ? 'Resend in ' + resendSeconds + 's'
+                        : sendingCode
+                          ? 'Sending…'
+                          : 'Resend code'
+                    }}
+                  </button>
+                </div>
+              </form>
+            }
+          </section>
+        }
       } @else {
         <div class="empty-state">
           <span class="material-symbols-outlined" aria-hidden="true">alternate_email</span>
@@ -67,7 +151,7 @@
           [attr.aria-describedby]="fieldError ? 'email-help email-error' : 'email-help'"
         />
         <p id="email-help" class="field-help">
-          Email verification is not available yet.
+          Changing or removing this address resets its verification status.
         </p>
         @if (fieldError) {
           <p id="email-error" class="field-error" role="alert">{{ fieldError }}</p>
@@ -78,7 +162,12 @@
             {{ saving ? 'Saving…' : 'Save email' }}
           </button>
           @if (hasStoredEmail) {
-            <button class="secondary-button danger-button" type="button" (click)="remove()" [disabled]="isBusy">
+            <button
+              class="secondary-button danger-button"
+              type="button"
+              (click)="remove()"
+              [disabled]="isBusy"
+            >
               {{ removing ? 'Removing…' : 'Remove email' }}
             </button>
           }

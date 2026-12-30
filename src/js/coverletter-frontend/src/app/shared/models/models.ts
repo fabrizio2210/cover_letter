@@ -28,6 +28,12 @@ export interface UserSettings {
   updated_at?: Timestamp | null;
 }
 
+export interface EmailVerificationCodeResponse {
+  resend_after_seconds: number;
+  expires_in_seconds: number;
+  verification_pending: boolean;
+}
+
 export interface IdentityPreference {
   key: string;
   guidance?: string;

@@ -15,3 +15,5 @@ type ScoringProgress = common.ScoringProgress
 type JobUpdateEvent = common.JobUpdateEvent
 type UserSettings = common.UserSettings
 type UpdateUserSettingsEmailRequest = common.UpdateUserSettingsEmailRequest
+type VerifyEmailCodeRequest = common.VerifyEmailCodeRequest
+type EmailVerificationCodeResponse = common.EmailVerificationCodeResponse

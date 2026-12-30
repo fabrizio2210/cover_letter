@@ -5,6 +5,7 @@ import (
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/facade"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
 
 	"github.com/gin-gonic/gin"
 )
@@ -17,6 +18,17 @@ func main() {
 	}
 
 	adminJWTSecret := []byte(os.Getenv("ADMIN_JWT_SECRET"))
+	emailQueueName := os.Getenv("EMAILS_TO_SEND_QUEUE")
+	if emailQueueName == "" {
+		emailQueueName = facade.DefaultEmailQueueName
+	}
+	redisClient := redisutil.NewClient()
+	verificationHandlers := facade.NewEmailVerificationHandlers(
+		facade.NewRedisVerificationStore(redisClient),
+		facade.NewRedisEmailQueue(redisClient, emailQueueName),
+		jwtSecret,
+	)
+
 	r := gin.Default()
 
 	r.POST("/api/login", facade.Login(jwtSecret))
@@ -35,6 +47,8 @@ func main() {
 		auth.GET("/settings", facade.GetSettings)
 		auth.PUT("/settings/email", facade.SetEmail)
 		auth.DELETE("/settings/email", facade.DeleteEmail)
+		auth.POST("/settings/email/verification-code", verificationHandlers.SendCode)
+		auth.POST("/settings/email/verify", verificationHandlers.VerifyCode)
 
 		// Company CRUD endpoints
 		auth.GET("/companies", facade.GetCompanies)

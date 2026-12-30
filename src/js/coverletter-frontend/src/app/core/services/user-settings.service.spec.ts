@@ -62,4 +62,32 @@ describe('UserSettingsService', () => {
 
     expect(result?.email).toBe('');
   });
+
+  it('sendEmailVerificationCode calls POST /api/settings/email/verification-code', () => {
+    let result: unknown;
+    service.sendEmailVerificationCode().subscribe((value) => (result = value));
+
+    const req = httpMock.expectOne('/api/settings/email/verification-code');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush({ resend_after_seconds: 60, expires_in_seconds: 600, verification_pending: true });
+
+    expect(result).toEqual({
+      resend_after_seconds: 60,
+      expires_in_seconds: 600,
+      verification_pending: true,
+    });
+  });
+
+  it('verifyEmail calls POST /api/settings/email/verify with the code', () => {
+    let result: UserSettings | undefined;
+    service.verifyEmail('042137').subscribe((value) => (result = value));
+
+    const req = httpMock.expectOne('/api/settings/email/verify');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ code: '042137' });
+    req.flush({ ...settings, email_verified: true });
+
+    expect(result?.email_verified).toBeTrue();
+  });
 });

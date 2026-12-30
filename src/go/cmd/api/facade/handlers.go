@@ -26,6 +26,11 @@ var UpdateIdentityPreferences = identitiesdomain.UpdateIdentityPreferences
 var GetSettings = settingsdomain.GetSettings
 var SetEmail = settingsdomain.SetEmail
 var DeleteEmail = settingsdomain.DeleteEmail
+var NewRedisVerificationStore = settingsdomain.NewRedisVerificationStore
+var NewRedisEmailQueue = settingsdomain.NewRedisEmailQueue
+var NewEmailVerificationHandlers = settingsdomain.NewEmailVerificationHandlers
+
+const DefaultEmailQueueName = settingsdomain.DefaultEmailQueueName
 
 var GetCompanies = companiesdomain.GetCompanies
 var CreateCompany = companiesdomain.CreateCompany

@@ -109,9 +109,9 @@ Rules:
 
 ### 3.3 Payload examples
 
-No producer currently enqueues emails; the single queue is reserved for future authentication and job-notification flows. A `cover_letter` type is not supported.
+The settings domain is the current `otp` producer for saved-email verification (`POST /api/settings/email/verification-code`). Authentication/login OTP and new-job notification producers are still future work. A `cover_letter` type is not supported.
 
-OTP email (future authentication producer):
+OTP email (settings verification producer, illustrative example):
 
 ```json
 {
@@ -301,6 +301,7 @@ On SIGTERM/SIGINT:
 ## 7. Relationship to Other Specifications
 
 - **Producers** must enqueue the generic envelope described in section 3.2. They own rendering and recipient selection.
-- **Authentication** future OTP flow enqueues an `otp` envelope; OTP generation, Redis code storage, expiration, and verification are out of scope here.
+- **Settings email verification** enqueues an `otp` envelope after generating and storing the code; ownership verification, its limits, and Redis challenge state are owned by `../api/domains/settings/SPEC.md`.
+- **Authentication** future login OTP flow would also enqueue an `otp` envelope; login OTP generation and verification remain out of scope here.
 - **New-job notifications** are rendered by their producer and enqueued as `job_notification` envelopes; job selection, digesting, and who receives notifications are out of scope here.
 - **Deployment** (Swarm service definition, Dockerfile, secret creation) is handled outside this specification. This file defines the worker contract, environment, and secret names.

@@ -131,8 +131,8 @@ Redis is used for:
 - crawler-trigger jobs;
 - crawler progress events used to update backend push streams;
 - job-description scoring jobs;
-- queued outgoing emails (future login OTPs and new-job notifications);
-- temporary OTP code storage.
+- queued outgoing emails (saved-email verification OTPs, future login OTPs, and new-job notifications);
+- temporary verification challenge state, attempt counts, cooldowns, and send limits for email OTPs.
 
 Queue payload contracts are defined in [Backend API Specification](src/go/cmd/api/SPEC.md), [AI Scorer Specification](src/python/ai_scorer/SPEC.md), and [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md).
 
@@ -156,7 +156,7 @@ Default redirect: `/dashboard` renders the overview directly.
 ### Implemented capabilities
 - authenticated dashboard access with stats overview and top-scored job cards;
 - CRUD management for companies (via Job discovery tab) and identities;
-- user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`; verification fields are stored but email OTP delivery/verification is not implemented;
+- user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`, plus six-digit OTP email verification delivered through the Redis email queue and SMTP emailer;
 - feedback toasts for asynchronous operations.
 
 ### Target features (UX-specified, not yet built)
@@ -175,7 +175,6 @@ Dashboard workflow-visibility rules:
 
 ### Future features (no mock-up yet)
 - OTP-based login flow;
-- user-settings email verification with OTP delivery and validation;
 - full crawler task administration UI;
 - skeleton loaders;
 - dedicated logout action in the sidebar;

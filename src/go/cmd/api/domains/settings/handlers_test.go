@@ -51,11 +51,12 @@ func (f *fakeMongoDatabase) Collection(string) MongoCollectionIface {
 }
 
 type fakeMongoCollection struct {
-	docs       map[string]bson.M
-	findErr    error
-	updateErr  error
-	findCalls  int
-	writeCalls int
+	docs         map[string]bson.M
+	findErr      error
+	updateErr    error
+	beforeUpdate func(filter interface{}, update interface{})
+	findCalls    int
+	writeCalls   int
 }
 
 func (f *fakeMongoCollection) FindOne(_ context.Context, filter interface{}) MongoSingleResultIface {
@@ -73,6 +74,9 @@ func (f *fakeMongoCollection) FindOne(_ context.Context, filter interface{}) Mon
 
 func (f *fakeMongoCollection) UpdateOne(_ context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 	f.writeCalls++
+	if f.beforeUpdate != nil {
+		f.beforeUpdate(filter, update)
+	}
 	if f.updateErr != nil {
 		return nil, f.updateErr
 	}
@@ -81,6 +85,9 @@ func (f *fakeMongoCollection) UpdateOne(_ context.Context, filter interface{}, u
 	doc, exists := f.docs[documentID]
 	upsert := len(opts) > 0 && opts[0] != nil && opts[0].Upsert != nil && *opts[0].Upsert
 
+	if exists && !matchesFilter(doc, filter) {
+		return &mongo.UpdateResult{MatchedCount: 0}, nil
+	}
 	if !exists {
 		if !upsert {
 			return &mongo.UpdateResult{MatchedCount: 0}, nil
@@ -131,6 +138,19 @@ func (f *fakeMongoSingleResult) Decode(v interface{}) error {
 		return err
 	}
 	return bson.Unmarshal(raw, v)
+}
+
+func matchesFilter(doc bson.M, filter interface{}) bool {
+	values, ok := filter.(bson.M)
+	if !ok {
+		return true
+	}
+	for key, expected := range values {
+		if doc[key] != expected {
+			return false
+		}
+	}
+	return true
 }
 
 func filterDocumentID(filter interface{}) string {

@@ -210,15 +210,27 @@ func DeleteEmail(c *gin.Context) {
 }
 
 func settingsCollection(c *gin.Context) (MongoCollectionIface, bool) {
+	userID, ok := authenticatedUserID(c)
+	if !ok {
+		return nil, false
+	}
+
+	return settingsCollectionForUser(userID), true
+}
+
+func settingsCollectionForUser(userID string) MongoCollectionIface {
+	dbName := db.GetDatabaseName(collectionName, userID)
+	return getMongoClient().Database(dbName).Collection(collectionName)
+}
+
+func authenticatedUserID(c *gin.Context) (string, bool) {
 	userIDValue, exists := c.Get("userId")
 	userID, ok := userIDValue.(string)
 	if !exists || !ok || strings.TrimSpace(userID) == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
-		return nil, false
+		return "", false
 	}
-
-	dbName := db.GetDatabaseName(collectionName, userID)
-	return getMongoClient().Database(dbName).Collection(collectionName), true
+	return userID, true
 }
 
 func loadSettings(collection MongoCollectionIface) (*models.UserSettings, bool, error) {

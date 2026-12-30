@@ -62,12 +62,14 @@ Per-user collections:
 | `MONGO_HOST` | *(none)* | Yes | `db/mongo.go` MongoDB URI |
 | `REDIS_HOST` | `localhost` | No | Redis clients in handlers |
 | `REDIS_PORT` | `6379` | No | Redis clients in handlers |
+| `REDIS_SENTINELS` / `REDIS_MASTER_NAME` | *(none)* | No | Sentinel-backed Redis client in production |
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Crawls domain |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Crawls domain SSE relay |
 | `SCORING_PROGRESS_CHANNEL_NAME` | `scoring_progress_channel` | No | Crawls domain SSE relay |
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
+| `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Settings domain outbound email queue (consumed by the SMTP emailer) |
 
 ---
 

@@ -51,7 +51,7 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 - **Identities**: CRUD for user profiles, including role keywords and scoring preferences.
 - **Job Discovery**: Trigger and monitor crawl runs; browse discovered jobs.
 - **Scoring**: View preference-based scores for jobs; trigger re-scoring.
-- **Settings**: User-specific account settings at `/dashboard/settings` (`user_settings` scope), currently an optional email address with no verification flow.
+- **Settings**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states.
 
 ### 4.1 Score Display Contract
 

@@ -801,3 +801,31 @@ class UpdateUserSettingsEmailRequest(google.protobuf.message.Message):
         ) -> None: ...
     def ClearField(self, field_name: typing_extensions.Literal["email",b"email"]) -> None: ...
 global___UpdateUserSettingsEmailRequest = UpdateUserSettingsEmailRequest
+
+class VerifyEmailCodeRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    CODE_FIELD_NUMBER: builtins.int
+    code: typing.Text
+    def __init__(self,
+        *,
+        code: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["code",b"code"]) -> None: ...
+global___VerifyEmailCodeRequest = VerifyEmailCodeRequest
+
+class EmailVerificationCodeResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    RESEND_AFTER_SECONDS_FIELD_NUMBER: builtins.int
+    EXPIRES_IN_SECONDS_FIELD_NUMBER: builtins.int
+    VERIFICATION_PENDING_FIELD_NUMBER: builtins.int
+    resend_after_seconds: builtins.int
+    expires_in_seconds: builtins.int
+    verification_pending: builtins.bool
+    def __init__(self,
+        *,
+        resend_after_seconds: builtins.int = ...,
+        expires_in_seconds: builtins.int = ...,
+        verification_pending: builtins.bool = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["expires_in_seconds",b"expires_in_seconds","resend_after_seconds",b"resend_after_seconds","verification_pending",b"verification_pending"]) -> None: ...
+global___EmailVerificationCodeResponse = EmailVerificationCodeResponse

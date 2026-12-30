@@ -217,3 +217,13 @@ message UserSettings {
 message UpdateUserSettingsEmailRequest {
     string email = 1;
 }
+
+message VerifyEmailCodeRequest {
+    string code = 1;
+}
+
+message EmailVerificationCodeResponse {
+    int32 resend_after_seconds = 1;
+    int32 expires_in_seconds = 2;
+    bool verification_pending = 3;
+}

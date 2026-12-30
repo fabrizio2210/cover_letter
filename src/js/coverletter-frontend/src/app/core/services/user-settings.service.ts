@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { UserSettings } from '../../shared/models/models';
+import { EmailVerificationCodeResponse, UserSettings } from '../../shared/models/models';
 
 @Injectable({
   providedIn: 'root'
@@ -20,5 +20,16 @@ export class UserSettingsService {
 
   removeEmail(): Observable<UserSettings> {
     return this.http.delete<UserSettings>(`${this.settingsUrl}/email`);
+  }
+
+  sendEmailVerificationCode(): Observable<EmailVerificationCodeResponse> {
+    return this.http.post<EmailVerificationCodeResponse>(
+      `${this.settingsUrl}/email/verification-code`,
+      {}
+    );
+  }
+
+  verifyEmail(code: string): Observable<UserSettings> {
+    return this.http.post<UserSettings>(`${this.settingsUrl}/email/verify`, { code });
   }
 }

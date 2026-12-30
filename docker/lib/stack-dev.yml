@@ -283,6 +283,7 @@ services:
       - CRAWLER_4DAYWEEK_QUEUE_NAME=crawler_4dayweek_queue
       - CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME=enrichment_ats_enrichment_queue
       - JOB_SCORING_QUEUE_NAME=job_scoring_queue
+      - EMAILS_TO_SEND_QUEUE=emails_to_send
       - CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME=enrichment_retiring_jobs_queue
       - JOB_UPDATE_CHANNEL_NAME=job_update_channel
       - TOP_JOBS_LIMIT=100
