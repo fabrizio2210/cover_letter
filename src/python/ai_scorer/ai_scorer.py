@@ -112,7 +112,6 @@ def company_proto_from_doc(company_doc):
     company_proto = common_pb2.Company(
         id=to_string_id(company_doc.get("_id")),
         name=str(company_doc.get("name", "")),
-        field_id=to_string_id(company_doc.get("field_id") if company_doc.get("field_id") is not None else company_doc.get("field")),
         description=str(company_doc.get("description", "")),
     )
     return company_proto
@@ -124,7 +123,6 @@ def identity_proto_from_doc(identity_doc):
         identity=str(identity_doc.get("identity", "")),
         name=str(identity_doc.get("name", "")),
         description=str(identity_doc.get("description", "")),
-        field_id=to_string_id(identity_doc.get("field_id") if identity_doc.get("field_id") is not None else identity_doc.get("field")),
     )
 
     for preference in identity_doc.get("preferences", []):
@@ -147,55 +145,13 @@ def now_timestamp_dict():
     return {"seconds": int(now.timestamp()), "nanos": 0}
 
 
-def estimate_identity_scoring_backlog(job_descriptions_col, companies_col, job_preference_scores_col, identity_doc):
-    field_ref = identity_doc.get("field")
-    if field_ref is None:
-        field_ref = identity_doc.get("field_id")
-
+def estimate_identity_scoring_backlog(job_descriptions_col, job_preference_scores_col, identity_doc):
     identity_id = get_message_id(identity_doc)
     if not identity_id:
         return 0
 
-    if field_ref is None:
-        return 0
-
-    field_candidates = [field_ref]
-    field_object_id = parse_object_id(field_ref)
-    if field_object_id is not None:
-        field_candidates.append(field_object_id)
-        field_candidates.append(str(field_object_id))
-
-    companies_cursor = companies_col.find(
-        {
-            "$or": [
-                {"field": {"$in": field_candidates}},
-                {"field_id": {"$in": field_candidates}},
-            ]
-        },
-        {"_id": 1},
-    )
-
-    company_candidates = []
-    for company in companies_cursor:
-        company_id = company.get("_id")
-        if company_id is None:
-            continue
-        company_candidates.append(company_id)
-        company_candidates.append(str(company_id))
-
-    if not company_candidates:
-        return 0
-
     pending = 0
-    jobs_cursor = job_descriptions_col.find(
-        {
-            "$or": [
-                {"company": {"$in": company_candidates}},
-                {"company_id": {"$in": company_candidates}},
-            ]
-        },
-        {"_id": 1},
-    )
+    jobs_cursor = job_descriptions_col.find({}, {"_id": 1, "is_open": 1})
 
     for job_doc in jobs_cursor:
         if job_doc.get("is_open") is False:
@@ -276,9 +232,8 @@ def snapshot_scoring_state(state):
 
 
 class ScoringRunManager:
-    def __init__(self, job_descriptions_col, companies_col, job_preference_scores_col):
+    def __init__(self, job_descriptions_col, job_preference_scores_col):
         self._job_descriptions_col = job_descriptions_col
-        self._companies_col = companies_col
         self._job_preference_scores_col = job_preference_scores_col
         self._scoring_runs: dict[str, common_pb2.ScoringProgress] = {}
         self._start_event_published: set[str] = set()
@@ -289,7 +244,6 @@ class ScoringRunManager:
             state = start_or_reuse_scoring_run(
                 identity_doc,
                 self._job_descriptions_col,
-                self._companies_col,
                 self._job_preference_scores_col,
                 self._scoring_runs,
             )
@@ -317,7 +271,6 @@ class ScoringRunManager:
                 state,
                 identity_doc,
                 self._job_descriptions_col,
-                self._companies_col,
                 self._job_preference_scores_col,
                 self._scoring_runs,
             )
@@ -326,7 +279,7 @@ class ScoringRunManager:
             return snapshot_scoring_state(state), completed_run
 
 
-def start_or_reuse_scoring_run(identity_doc, job_descriptions_col, companies_col, job_preference_scores_col, scoring_runs):
+def start_or_reuse_scoring_run(identity_doc, job_descriptions_col, job_preference_scores_col, scoring_runs):
     identity_id = get_message_id(identity_doc)
     if not identity_id:
         return None
@@ -337,7 +290,6 @@ def start_or_reuse_scoring_run(identity_doc, job_descriptions_col, companies_col
             1,
             estimate_identity_scoring_backlog(
                 job_descriptions_col,
-                companies_col,
                 job_preference_scores_col,
                 identity_doc,
             ),
@@ -355,7 +307,6 @@ def start_or_reuse_scoring_run(identity_doc, job_descriptions_col, companies_col
 
     refreshed_total = state.completed + estimate_identity_scoring_backlog(
         job_descriptions_col,
-        companies_col,
         job_preference_scores_col,
         identity_doc,
     )
@@ -367,7 +318,6 @@ def advance_scoring_run(
     state,
     identity_doc,
     job_descriptions_col,
-    companies_col,
     job_preference_scores_col,
     scoring_runs,
 ):
@@ -377,7 +327,6 @@ def advance_scoring_run(
     state.completed = int(state.completed) + 1
     pending = estimate_identity_scoring_backlog(
         job_descriptions_col,
-        companies_col,
         job_preference_scores_col,
         identity_doc,
     )
@@ -679,30 +628,14 @@ def resolve_scoring_context(job_descriptions_col, companies_col, identities_col,
     if not company_doc:
         return (job_doc, None, None, None), "company_not_found"
 
+    if not identity_id:
+        return (job_doc, company_doc, None, None), "identity_not_found"
+    identity_object_id = parse_object_id(identity_id)
     identity_doc = None
-    if identity_id:
-        identity_object_id = parse_object_id(identity_id)
-        if identity_object_id:
-            identity_doc = identities_col.find_one({"_id": identity_object_id})
-        if not identity_doc:
-            return (job_doc, company_doc, None, None), "identity_not_found"
-    else:
-        field_ref = company_doc.get("field")
-        if field_ref is None:
-            field_ref = company_doc.get("field_id")
-        field_object_id = parse_object_id(field_ref)
-
-        if field_object_id:
-            identity_doc = identities_col.find_one({"field": field_object_id})
-            if not identity_doc:
-                identity_doc = identities_col.find_one({"field_id": field_object_id})
-        if not identity_doc and isinstance(field_ref, str):
-            identity_doc = identities_col.find_one({"field": field_ref})
-            if not identity_doc:
-                identity_doc = identities_col.find_one({"field_id": field_ref})
-
-        if not identity_doc:
-            return (job_doc, company_doc, None, None), "identity_not_found"
+    if identity_object_id:
+        identity_doc = identities_col.find_one({"_id": identity_object_id})
+    if not identity_doc:
+        return (job_doc, company_doc, None, None), "identity_not_found"
 
     preferences = identity_doc.get("preferences", [])
     enabled_preferences = [pref for pref in preferences if isinstance(pref, dict) and pref.get("enabled", False)]
@@ -1444,7 +1377,6 @@ def scoring_worker_loop(
                     ensure_top_job_list_indexes(user_db[TOP_JOB_LISTS_COLLECTION])
                     user_managers[user_id] = ScoringRunManager(
                         global_db["job-descriptions"],
-                        global_db["companies"],
                         job_preference_scores_col,
                     )
                 scoring_run_manager = user_managers[user_id]

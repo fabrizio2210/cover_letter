@@ -67,13 +67,8 @@ def normalize_company_snapshot(company_doc: dict | None) -> dict | None:
     company = _normalize_value(company_doc)
     if "_id" in company:
         company["id"] = str(company.pop("_id"))
-    if "field_id" not in company and "field" in company:
-        company["field_id"] = company["field"]
-    if "fieldInfo" in company:
-        field_info = company.pop("fieldInfo")
-        if isinstance(field_info, dict) and "_id" in field_info:
-            field_info["id"] = str(field_info.pop("_id"))
-        company["field_info"] = field_info
+    for key in ("field_id", "field", "fieldInfo", "field_info"):
+        company.pop(key, None)
     return company
 
 

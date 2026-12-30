@@ -47,12 +47,11 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 
 ## 4. Features and Modules
 
-- **Auth**: User login and admin login using JWT; user and admin tokens are distinct. Successful admin login redirects to `/admin/fields`; non-admin visitors are redirected away by `adminGuard`.
+- **Auth**: User login and admin login using JWT; user and admin tokens are distinct. Successful admin login redirects to `/dashboard`; non-admin visitors are redirected away by `adminGuard`.
 - **Identities**: CRUD for user profiles, including role keywords and scoring preferences.
 - **Job Discovery**: Trigger and monitor crawl runs; browse discovered jobs.
 - **Scoring**: View preference-based scores for jobs; trigger re-scoring.
 - **Settings**: User-specific account settings at `/dashboard/settings` (`user_settings` scope), currently an optional email address with no verification flow.
-- **Admin Fields**: Global fields CRUD at `/admin/fields` is admin-only (`/api/admin/fields`), protected client-side by `adminGuard`, and is not part of user settings.
 
 ### 4.1 Score Display Contract
 

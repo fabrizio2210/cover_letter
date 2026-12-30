@@ -30,23 +30,6 @@ describe('ApiService', () => {
     httpMock.verify();
   });
 
-  // Fields
-  it('listFields calls GET /api/fields', () => {
-    service.listFields().subscribe();
-    const req = httpMock.expectOne('/api/fields');
-    expect(req.request.method).toBe('GET');
-    req.flush([]);
-  });
-
-  it('getFields returns empty array on error', (done) => {
-    service.getFields().subscribe((result) => {
-      expect(result).toEqual([]);
-      done();
-    });
-    const req = httpMock.expectOne('/api/fields');
-    req.error(new ProgressEvent('error'));
-  });
-
   // Companies
   it('listCompanies calls GET /api/companies', () => {
     service.listCompanies().subscribe();

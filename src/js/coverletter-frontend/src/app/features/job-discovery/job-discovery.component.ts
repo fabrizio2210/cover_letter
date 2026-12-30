@@ -355,7 +355,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   }
 
   get identityScopedJobsCount(): number {
-    return this.jobs.filter((job) => this.matchesIdentity(job)).length;
+    return this.jobs.filter((job) => this.matchesIdentity()).length;
   }
 
   get selectedJob(): ScoredJobDescription | null {
@@ -793,33 +793,9 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     return this.getJobCompanyId(job) === this.selectedCompanyId;
   }
 
-  private matchesIdentity(job: ScoredJobDescription): boolean {
-    if (!this.selectedIdentityId) {
-      return true;
-    }
-
-    if (job.score?.identity_id === this.selectedIdentityId) {
-      return true;
-    }
-
-    // Fallback for jobs that are not scored yet: match by identity/company field.
-    const selectedIdentity = this.identities.find((identity) => identity.id === this.selectedIdentityId);
-    if (!selectedIdentity) {
-      return false;
-    }
-
-    const identityFieldId = selectedIdentity.field_id || selectedIdentity.field_info?.id || '';
-    if (!identityFieldId) {
-      return true;
-    }
-
-    const companyFieldId = job.company_info?.field_id || job.company_info?.field_info?.id || '';
-    // Avoid hiding unscored jobs while enrichment is still filling company metadata.
-    if (!companyFieldId) {
-      return true;
-    }
-
-    return companyFieldId === identityFieldId;
+  private matchesIdentity(): boolean {
+    // Scores are scoped to the selected identity; unscored jobs remain visible.
+    return true;
   }
 
   private matchesSearch(job: ScoredJobDescription): boolean {

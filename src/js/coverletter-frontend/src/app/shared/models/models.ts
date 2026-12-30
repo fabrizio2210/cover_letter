@@ -1,14 +1,7 @@
-export interface Field {
-  id: string;
-  field: string;
-}
-
 export interface Company {
   id: string;
   name: string;
   description?: string;
-  field_id?: string;
-  field_info?: Field;
   ats_provider?: string;
   ats_slug?: string;
 }
@@ -18,8 +11,6 @@ export interface Identity {
   identity: string;
   name?: string;
   description?: string;
-  field_id?: string;
-  field_info?: Field;
   roles?: string[];
   preferences?: IdentityPreference[];
 }

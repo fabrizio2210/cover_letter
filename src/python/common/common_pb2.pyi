@@ -36,24 +36,6 @@ SCORING_STATUS_SKIPPED: ScoringStatus.ValueType  # 5
 global___ScoringStatus = ScoringStatus
 
 
-class Field(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-    ID_FIELD_NUMBER: builtins.int
-    FIELD_FIELD_NUMBER: builtins.int
-    id: typing.Text
-    """@gotags: bson:"_id,omitempty" """
-
-    field: typing.Text
-    """@gotags: bson:"field" """
-
-    def __init__(self,
-        *,
-        id: typing.Text = ...,
-        field: typing.Text = ...,
-        ) -> None: ...
-    def ClearField(self, field_name: typing_extensions.Literal["field",b"field","id",b"id"]) -> None: ...
-global___Field = Field
-
 class CompanyDiscoverySource(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
     SOURCE_FIELD_NUMBER: builtins.int
@@ -204,8 +186,6 @@ class Company(google.protobuf.message.Message):
 
     ID_FIELD_NUMBER: builtins.int
     NAME_FIELD_NUMBER: builtins.int
-    FIELD_ID_FIELD_NUMBER: builtins.int
-    FIELD_INFO_FIELD_NUMBER: builtins.int
     DESCRIPTION_FIELD_NUMBER: builtins.int
     CANONICAL_NAME_FIELD_NUMBER: builtins.int
     DISCOVERY_SOURCES_FIELD_NUMBER: builtins.int
@@ -219,13 +199,6 @@ class Company(google.protobuf.message.Message):
     name: typing.Text
     """@gotags: bson:"name" """
 
-    field_id: typing.Text
-    """@gotags: bson:"field_id" """
-
-    @property
-    def field_info(self) -> global___Field:
-        """@gotags: bson:"fieldInfo,omitempty" """
-        pass
     description: typing.Text
     """@gotags: bson:"description,omitempty" """
 
@@ -254,8 +227,6 @@ class Company(google.protobuf.message.Message):
         *,
         id: typing.Text = ...,
         name: typing.Text = ...,
-        field_id: typing.Text = ...,
-        field_info: typing.Optional[global___Field] = ...,
         description: typing.Text = ...,
         canonical_name: typing.Text = ...,
         discovery_sources: typing.Optional[typing.Iterable[global___CompanyDiscoverySource]] = ...,
@@ -264,8 +235,8 @@ class Company(google.protobuf.message.Message):
         ats_slug_search_attempts: typing.Optional[typing.Mapping[typing.Text, global___CompanySlugSearchAttempt]] = ...,
         enrichment_ats_enrichment_terminal_failure: typing.Optional[global___EnrichmentAtsEnrichmentTerminalFailure] = ...,
         ) -> None: ...
-    def HasField(self, field_name: typing_extensions.Literal["enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","field_info",b"field_info"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["ats_provider",b"ats_provider","ats_slug",b"ats_slug","ats_slug_search_attempts",b"ats_slug_search_attempts","canonical_name",b"canonical_name","description",b"description","discovery_sources",b"discovery_sources","enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","field_id",b"field_id","field_info",b"field_info","id",b"id","name",b"name"]) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["ats_provider",b"ats_provider","ats_slug",b"ats_slug","ats_slug_search_attempts",b"ats_slug_search_attempts","canonical_name",b"canonical_name","description",b"description","discovery_sources",b"discovery_sources","enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","id",b"id","name",b"name"]) -> None: ...
 global___Company = Company
 
 class Identity(google.protobuf.message.Message):
@@ -274,9 +245,7 @@ class Identity(google.protobuf.message.Message):
     IDENTITY_FIELD_NUMBER: builtins.int
     NAME_FIELD_NUMBER: builtins.int
     DESCRIPTION_FIELD_NUMBER: builtins.int
-    FIELD_ID_FIELD_NUMBER: builtins.int
     ROLES_FIELD_NUMBER: builtins.int
-    FIELD_INFO_FIELD_NUMBER: builtins.int
     PREFERENCES_FIELD_NUMBER: builtins.int
     id: typing.Text
     """@gotags: bson:"_id,omitempty" """
@@ -290,16 +259,9 @@ class Identity(google.protobuf.message.Message):
     description: typing.Text
     """@gotags: bson:"description" """
 
-    field_id: typing.Text
-    """@gotags: bson:"field_id" """
-
     @property
     def roles(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[typing.Text]:
         """@gotags: bson:"roles,omitempty" """
-        pass
-    @property
-    def field_info(self) -> global___Field:
-        """@gotags: bson:"fieldInfo,omitempty" """
         pass
     @property
     def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___IdentityPreference]:
@@ -311,13 +273,10 @@ class Identity(google.protobuf.message.Message):
         identity: typing.Text = ...,
         name: typing.Text = ...,
         description: typing.Text = ...,
-        field_id: typing.Text = ...,
         roles: typing.Optional[typing.Iterable[typing.Text]] = ...,
-        field_info: typing.Optional[global___Field] = ...,
         preferences: typing.Optional[typing.Iterable[global___IdentityPreference]] = ...,
         ) -> None: ...
-    def HasField(self, field_name: typing_extensions.Literal["field_info",b"field_info"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["description",b"description","field_id",b"field_id","field_info",b"field_info","id",b"id","identity",b"identity","name",b"name","preferences",b"preferences","roles",b"roles"]) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["description",b"description","id",b"id","identity",b"identity","name",b"name","preferences",b"preferences","roles",b"roles"]) -> None: ...
 global___Identity = Identity
 
 class IdentityPreference(google.protobuf.message.Message):

@@ -186,7 +186,7 @@ class AiScorerUnitTests(unittest.TestCase):
         self.assertGreaterEqual(score_a, 0)
         self.assertLessEqual(score_a, 5)
 
-    def test_resolve_scoring_context_success(self):
+    def test_resolve_scoring_context_requires_identity_id_even_with_field_metadata(self):
         field_id = ObjectId()
         company_id = ObjectId()
         job_id = ObjectId()
@@ -211,7 +211,6 @@ class AiScorerUnitTests(unittest.TestCase):
                     "name": "Fab",
                     "preferences": [
                         {"key": "remote", "guidance": "Remote", "weight": 2, "enabled": True},
-                        {"key": "onsite", "guidance": "Onsite", "weight": 1, "enabled": False},
                     ],
                 }
             ]
@@ -219,13 +218,12 @@ class AiScorerUnitTests(unittest.TestCase):
 
         context, error = resolve_scoring_context(jobs, companies, identities, str(job_id))
 
-        self.assertIsNone(error)
-        self.assertIsNotNone(context)
-        _, _, _, enabled = context
-        self.assertEqual(len(enabled), 1)
-        self.assertEqual(enabled[0]["key"], "remote")
+        self.assertEqual(error, "identity_not_found")
+        _, _, identity_doc, enabled = context
+        self.assertIsNone(identity_doc)
+        self.assertIsNone(enabled)
 
-    def test_resolve_scoring_context_with_identity_id_bypasses_field_lookup(self):
+    def test_resolve_scoring_context_with_identity_id_resolves_identity(self):
         company_id = ObjectId()
         job_id = ObjectId()
         identity_id = ObjectId()
@@ -259,17 +257,15 @@ class AiScorerUnitTests(unittest.TestCase):
     def test_resolve_scoring_context_invalid_identity_id_fails_without_fallback(self):
         company_id = ObjectId()
         job_id = ObjectId()
-        field_id = ObjectId()
         real_identity_id = ObjectId()
         wrong_identity_id = ObjectId()
 
         jobs = FakeCollection(docs=[{"_id": job_id, "company": company_id}])
-        companies = FakeCollection(docs=[{"_id": company_id, "field": field_id}])
+        companies = FakeCollection(docs=[{"_id": company_id}])
         identities = FakeCollection(
             docs=[
                 {
                     "_id": real_identity_id,
-                    "field": field_id,
                     "preferences": [{"key": "remote", "guidance": "Remote", "weight": 1, "enabled": True}],
                 }
             ]
@@ -505,7 +501,7 @@ class AiScorerUnitTests(unittest.TestCase):
             docs=[{"_id": identity_id, "name": "Fab", "preferences": preferences}]
         )
         score_docs = FakeCollection(docs=score_docs or [])
-        scoring_run_manager = ScoringRunManager(jobs, companies, score_docs)
+        scoring_run_manager = ScoringRunManager(jobs, score_docs)
         return jobs, companies, identities, score_docs, scoring_run_manager, job_id, identity_id
 
     def test_process_scoring_job_batches_and_persists_scores(self):
@@ -745,20 +741,17 @@ class AiScorerUnitTests(unittest.TestCase):
                 self.assertEqual(stored.get("scoring_status"), "scored")
 
     def test_estimate_identity_scoring_backlog_excludes_closed_jobs(self):
-        jobs, companies, identities, score_docs, _, _, _ = self._scoring_fixture()
-        field_id = ObjectId()
-        companies.docs[0]["field"] = field_id
+        jobs, _, identities, score_docs, _, _, _ = self._scoring_fixture()
         identity_doc = identities.docs[0]
-        identity_doc["field"] = field_id
 
         self.assertEqual(
-            estimate_identity_scoring_backlog(jobs, companies, score_docs, identity_doc),
+            estimate_identity_scoring_backlog(jobs, score_docs, identity_doc),
             1,
         )
 
         jobs.docs[0]["is_open"] = False
         self.assertEqual(
-            estimate_identity_scoring_backlog(jobs, companies, score_docs, identity_doc),
+            estimate_identity_scoring_backlog(jobs, score_docs, identity_doc),
             0,
         )
 
@@ -816,7 +809,7 @@ class AiScorerUnitTests(unittest.TestCase):
             }]
         )
         provider = FakeDecisionsProvider()
-        manager = ScoringRunManager(jobs, companies, score_docs)
+        manager = ScoringRunManager(jobs, score_docs)
 
         process_scoring_job(
             job_id=str(job_id),
@@ -871,7 +864,7 @@ class AiScorerUnitTests(unittest.TestCase):
             }]
         )
         provider = FakeDecisionsProvider()
-        manager = ScoringRunManager(jobs, companies, score_docs)
+        manager = ScoringRunManager(jobs, score_docs)
 
         process_scoring_job(
             job_id=str(job_id),
@@ -927,7 +920,7 @@ class AiScorerUnitTests(unittest.TestCase):
             }]
         )
         provider = FakeDecisionsProvider()
-        manager = ScoringRunManager(jobs, companies, score_docs)
+        manager = ScoringRunManager(jobs, score_docs)
 
         process_scoring_job(
             job_id=str(job_id),
@@ -982,7 +975,7 @@ class AiScorerUnitTests(unittest.TestCase):
             }]
         )
         provider = FakeDecisionsProvider()
-        manager = ScoringRunManager(jobs, companies, score_docs)
+        manager = ScoringRunManager(jobs, score_docs)
 
         process_scoring_job(
             job_id=str(job_id),
@@ -1051,7 +1044,7 @@ class AiScorerUnitTests(unittest.TestCase):
             }]
         )
         provider = FakeDecisionsProvider(noul_by_guidance={"Low meetings": 0.2})
-        manager = ScoringRunManager(jobs, companies, score_docs)
+        manager = ScoringRunManager(jobs, score_docs)
 
         process_scoring_job(
             job_id=str(job_id),
@@ -1106,7 +1099,7 @@ class AiScorerUnitTests(unittest.TestCase):
             }]
         )
         provider = FakeDecisionsProvider()
-        manager = ScoringRunManager(jobs, companies, score_docs)
+        manager = ScoringRunManager(jobs, score_docs)
 
         process_scoring_job(
             job_id=str(job_id),

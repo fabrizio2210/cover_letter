@@ -308,7 +308,6 @@ Every domain and service in this repository follows strict contracts to prevent 
 | ├── Authentication Domain | [`src/go/cmd/api/domains/auth/SPEC.md`](src/go/cmd/api/domains/auth/SPEC.md) |
 | ├── Companies Domain | [`src/go/cmd/api/domains/companies/SPEC.md`](src/go/cmd/api/domains/companies/SPEC.md) |
 | ├── Crawls Domain | [`src/go/cmd/api/domains/crawls/SPEC.md`](src/go/cmd/api/domains/crawls/SPEC.md) |
-| ├── Fields Domain | [`src/go/cmd/api/domains/fields/SPEC.md`](src/go/cmd/api/domains/fields/SPEC.md) |
 | ├── Identities Domain | [`src/go/cmd/api/domains/identities/SPEC.md`](src/go/cmd/api/domains/identities/SPEC.md) |
 | └── Jobs Domain | [`src/go/cmd/api/domains/jobs/SPEC.md`](src/go/cmd/api/domains/jobs/SPEC.md) |
 | **Frontend Application** | [`src/js/coverletter-frontend/src/app/SPEC.md`](src/js/coverletter-frontend/src/app/SPEC.md) |

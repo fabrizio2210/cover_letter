@@ -21,7 +21,6 @@ This file defines the facade layer used to keep route wiring centralized.
 
 - Auth endpoints are sourced from domains/auth.
 - Identities endpoints are sourced from domains/identities.
-- Fields endpoints are sourced from domains/fields.
 - Companies endpoints are sourced from domains/companies.
 - Jobs endpoints are sourced from domains/jobs.
 - Crawls and scoring-progress endpoints are sourced from domains/crawls.

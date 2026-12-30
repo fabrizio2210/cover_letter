@@ -2,10 +2,9 @@
 # Integration test: ai-scorer identity resolution via identity_id
 #
 # This test catches the regression where ai-scorer emits identity_not_found for
-# every job when the global company document has no field_id — the real state
-# after the mono-user → multi-user DB migration.
+# every job instead of resolving the explicit identity_id from the queue payload.
 #
-# The test seeds a company WITHOUT field_id, then:
+# The test seeds a company without legacy field metadata, then:
 #   - Pushes a scoring queue message WITH identity_id   → must be scored
 #   - Pushes a scoring queue message WITHOUT identity_id → must fail/skip
 #

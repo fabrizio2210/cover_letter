@@ -6,7 +6,6 @@ from collections import OrderedDict
 from typing import Iterable
 from urllib.parse import urlparse
 
-from bson import ObjectId
 from google.protobuf.json_format import MessageToDict
 
 from src.python.common import common_pb2
@@ -109,7 +108,7 @@ def deduplicate_companies(companies: Iterable[DiscoveredCompany]) -> list[Discov
     return list(deduped.values())
 
 
-def build_company_document(company: DiscoveredCompany, field_id: str | None = None) -> dict:
+def build_company_document(company: DiscoveredCompany) -> dict:
     company_source_proto = common_pb2.CompanyDiscoverySource(
         source=company.source,
         role=company.role,
@@ -122,21 +121,16 @@ def build_company_document(company: DiscoveredCompany, field_id: str | None = No
         description=company.description.strip(),
         discovery_sources=[company_source_proto],
     )
-    if field_id:
-        company_proto.field_id = field_id
-
     company_data = MessageToDict(
         company_proto,
         preserving_proto_field_name=True,
     )
     company_data.setdefault("description", company.description.strip())
     company_data.setdefault("discovery_sources", [])
-    if "field_id" in company_data:
-        company_data["field_id"] = ObjectId(company_data["field_id"])
     return company_data
 
 
-def upsert_companies(collection, companies: Iterable[DiscoveredCompany], field_id: str | None = None) -> tuple[int, int, list[str]]:
+def upsert_companies(collection, companies: Iterable[DiscoveredCompany]) -> tuple[int, int, list[str]]:
     inserted_count = 0
     updated_count = 0
     company_ids: list[str] = []
@@ -148,7 +142,7 @@ def upsert_companies(collection, companies: Iterable[DiscoveredCompany], field_i
             continue
 
         existing = collection.find_one({"canonical_name": canonical_name})
-        document = build_company_document(company, field_id=field_id)
+        document = build_company_document(company)
         document["canonical_name"] = canonical_name
 
         discovered_ats = _extract_ats_from_company_document(document)
@@ -168,9 +162,6 @@ def upsert_companies(collection, companies: Iterable[DiscoveredCompany], field_i
                     "discovery_sources": merged_sources,
                 }
             }
-            if field_id:
-                update["$set"]["field_id"] = document["field_id"]
-
             if not existing.get("ats_provider") or not existing.get("ats_slug"):
                 merged_document = dict(existing)
                 merged_document["discovery_sources"] = merged_sources

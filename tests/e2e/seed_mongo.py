@@ -28,14 +28,14 @@ while time.time() < end:
 if not client:
     raise SystemExit('MongoDB not reachable')
 
-# Global collections (job-descriptions, companies, fields) live in DB_NAME
+# Global collections (job-descriptions, companies) live in DB_NAME
 global_db = client[GLOBAL_DB_NAME]
 # Per-user collections (identities, job-preference-scores)
 # live in <DB_NAME>_<userID>, mirroring the Go API's GetDatabaseName logic
 user_db = client[f'{GLOBAL_DB_NAME}_{USER_ID}']
 
 # Clean old data
-for c in ['fields', 'companies', 'job-descriptions', 'jobs']:
+for c in ['companies', 'job-descriptions', 'jobs']:
     try:
         global_db.drop_collection(c)
     except Exception:
@@ -46,16 +46,11 @@ for c in ['identities', 'job-preference-scores']:
     except Exception:
         pass
 
-field = {'field': 'Engineering'}
-field_id = global_db['fields'].insert_one(field).inserted_id
-
-company = {'name': 'TestCorp', 'description': 'Testing company', 'field': field_id, 'field_id': field_id}
+company = {'name': 'TestCorp', 'description': 'Testing company'}
 company_id = global_db['companies'].insert_one(company).inserted_id
 
 identity = {
     'identity': 'id-1',
-    'field': field_id,
-    'field_id': field_id,
     'name': 'Test Identity',
     'description': 'An identity',
     'preferences': [

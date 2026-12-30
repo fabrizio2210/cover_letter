@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Field, Company, Identity, JobDescription, JobPreferenceScore, ScoredJobDescription, CrawlProgress, ScoringProgress, LastRunWorkflowStatsResponse, JobUpdateEvent, WorkflowCumulativeJobsResponse, ActivitySummaryResponse, JobDescriptionsQuery, PaginatedJobDescriptionsResponse } from '../../shared/models/models';
+import { Company, Identity, JobDescription, JobPreferenceScore, ScoredJobDescription, CrawlProgress, ScoringProgress, LastRunWorkflowStatsResponse, JobUpdateEvent, WorkflowCumulativeJobsResponse, ActivitySummaryResponse, JobDescriptionsQuery, PaginatedJobDescriptionsResponse } from '../../shared/models/models';
 import { AuthService } from '../auth/auth.service';
 
 @Injectable({
@@ -12,16 +12,6 @@ export class ApiService {
   private apiBase = '/api';
 
   constructor(private http: HttpClient, private authService: AuthService) {}
-
-  // Fields
-  listFields(): Observable<Field[]> {
-    return this.http.get<Field[]>(`${this.apiBase}/fields`);
-  }
-
-  getFields(): Observable<Field[]> {
-    return this.listFields()
-      .pipe(catchError(() => of([])));
-  }
 
   // Companies
   listCompanies(): Observable<Company[]> {
@@ -39,12 +29,6 @@ export class ApiService {
 
   updateCompany(id: string, payload: Partial<Company>): Observable<{ message: string }> {
     return this.http.put<{ message: string }>(`${this.apiBase}/companies/${id}`, payload);
-  }
-
-  updateCompanyField(id: string, fieldId: string | null): Observable<{ message: string; modifiedCount: number }> {
-    return this.http.put<{ message: string; modifiedCount: number }>(`${this.apiBase}/companies/${id}/field`, {
-      field_id: fieldId
-    });
   }
 
   deleteCompany(id: string): Observable<{ message: string }> {

@@ -452,7 +452,6 @@ Resolution order:
 Company creation behavior:
 - Canonicalize company name for storage and matching (single stored value; no separate display-name field).
 - Use best-effort fallback description when no reliable description is available (for example a short extracted snippet). If unavailable, use empty description.
-- Field linkage may be unresolved at creation time and can be assigned later by application flows.
 
 The crawler must tolerate mixed reference storage (`ObjectId` and string) in related documents where legacy data exists.
 

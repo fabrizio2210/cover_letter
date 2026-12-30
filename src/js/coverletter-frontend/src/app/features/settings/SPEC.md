@@ -7,14 +7,12 @@ This file owns frontend behavior for user-scoped settings screens.
 - `settings.component.ts`, `settings.component.html`, `settings.component.css`
 - Route: `/dashboard/settings`
 - `core/services/user-settings.service.ts` provides the settings HTTP calls.
-- `fields-list.component.ts` is the admin-only global Fields editor, hosted at `/admin/fields`.
 
 ## Responsibilities
 
 - Render the user's account settings page.
 - Let the authenticated user load, set, change, or remove an optional email address.
-- Keep user settings isolated from admin-only global configuration.
-- Never host global fields management inside `/dashboard/settings`.
+- Keep user settings isolated from other features.
 
 ## Dependencies
 
@@ -46,4 +44,3 @@ The server remains authoritative. The client accepts addresses up to 254 charact
 - OTP generation, display, resend, or verification UI.
 - Verification-code requests or any email-sending action.
 - Changing verification status from the client.
-- Admin fields management; that lives at `/admin/fields` behind `adminGuard` and uses `/api/admin/fields`.

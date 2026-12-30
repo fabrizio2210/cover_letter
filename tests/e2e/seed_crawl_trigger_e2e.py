@@ -1,7 +1,7 @@
 """Seed MongoDB for the start-crawl E2E test.
 
 Creates:
-  - A field and company in the global DB
+  - A company in the global DB
   - An identity with roles in the per-user DB
 """
 
@@ -36,7 +36,7 @@ global_db = client[GLOBAL_DB_NAME]
 user_db = client[f"{GLOBAL_DB_NAME}_{USER_ID}"]
 
 # Clean up any leftover data from previous runs
-for c in ["fields", "companies"]:
+for c in ["companies"]:
     try:
         global_db.drop_collection(c)
     except Exception:
@@ -47,20 +47,14 @@ for c in ["identities"]:
     except Exception:
         pass
 
-field_id = global_db["fields"].insert_one({"field": "Engineering"}).inserted_id
-
 global_db["companies"].insert_one({
     "name": "CrawlTestCorp",
     "description": "Company for crawl E2E test",
-    "field": field_id,
-    "field_id": field_id,
 })
 
 identity_id = user_db["identities"].insert_one({
     "identity": "crawl-e2e-identity",
     "name": IDENTITY_NAME,
-    "field": field_id,
-    "field_id": field_id,
     "description": "Identity used by the start-crawl E2E test",
     "roles": ["backend", "remote"],
     "preferences": [

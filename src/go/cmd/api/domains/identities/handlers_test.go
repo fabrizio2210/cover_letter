@@ -243,12 +243,14 @@ func TestGetIdentities_EmptyList(t *testing.T) {
 	}
 }
 
-func TestGetIdentities_NormalizesObjectIDsAndFieldInfo(t *testing.T) {
+func TestGetIdentities_NormalizesObjectIDsAndStripsLegacyFields(t *testing.T) {
 	identityID := primitive.NewObjectID()
 	fieldID := primitive.NewObjectID()
 	col := &fakeMongoCollection{cursor: &fakeMongoCursor{docs: []bson.M{{
 		"_id":      identityID,
 		"identity": "id-1",
+		"field_id": fieldID,
+		"field":    fieldID,
 		"fieldInfo": bson.M{
 			"_id":   fieldID,
 			"field": "Engineering",
@@ -273,15 +275,10 @@ func TestGetIdentities_NormalizesObjectIDsAndFieldInfo(t *testing.T) {
 	if _, ok := item["_id"]; ok {
 		t.Fatalf("_id should be removed: %#v", item)
 	}
-	fieldInfo, ok := item["field_info"].(map[string]interface{})
-	if !ok {
-		t.Fatalf("field_info missing or wrong type: %#v", item)
-	}
-	if fieldInfo["id"] != fieldID.Hex() {
-		t.Fatalf("unexpected field_info.id: %#v", fieldInfo["id"])
-	}
-	if _, ok := fieldInfo["_id"]; ok {
-		t.Fatalf("field_info._id should be removed: %#v", fieldInfo)
+	for _, key := range []string{"field_id", "field", "fieldInfo", "field_info"} {
+		if _, ok := item[key]; ok {
+			t.Fatalf("expected legacy %s to be removed: %#v", key, item)
+		}
 	}
 }
 
@@ -289,6 +286,8 @@ func TestGetIdentities_PreservesStringIDs(t *testing.T) {
 	col := &fakeMongoCollection{cursor: &fakeMongoCursor{docs: []bson.M{{
 		"_id":      "identity-string-id",
 		"identity": "id-2",
+		"field_id": "field-string-id",
+		"field":    "field-string-id",
 		"fieldInfo": bson.M{
 			"_id":   "field-string-id",
 			"field": "Design",
@@ -309,12 +308,10 @@ func TestGetIdentities_PreservesStringIDs(t *testing.T) {
 	if items[0]["id"] != "identity-string-id" {
 		t.Fatalf("unexpected id: %#v", items[0]["id"])
 	}
-	fieldInfo, ok := items[0]["field_info"].(map[string]interface{})
-	if !ok {
-		t.Fatalf("field_info missing or wrong type: %#v", items[0])
-	}
-	if fieldInfo["id"] != "field-string-id" {
-		t.Fatalf("unexpected field id: %#v", fieldInfo["id"])
+	for _, key := range []string{"field_id", "field", "fieldInfo", "field_info"} {
+		if _, ok := items[0][key]; ok {
+			t.Fatalf("expected legacy %s to be removed: %#v", key, items[0])
+		}
 	}
 }
 
@@ -799,65 +796,6 @@ func TestUpdateIdentityPreferences_ForwardsNormalizedPreferences(t *testing.T) {
 		t.Fatalf("unexpected first preference: %#v", prefs[0])
 	}
 }
-
-func TestAssociateFieldWithIdentity_InvalidJSON(t *testing.T) {
-	col := &fakeMongoCollection{}
-	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPut, "/api/identities/x/field", bytes.NewBufferString("{"))
-	req.Header.Set("Content-Type", "application/json")
-	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/x/field", req)
-	ctx.Params = gin.Params{{Key: "id", Value: primitive.NewObjectID().Hex()}}
-
-	AssociateFieldWithIdentity(ctx)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected status 400, got %d", rec.Code)
-	}
-}
-
-func TestAssociateFieldWithIdentity_InvalidFieldID(t *testing.T) {
-	id := primitive.NewObjectID().Hex()
-	col := &fakeMongoCollection{}
-	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+id+"/field", bytes.NewBufferString(`{"fieldId":"bad-field-id"}`))
-	req.Header.Set("Content-Type", "application/json")
-	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+id+"/field", req)
-	ctx.Params = gin.Params{{Key: "id", Value: id}}
-
-	AssociateFieldWithIdentity(ctx)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected status 400, got %d", rec.Code)
-	}
-	response := decodeResponseMap(t, rec.Body.Bytes())
-	if response["error"] != "Invalid Field ID" {
-		t.Fatalf("unexpected response: %#v", response)
-	}
-}
-
-func TestAssociateFieldWithIdentity_ConvertsFieldIDToObjectID(t *testing.T) {
-	identityID := primitive.NewObjectID().Hex()
-	fieldID := primitive.NewObjectID().Hex()
-	col := &fakeMongoCollection{updateResult: &mongo.UpdateResult{MatchedCount: 1, ModifiedCount: 1}}
-	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+identityID+"/field", bytes.NewBufferString(`{"fieldId":"`+fieldID+`"}`))
-	req.Header.Set("Content-Type", "application/json")
-	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+identityID+"/field", req)
-	ctx.Params = gin.Params{{Key: "id", Value: identityID}}
-
-	AssociateFieldWithIdentity(ctx)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", rec.Code)
-	}
-	updateDoc := col.updateDoc.(bson.M)
-	setDoc := updateDoc["$set"].(bson.M)
-	if _, ok := setDoc["field_id"].(primitive.ObjectID); !ok {
-		t.Fatalf("field_id should be ObjectID, got %T", setDoc["field_id"])
-	}
-}
-
-// --- UpdateIdentityPreferences scoring lifecycle tests ---
 
 func withFakeQueuePush(t *testing.T) *[]map[string]string {
 	t.Helper()

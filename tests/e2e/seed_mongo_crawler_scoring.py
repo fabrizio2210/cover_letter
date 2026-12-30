@@ -1,12 +1,9 @@
 """
 Seed fixture for the crawler scoring regression test.
 
-Key distinction from seed_mongo.py: the global company is seeded WITHOUT
-field_id and WITHOUT field. This replicates the real production state after the
-mono-user → multi-user migration, where crawler-created companies have no field
-linkage. The test verifies that the scorer can resolve identity directly via
-identity_id in the queue payload instead of relying on the broken
-company → field → identity inference chain.
+The global company is seeded without legacy field metadata. The test verifies
+that the scorer resolves identity directly via identity_id in the queue payload
+instead of relying on the removed company → field → identity inference chain.
 
 Two job descriptions are seeded:
   JOB_ID_WITH_IDENTITY   — used to push a payload that includes identity_id
@@ -73,12 +70,10 @@ for job_id_str in [str(JOB_ID_WITH_IDENTITY), str(JOB_ID_WITHOUT_IDENTITY)]:
     except Exception:
         pass
 
-# Company WITHOUT field_id — the broken production state this test exercises
 company = {
     'name': 'Crawler E2E Corp',
     'canonical_name': 'crawler e2e corp',
-    'description': 'Integration test company without field linkage',
-    # Deliberately no 'field' and no 'field_id' keys
+    'description': 'Integration test company',
 }
 company_id = global_db['companies'].insert_one(company).inserted_id
 

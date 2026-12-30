@@ -14,12 +14,10 @@ Owned endpoints:
 - PUT /api/identities/:id/name
 - PUT /api/identities/:id/roles
 - PUT /api/identities/:id/preferences
-- PUT /api/identities/:id/field
 
 Database ownership:
 - `identities` is a per-user collection in `cover_letter_<sub>`.
 - `sub` comes from authenticated JWT claims and is not user-overridable.
-- Identity `field_id` references global `fields` documents in `cover_letter_global`.
 
 ## Model Contract
 
@@ -31,12 +29,8 @@ Database ownership:
 | `identity` | `identity` | `string` | Internal identifier string |
 | `name` | `name` | `string` | Display name |
 | `description` | `description` | `string` | |
-| `field_id` | `field` | `string` | Hex ObjectID ref to `fields`. BSON key is `field`, not `field_id` |
 | `roles` | `roles` | `[]string` | Optional manual role list for crawler discovery scope |
 | `scheduled_crawl_enabled` | `scheduled_crawl_enabled` | `bool` | Optional scheduler override. If omitted, global scheduler default applies. |
-| `field_info` | `fieldInfo` | `Field` | Populated by `$lookup` aggregation; omitted on insert |
-
-One identity per field is enforced at the application level. Duplicate `field_id` for one identity is blocked.
 
 Roles and preferences boundary:
 - `roles` define crawler discovery scope.
@@ -58,8 +52,6 @@ Scheduled crawl override boundary:
 
 Proto-first rules:
 - `POST /api/identities` should bind to `models.Identity`.
-- Keep `field_id` JSON to `field` BSON mapping aligned with proto tags.
-- Convert `field_id` to MongoDB ObjectID before write.
 
 ## HTTP Contract
 
@@ -69,7 +61,7 @@ Common rules:
 
 ### GET /api/identities
 
-Response `200`: array of `Identity` with `field_info` embedded (nullable).
+Response `200`: array of `Identity`. Legacy `field`, `field_id`, `fieldInfo`, and `field_info` keys are ignored and stripped from responses.
 
 ### POST /api/identities
 
@@ -80,7 +72,6 @@ Request (mirrors `Identity` model):
 	"identity": "string",
 	"name": "string",
 	"description": "string",
-	"field_id": "<hex or empty>",
 	"roles": ["string", "string"]
 }
 ```
@@ -133,20 +124,6 @@ Request:
 
 ```json
 { "name": "string" }
-```
-
-Response `200`:
-
-```json
-{ "message": "Identity updated successfully" }
-```
-
-### PUT /api/identities/:id/field
-
-Request (`fieldId` must be valid hex ObjectID, camelCase key is required):
-
-```json
-{ "fieldId": "<hex>" }
 ```
 
 Response `200`:

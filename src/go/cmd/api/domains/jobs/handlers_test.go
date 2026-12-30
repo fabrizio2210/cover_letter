@@ -253,16 +253,16 @@ func TestNormalizeObjectIDValue(t *testing.T) {
 	}
 }
 
-func TestNormalizeCompanyInfoMap(t *testing.T) {
+func TestNormalizeCompanyInfoMapStripLegacyFieldMetadata(t *testing.T) {
 	companyID := primitive.NewObjectID()
 	fieldID := primitive.NewObjectID()
-	fieldInfoID := primitive.NewObjectID()
 	raw := bson.M{
-		"_id":      companyID,
-		"field_id": fieldID,
-		"fieldInfo": bson.M{
-			"_id": fieldInfoID,
-		},
+		"_id":        companyID,
+		"name":       "Acme",
+		"field_id":   fieldID,
+		"field":      fieldID,
+		"fieldInfo":  bson.M{"_id": fieldID},
+		"field_info": bson.M{"id": fieldID.Hex()},
 	}
 	got, ok := normalizeCompanyInfoMap(raw)
 	if !ok {
@@ -271,15 +271,49 @@ func TestNormalizeCompanyInfoMap(t *testing.T) {
 	if got["id"] != companyID.Hex() {
 		t.Fatalf("expected company id normalization, got %v", got["id"])
 	}
-	if got["field_id"] != fieldID.Hex() {
-		t.Fatalf("expected field_id normalization, got %v", got["field_id"])
+	if got["name"] != "Acme" {
+		t.Fatalf("expected name to be preserved, got %v", got["name"])
 	}
-	fieldInfo, ok := got["field_info"].(bson.M)
+	for _, key := range []string{"field_id", "field", "fieldInfo", "field_info"} {
+		if _, ok := got[key]; ok {
+			t.Fatalf("expected legacy %s to be removed, got %v", key, got[key])
+		}
+	}
+}
+
+func TestJobMatchesIdentityKeepsUnscoredJobsVisible(t *testing.T) {
+	job := bson.M{"id": "job-1", "company_info": bson.M{"field_id": "field-1"}}
+	if !jobMatchesIdentity(job, "identity-1") {
+		t.Fatal("expected unscored job to remain visible for selected identity")
+	}
+	if !jobMatchesIdentity(job, "") {
+		t.Fatal("expected empty identity to match")
+	}
+}
+
+func TestNormalizeJobDocStripsLegacyFieldMetadataFromSnapshot(t *testing.T) {
+	doc := bson.M{
+		"id": "job-1",
+		"company_info": bson.M{
+			"id":         "company-1",
+			"name":       "Acme",
+			"field_id":   "field-1",
+			"field":      "field-1",
+			"field_info": bson.M{"id": "field-1"},
+		},
+	}
+	normalized := normalizeJobDoc(doc)
+	companyInfo, ok := normalized["company_info"].(bson.M)
 	if !ok {
-		t.Fatalf("expected field_info bson.M, got %T", got["field_info"])
+		t.Fatalf("expected company_info bson.M, got %T", normalized["company_info"])
 	}
-	if fieldInfo["id"] != fieldInfoID.Hex() {
-		t.Fatalf("expected nested field id normalization, got %v", fieldInfo["id"])
+	if companyInfo["name"] != "Acme" {
+		t.Fatalf("expected company name to be preserved, got %v", companyInfo["name"])
+	}
+	for _, key := range []string{"field_id", "field", "fieldInfo", "field_info"} {
+		if _, exists := companyInfo[key]; exists {
+			t.Fatalf("expected legacy %s to be removed", key)
+		}
 	}
 }
 

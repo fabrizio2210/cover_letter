@@ -27,14 +27,7 @@ def load_identity_seed(identities_collection, identity_id: str) -> common_pb2.Id
     if not roles:
         raise ValueError(f"identity {identity_id} has no roles")
 
-    field_id = None
-    if identity.get("field_id") is not None:
-        field_id = str(identity["field_id"])
-    logger.debug("field_id: %s", field_id)
-
     seed = common_pb2.Identity(id=identity_id, roles=roles)
-    if field_id:
-        seed.field_id = field_id
     return seed
 
 def find_companies_missing_slug(collection, company_ids: list[str]) -> list[str]:

@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { lastValueFrom } from 'rxjs';
 import { FeedbackService } from '../../core/services/feedback.service';
-import { Field, Identity, IdentityPreference } from '../../shared/models/models';
+import { Identity, IdentityPreference } from '../../shared/models/models';
 
 const IDENTITY_ICONS = ['terminal', 'layers', 'brush', 'favorite', 'psychology', 'engineering', 'code', 'category'];
 const ICON_COLORS = [
@@ -26,14 +26,12 @@ export class IdentitiesComponent implements OnInit {
   private feedbackService = inject(FeedbackService);
 
   identities: Identity[] = [];
-  fields: Field[] = [];
   loading = false;
 
   // Per-card edit state
   editCardIndex: number | null = null;
   editName = '';
   editDescription = '';
-  selectedFieldId = '';
   editRoles: string[] = [];
   editPreferences: IdentityPreference[] = [];
 
@@ -42,21 +40,16 @@ export class IdentitiesComponent implements OnInit {
   newIdentityId = '';
   newName = '';
   newDescription = '';
-  newFieldId = '';
   newRolesInput = '';
 
   readonly dotRange = [1, 2, 3, 4, 5];
 
   ngOnInit(): void {
     this.loading = true;
-    Promise.all([
-      lastValueFrom(this.http.get<Field[]>('/api/fields')),
-      lastValueFrom(this.http.get<Identity[]>('/api/identities')),
-    ]).then(([fields, identities]) => {
-      this.fields = fields || [];
-      this.identities = identities || [];
-    }).catch((err) => this.showFeedback('Failed to load data.', true, err))
-      .finally(() => { this.loading = false; });
+    this.http.get<Identity[]>('/api/identities').subscribe({
+      next: (identities) => { this.identities = identities || []; },
+      error: (err) => this.showFeedback('Failed to load data.', true, err),
+    }).add(() => { this.loading = false; });
   }
 
   // ─── Card meta helpers ──────────────────────────────────────────────────────
@@ -83,7 +76,6 @@ export class IdentitiesComponent implements OnInit {
     this.newIdentityId = '';
     this.newName = '';
     this.newDescription = '';
-    this.newFieldId = '';
     this.newRolesInput = '';
     this.showCreateModal = true;
   }
@@ -101,7 +93,6 @@ export class IdentitiesComponent implements OnInit {
     const payload: Record<string, unknown> = { identity: this.newIdentityId.trim() };
     if (this.newName.trim()) payload['name'] = this.newName.trim();
     if (this.newDescription.trim()) payload['description'] = this.newDescription.trim();
-    if (this.newFieldId) payload['field_id'] = this.newFieldId;
     if (roles.length > 0) payload['roles'] = roles;
 
     this.http.post('/api/identities', payload).subscribe({
@@ -130,7 +121,6 @@ export class IdentitiesComponent implements OnInit {
     const id = this.identities[i];
     this.editName = id.name || '';
     this.editDescription = id.description || '';
-    this.selectedFieldId = id.field_info?.id || '';
     this.editRoles = this.normalizeRoles(id.roles);
     if (this.editRoles.length === 0) this.editRoles = [''];
     this.editPreferences = (id.preferences || []).map(p => ({ ...p }));
@@ -148,9 +138,6 @@ export class IdentitiesComponent implements OnInit {
     }
     if (this.editDescription.trim() !== (identity.description || '').trim()) {
       ops.push(lastValueFrom(this.http.put(`/api/identities/${identity.id}/description`, { description: this.editDescription.trim() })));
-    }
-    if (this.selectedFieldId && this.selectedFieldId !== (identity.field_info?.id || '')) {
-      ops.push(lastValueFrom(this.http.put(`/api/identities/${identity.id}/field`, { fieldId: this.selectedFieldId })));
     }
 
     const nextRoles = this.normalizeRoles(this.editRoles);

@@ -5,8 +5,7 @@ Asserts two outcomes after the scorer processes both queue messages:
 
   Job A (happy path — payload included identity_id):
     scoring_status == "scored" AND weighted_score > 0
-    This verifies the scorer can resolve identity by _id directly, even when
-    the company document has no field_id (the real production data state).
+    This verifies the scorer resolves identity by _id directly.
 
   Job B (fail-fast path — payload had no identity_id):
     scoring_status in {"skipped", "failed"}  AND  scoring_status != "scored"

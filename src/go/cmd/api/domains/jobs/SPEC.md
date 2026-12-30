@@ -98,7 +98,7 @@ Common rules:
 Query params:
 - `page` optional positive integer, default `1`
 - `page_size` optional integer in `[1,100]`, default `25`
-- `identity_id` optional hex ObjectID string; when set, identity-scoped filtering rules apply
+- `identity_id` optional hex ObjectID string; when set, scores are scoped to that identity and unscored jobs remain visible
 - `company_id` optional hex ObjectID string
 - `search` optional free-text query applied to job title, company name, and description
 - `score_threshold` optional number, default `0`; only jobs with a weighted score greater than or equal to this value are returned
@@ -113,6 +113,7 @@ Fast path:
 - `total_count` is the number of entries in the (at most `TOP_JOBS_LIMIT`) materialized list after read-time filtering of closed snapshots.
 - If the list document is missing, legacy (`entries` absent), or the fast path fails, the handler falls back to the full query path.
 - Any non-default filter, search, or sort parameter uses the full query path; each returned item also includes an embedded `score` field from the loaded score map.
+- Legacy company `field`, `field_id`, `fieldInfo`, and `field_info` metadata is ignored and stripped from returned company snapshots; it never hides jobs from a selected identity.
 
 Response `200`: paginated score-neutral jobs payload.
 

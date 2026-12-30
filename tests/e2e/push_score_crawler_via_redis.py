@@ -4,7 +4,7 @@ regression test.
 
   Message A (happy path):  {user_id, job_id, identity_id}
     The scorer must resolve identity by _id directly — it cannot use the
-    company → field → identity chain because the company has no field_id.
+    removed company → field → identity chain.
     Expected outcome: scoring_status = "scored".
 
   Message B (fail-fast):   {user_id, job_id}  — no identity_id
@@ -81,7 +81,7 @@ msg_a = json.dumps(
 )
 client.zadd(QUEUE_NAME, {msg_a: int(time.time() * 1000)}, nx=True)
 
-# Message B — fail-fast: no identity_id, company has no field_id
+# Message B — fail-fast: no identity_id
 msg_b = json.dumps(
     {
         'user_id': USER_ID,

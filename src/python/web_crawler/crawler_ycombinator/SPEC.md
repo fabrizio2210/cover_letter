@@ -52,7 +52,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - Load the identity document from per-user MongoDB `identities` and extract `roles`; raise if identity is missing or has no roles.
 - Run `YCombinatorAdapter` against the identity's role list.
 - Deduplicate discovered companies by canonical name before upserting.
-- Upsert companies into global `cover_letter_global.companies` with `discovery_sources`, `canonical_name`, and optional `field_id`.
+- Upsert companies into global `cover_letter_global.companies` with `discovery_sources` and `canonical_name`.
 - Determine which upserted companies have no `ats_slug` yet — these are pending enrichment.
 - Push one `CompanyDiscoveryEvent(reason="no_ats_slug")` per pending company to the enrichment queue.
 - Publish `running` → `completed` (or `failed`) progress snapshots on the progress channel.

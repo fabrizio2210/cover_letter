@@ -79,7 +79,7 @@ ATS extraction guardrail:
 
 The preferred architecture is to store all job descriptions first and score them afterward. This separates scraping from AI latency, preserves raw data for later re-scoring, and allows the user to change preferences without having to crawl the sources again.
 
-If a job cannot resolve required scoring prerequisites (for example company-field-identity linkage), scoring is skipped for that job rather than failing the full crawl.
+If a job cannot resolve required scoring prerequisites (for example a missing or invalid `identity_id`, or an identity with no enabled preferences), scoring is skipped for that job rather than failing the full crawl.
 
 Re-crawled jobs are always re-enqueued for scoring when scoring enqueue is enabled.
 
@@ -94,7 +94,6 @@ The persistence model is split between one global database and one database per 
 Global database (fixed name): `cover_letter_global`
 - `job-descriptions`
 - `companies`
-- `fields`
 - `global_settings`
 - `stats`
 
@@ -112,14 +111,13 @@ Cross-service persistence directive:
 - ad hoc BSON/JSON shapes for canonical entities should be avoided because they can drift from the shared schema and break silently when the model evolves;
 - service-local raw BSON fields are allowed only for explicitly documented non-proto extensions, and those exceptions must be recorded in the relevant service specification.
 
-Companies and identities belong to a field/sector in order to associate companies and job descriptions with a specific identity of the user. This keeps discovery scoped to each professional domain. For example, a person can work in both charity and fashion. Keeping identities distinct allows us to describe strengths and job preferences for each field more precisely.
+Companies and identities are independent entities. Every identity can rank and score all discovered jobs; identities keep their own roles and job preferences so the same user can describe different professional profiles precisely.
 
 Identities also store weighted job preferences. These preferences are used by the AI scoring flow to evaluate whether a job description matches the kind of work the user wants.
 
 Collections are linked through document IDs:
 - job descriptions link to companies;
 - job-preference scores link to job descriptions and identities, with one `job-preference-scores` document per `(job_id, identity_id)` and embedded per-preference results;
-- companies and identities link to fields.
 
 Queue message contract:
 - user-scoped asynchronous payloads include `user_id` (equal to JWT `sub`);
@@ -159,7 +157,6 @@ Default redirect: `/dashboard` renders the overview directly.
 - authenticated dashboard access with stats overview and top-scored job cards;
 - CRUD management for companies (via Job discovery tab) and identities;
 - user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`; verification fields are stored but email OTP delivery/verification is not implemented;
-- admin-only fields CRUD management at `/admin/fields` through `/api/admin/fields`;
 - feedback toasts for asynchronous operations.
 
 ### Target features (UX-specified, not yet built)

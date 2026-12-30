@@ -61,11 +61,10 @@ describe('JobDiscoveryComponent identity filtering', () => {
     component = fixture.componentInstance;
   });
 
-  it('keeps unscored jobs visible when company field metadata is missing', () => {
+  it('keeps unscored jobs visible when score is missing', () => {
     const identity: Identity = {
       id: 'identity-1',
       identity: 'platform-eng',
-      field_id: 'field-platform',
     };
 
     const unscoredJob = {
@@ -86,11 +85,10 @@ describe('JobDiscoveryComponent identity filtering', () => {
     expect(matches).toBeTrue();
   });
 
-  it('filters out unscored jobs when company field metadata conflicts with identity field', () => {
+  it('keeps unscored jobs visible even when legacy company field metadata exists', () => {
     const identity: Identity = {
       id: 'identity-1',
       identity: 'platform-eng',
-      field_id: 'field-platform',
     };
 
     const unscoredJob = {
@@ -105,7 +103,6 @@ describe('JobDiscoveryComponent identity filtering', () => {
       company_info: {
         id: 'company-1',
         name: 'Example',
-        field_id: 'field-data',
       },
     } as ScoredJobDescription;
 
@@ -113,14 +110,13 @@ describe('JobDiscoveryComponent identity filtering', () => {
     component.selectedIdentityId = identity.id;
 
     const matches = (component as any).matchesIdentity(unscoredJob);
-    expect(matches).toBeFalse();
+    expect(matches).toBeTrue();
   });
 
   it('keeps jobs visible when score belongs to selected identity', () => {
     const identity: Identity = {
       id: 'identity-1',
       identity: 'platform-eng',
-      field_id: 'field-platform',
     };
 
     const scoredJob = {

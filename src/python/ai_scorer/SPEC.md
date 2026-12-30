@@ -224,7 +224,7 @@ Progress rules:
 |---|---|---|
 | `job-descriptions` (global DB) | read | Load jobs for scoring context |
 | `companies` (global DB) | read | Resolve company linked to the job |
-| `identities` (per-user DB) | read | Resolve identity linked by company field |
+| `identities` (per-user DB) | read | Resolve identity from Redis payload `identity_id` |
 | `job-preference-scores` (per-user DB) | insert/update/read | Persist one score document per `(job_id, identity_id)` with embedded preference scores, aggregate fields, and lifecycle status |
 | `top-job-lists` (per-user DB) | read/update | One ordered list of up to `TOP_JOBS_LIMIT` eligible open jobs per identity with embedded `score` and `job`/`company_info` snapshots |
 
@@ -253,7 +253,6 @@ Expected BSON keys used by the worker:
 | `job-descriptions` | `location` | location text |
 | `job-descriptions` | `company` | company reference |
 | `job-descriptions` | `is_open` | `false` marks a closed job to skip scoring |
-| `companies` | `field` | field reference |
 | `identities` | `preferences` | weighted preference list |
 
 ### 6.3 Reference Storage Notes
@@ -264,10 +263,7 @@ The worker must tolerate legacy or mixed MongoDB data where relation fields are 
 
 For cross-service consistency, new upstream writes are expected to use `ObjectId` for relation fields. Mixed-type tolerance remains a read-compatibility requirement.
 
-At minimum this applies to:
-- `jobs.company`;
-- `companies.field`;
-- `identities.field`.
+At minimum this applies to `jobs.company`. Legacy `field`, `field_id`, `fieldInfo`, and `field_info` keys may exist on company/identity documents and are ignored by the worker.
 
 ---
 

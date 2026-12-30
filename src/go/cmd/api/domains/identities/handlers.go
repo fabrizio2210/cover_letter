@@ -166,12 +166,7 @@ func GetIdentities(c *gin.Context) {
 	dbName := db.GetDatabaseName("identities", userIDStr)
 	collection := client.Database(dbName).Collection("identities")
 
-	pipeline := bson.A{
-		bson.M{"$lookup": bson.M{"from": "fields", "localField": "field_id", "foreignField": "_id", "as": "fieldInfo"}},
-		bson.M{"$unwind": bson.M{"path": "$fieldInfo", "preserveNullAndEmptyArrays": true}},
-	}
-
-	cursor, err := collection.Aggregate(context.Background(), pipeline)
+	cursor, err := collection.Aggregate(context.Background(), mongo.Pipeline{})
 	if err != nil {
 		log.Printf("Error aggregating identities: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch identities"})
@@ -193,19 +188,10 @@ func GetIdentities(c *gin.Context) {
 			d["id"] = idStr
 		}
 		delete(d, "_id")
-		if fi, ok := d["fieldInfo"]; ok {
-			if fiMap, ok := fi.(bson.M); ok {
-				if idVal, ok := fiMap["_id"].(primitive.ObjectID); ok {
-					fiMap["id"] = idVal.Hex()
-					delete(fiMap, "_id")
-				} else if idStr, ok := fiMap["_id"].(string); ok {
-					fiMap["id"] = idStr
-					delete(fiMap, "_id")
-				}
-				d["field_info"] = fiMap
-			}
-			delete(d, "fieldInfo")
-		}
+		delete(d, "field_id")
+		delete(d, "field")
+		delete(d, "fieldInfo")
+		delete(d, "field_info")
 		docs = append(docs, d)
 	}
 	if docs == nil {
@@ -677,38 +663,11 @@ func topListNormalizeCompanySnapshot(raw interface{}) bson.M {
 			if id := topListIDString(value); id != "" {
 				normalized["id"] = id
 			}
-		case "field_id", "field":
-			if id := topListIDString(value); id != "" {
-				if key == "field_id" || normalized["field_id"] == nil {
-					normalized["field_id"] = id
-				}
-				if key == "field" {
-					normalized["field"] = id
-				}
-			}
-		case "fieldInfo":
-			normalized["field_info"] = topListNormalizeFieldInfo(value)
+		case "field_id", "field", "fieldInfo", "field_info":
+			continue
 		default:
 			normalized[key] = value
 		}
-	}
-	return normalized
-}
-
-func topListNormalizeFieldInfo(raw interface{}) bson.M {
-	fieldInfo, ok := raw.(bson.M)
-	if !ok {
-		return nil
-	}
-	normalized := bson.M{}
-	for key, value := range fieldInfo {
-		if key == "_id" {
-			if id := topListIDString(value); id != "" {
-				normalized["id"] = id
-			}
-			continue
-		}
-		normalized[key] = value
 	}
 	return normalized
 }
@@ -967,21 +926,4 @@ func stringValue(value interface{}) string {
 		return str
 	}
 	return ""
-}
-
-// AssociateFieldWithIdentity associates a field with an identity.
-func AssociateFieldWithIdentity(c *gin.Context) {
-	var req struct {
-		FieldID string `json:"fieldId"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-		return
-	}
-	fieldObjID, err := primitive.ObjectIDFromHex(req.FieldID)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid Field ID"})
-		return
-	}
-	UpdateIdentityGeneric(c, bson.M{"field_id": fieldObjID})
 }

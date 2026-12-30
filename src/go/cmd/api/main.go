@@ -1,11 +1,8 @@
 package main
 
 import (
-	"context"
-	"log"
 	"os"
 
-	fieldsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/fields"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/facade"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
 
@@ -20,24 +17,10 @@ func main() {
 	}
 
 	adminJWTSecret := []byte(os.Getenv("ADMIN_JWT_SECRET"))
-	if err := fieldsdomain.BootstrapDefaults(context.Background()); err != nil {
-		log.Fatalf("failed to bootstrap default fields: %v", err)
-	}
-
 	r := gin.Default()
 
 	r.POST("/api/login", facade.Login(jwtSecret))
 	r.POST("/api/admin/login", facade.AdminLogin(adminJWTSecret))
-
-	// Admin-only routes — require a JWT signed with ADMIN_JWT_SECRET and role == "admin".
-	admin := r.Group("/api/admin")
-	admin.Use(middleware.Admin(adminJWTSecret))
-	{
-		admin.GET("/fields", facade.GetFields)
-		admin.POST("/fields", facade.CreateField)
-		admin.PUT("/fields/:id", facade.UpdateField)
-		admin.DELETE("/fields/:id", facade.DeleteField)
-	}
 
 	auth := r.Group("/api")
 	auth.Use(middleware.JWT(jwtSecret))
@@ -49,10 +32,6 @@ func main() {
 		auth.PUT("/identities/:id/name", facade.UpdateIdentityName)
 		auth.PUT("/identities/:id/roles", facade.UpdateIdentityRoles)
 		auth.PUT("/identities/:id/preferences", facade.UpdateIdentityPreferences)
-		auth.PUT("/identities/:id/field", facade.AssociateFieldWithIdentity)
-
-		auth.GET("/fields", facade.GetFields)
-
 		auth.GET("/settings", facade.GetSettings)
 		auth.PUT("/settings/email", facade.SetEmail)
 		auth.DELETE("/settings/email", facade.DeleteEmail)
@@ -61,7 +40,6 @@ func main() {
 		auth.GET("/companies", facade.GetCompanies)
 		auth.POST("/companies", facade.CreateCompany)
 		auth.PUT("/companies/:id", facade.UpdateCompany)
-		auth.PUT("/companies/:id/field", facade.AssociateFieldWithCompany)
 		auth.DELETE("/companies/:id", facade.DeleteCompany)
 
 		auth.GET("/job-descriptions", facade.GetJobDescriptions)

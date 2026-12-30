@@ -3,7 +3,6 @@ package models
 import common "github.com/fabrizio2210/cover_letter/src/go/internal/proto/common"
 
 // Models are generated from proto for consistency. Use proto types.
-type Field = common.Field
 type Company = common.Company
 type Identity = common.Identity
 type Job = common.Job

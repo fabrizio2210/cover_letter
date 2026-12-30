@@ -202,18 +202,6 @@ func normalizeObjectIDValue(value interface{}) (string, bool) {
 	}
 }
 
-func normalizeFieldInfoMap(raw interface{}) (bson.M, bool) {
-	fieldInfo, ok := raw.(bson.M)
-	if !ok {
-		return nil, false
-	}
-	if id, ok := normalizeObjectIDValue(fieldInfo["_id"]); ok {
-		fieldInfo["id"] = id
-		delete(fieldInfo, "_id")
-	}
-	return fieldInfo, true
-}
-
 func normalizeCompanyInfoMap(raw interface{}) (bson.M, bool) {
 	companyInfo, ok := raw.(bson.M)
 	if !ok {
@@ -224,13 +212,10 @@ func normalizeCompanyInfoMap(raw interface{}) (bson.M, bool) {
 		companyInfo["id"] = id
 		delete(companyInfo, "_id")
 	}
-	if fieldID, ok := normalizeObjectIDValue(companyInfo["field_id"]); ok {
-		companyInfo["field_id"] = fieldID
-	}
-	if fieldInfo, ok := normalizeFieldInfoMap(companyInfo["fieldInfo"]); ok {
-		companyInfo["field_info"] = fieldInfo
-		delete(companyInfo, "fieldInfo")
-	}
+	delete(companyInfo, "field_id")
+	delete(companyInfo, "field")
+	delete(companyInfo, "fieldInfo")
+	delete(companyInfo, "field_info")
 	return companyInfo, true
 }
 
@@ -281,6 +266,9 @@ func normalizeJobDoc(doc bson.M) bson.M {
 	if companyInfo, ok := normalizeCompanyInfoMap(doc["companyInfo"]); ok {
 		doc["company_info"] = companyInfo
 		delete(doc, "companyInfo")
+	}
+	if companyInfo, ok := normalizeCompanyInfoMap(doc["company_info"]); ok {
+		doc["company_info"] = companyInfo
 	}
 
 	return doc
@@ -506,46 +494,6 @@ func parseJobDescriptionsQuery(c *gin.Context) (jobDescriptionsQueryParams, erro
 	return query, nil
 }
 
-func loadIdentityFieldID(client MongoClientIface, c *gin.Context, identityID string) (string, error) {
-	if identityID == "" {
-		return "", nil
-	}
-
-	userID, _ := c.Get("userId")
-	userIDStr, _ := userID.(string)
-	if strings.TrimSpace(userIDStr) == "" {
-		return "", nil
-	}
-
-	dbName := db.GetDatabaseName("identities", userIDStr)
-	identitiesCollection := client.Database(dbName).Collection("identities")
-
-	identityObjID, _ := primitive.ObjectIDFromHex(identityID)
-	var identityDoc bson.M
-	err := identitiesCollection.FindOne(context.Background(), bson.M{"_id": identityObjID}).Decode(&identityDoc)
-	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return "", nil
-		}
-		return "", err
-	}
-
-	if fieldID, ok := normalizeObjectIDValue(identityDoc["field_id"]); ok {
-		return fieldID, nil
-	}
-	if fieldID, ok := normalizeObjectIDValue(identityDoc["field"]); ok {
-		return fieldID, nil
-	}
-
-	if fieldInfo, ok := identityDoc["field_info"].(bson.M); ok {
-		if fieldID, ok := normalizeObjectIDValue(fieldInfo["id"]); ok {
-			return fieldID, nil
-		}
-	}
-
-	return "", nil
-}
-
 func loadScoreByJobID(client MongoClientIface, c *gin.Context, identityID string) (map[string]bson.M, error) {
 	userID, _ := c.Get("userId")
 	userIDStr, _ := userID.(string)
@@ -726,49 +674,14 @@ func jobCompanyName(job bson.M) string {
 	return ""
 }
 
-func jobCompanyFieldID(job bson.M) string {
-	companyInfo, ok := job["company_info"].(bson.M)
-	if !ok {
-		return ""
-	}
-
-	if fieldID, ok := normalizeObjectIDValue(companyInfo["field_id"]); ok {
-		return fieldID
-	}
-
-	if fieldInfo, ok := companyInfo["field_info"].(bson.M); ok {
-		if fieldID, ok := normalizeObjectIDValue(fieldInfo["id"]); ok {
-			return fieldID
-		}
-	}
-
-	return ""
-}
-
-func jobMatchesIdentity(job bson.M, identityID string, identityFieldID string, scoreByJobID map[string]bson.M) bool {
+func jobMatchesIdentity(job bson.M, identityID string) bool {
 	if identityID == "" {
 		return true
 	}
 
-	jobID := stringValue(job["id"])
-	if jobID == "" {
-		return false
-	}
-
-	if _, ok := scoreByJobID[jobID]; ok {
-		return true
-	}
-
-	if identityFieldID == "" {
-		return true
-	}
-
-	companyFieldID := jobCompanyFieldID(job)
-	if companyFieldID == "" {
-		return true
-	}
-
-	return companyFieldID == identityFieldID
+	// Scores are already scoped to the selected identity. Jobs without a score
+	// remain visible regardless of company metadata.
+	return stringValue(job["id"]) != ""
 }
 
 func jobsSortLess(left, right bson.M, scoreByJobID map[string]bson.M, sortBy string, sortDir string) bool {
@@ -991,6 +904,7 @@ func fetchTopJobsPaginated(client MongoClientIface, c *gin.Context, query jobDes
 		} else if scoreRaw, exists := entry["score"]; exists {
 			item["score"] = scoreRaw
 		}
+		item = normalizeJobDoc(item)
 		if jobIsClosed(item) {
 			continue
 		}
@@ -1040,14 +954,6 @@ func GetJobDescriptions(c *gin.Context) {
 		}
 	}
 
-	identityContextStart := time.Now()
-	identityFieldID, err := loadIdentityFieldID(client, c, query.IdentityID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch identity context"})
-		return
-	}
-	log.Printf("[jobs-perf] slow-path identity context loaded identity_id=%q field_id=%q elapsed=%.2fms", query.IdentityID, identityFieldID, time.Since(identityContextStart).Seconds()*1000)
-
 	scoresLoadStart := time.Now()
 	scoreByJobID, err := loadScoreByJobID(client, c, query.IdentityID)
 	if err != nil {
@@ -1085,7 +991,7 @@ func GetJobDescriptions(c *gin.Context) {
 		if query.CompanyID != "" && stringValue(normalized["company_id"]) != query.CompanyID {
 			continue
 		}
-		if !jobMatchesIdentity(normalized, query.IdentityID, identityFieldID, scoreByJobID) {
+		if !jobMatchesIdentity(normalized, query.IdentityID) {
 			continue
 		}
 		if query.RemoteOnly && !locationIsRemote(stringValue(normalized["location"])) {

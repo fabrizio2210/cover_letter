@@ -6,11 +6,6 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/fabrizio2210/cover_letter/src/go/internal/proto/common";
 
-message Field {
-    string id = 1; // @gotags: bson:"_id,omitempty"
-    string field = 2; // @gotags: bson:"field"
-}
-
 message CompanyDiscoverySource {
     string source = 1; // @gotags: bson:"source"
     string role = 2; // @gotags: bson:"role"
@@ -52,10 +47,10 @@ enum ScoringStatus {
 }
 
 message Company {
+    reserved 3, 4;
+    reserved "field_id", "field_info";
     string id = 1; // @gotags: bson:"_id,omitempty"
     string name = 2; // @gotags: bson:"name"
-    string field_id = 3; // @gotags: bson:"field_id"
-    Field field_info = 4; // @gotags: bson:"fieldInfo,omitempty"
     string description = 5; // @gotags: bson:"description,omitempty"
     string canonical_name = 6; // @gotags: bson:"canonical_name,omitempty"
     repeated CompanyDiscoverySource discovery_sources = 7; // @gotags: bson:"discovery_sources,omitempty"
@@ -66,15 +61,13 @@ message Company {
 }
 
 message Identity {
-    reserved 7;
-    reserved "html_signature";
+    reserved 5, 7, 8;
+    reserved "field_id", "field_info", "html_signature";
     string id = 1; // @gotags: bson:"_id,omitempty"
     string identity = 2; // @gotags: bson:"identity"
     string name = 3; // @gotags: bson:"name"
     string description = 4; // @gotags: bson:"description"
-    string field_id = 5; // @gotags: bson:"field_id"
     repeated string roles = 6; // @gotags: bson:"roles,omitempty"
-    Field field_info = 8; // @gotags: bson:"fieldInfo,omitempty"
     repeated IdentityPreference preferences = 9; // @gotags: bson:"preferences,omitempty"
 }
 

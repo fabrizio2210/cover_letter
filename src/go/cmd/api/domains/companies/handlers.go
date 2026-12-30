@@ -94,26 +94,13 @@ func (r *realMongoCursor) Next(ctx context.Context) bool   { return r.cur.Next(c
 func (r *realMongoCursor) Decode(v interface{}) error      { return r.cur.Decode(v) }
 func (r *realMongoCursor) Close(ctx context.Context) error { return r.cur.Close(ctx) }
 
-// GetCompanies fetches all companies with their field info.
+// GetCompanies fetches all companies.
 func GetCompanies(c *gin.Context) {
 	client := getMongoClient()
 	dbName := db.GetDatabaseName("companies", "")
 	collection := client.Database(dbName).Collection("companies")
 
-	pipeline := mongo.Pipeline{
-		{{Key: "$lookup", Value: bson.D{
-			{Key: "from", Value: "fields"},
-			{Key: "localField", Value: "field_id"},
-			{Key: "foreignField", Value: "_id"},
-			{Key: "as", Value: "fieldInfo"},
-		}}},
-		{{Key: "$unwind", Value: bson.D{
-			{Key: "path", Value: "$fieldInfo"},
-			{Key: "preserveNullAndEmptyArrays", Value: true},
-		}}},
-	}
-
-	cursor, err := collection.Aggregate(context.Background(), pipeline)
+	cursor, err := collection.Aggregate(context.Background(), mongo.Pipeline{})
 	if err != nil {
 		log.Printf("Error aggregating companies: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch companies"})
@@ -137,27 +124,10 @@ func GetCompanies(c *gin.Context) {
 		}
 		delete(d, "_id")
 
-		fieldRaw := d["field_id"]
-		switch v := fieldRaw.(type) {
-		case primitive.ObjectID:
-			d["field_id"] = v.Hex()
-		case string:
-			d["field_id"] = v
-		}
-
-		if fi, ok := d["fieldInfo"]; ok {
-			if fiMap, ok := fi.(bson.M); ok {
-				if idVal, ok := fiMap["_id"].(primitive.ObjectID); ok {
-					fiMap["id"] = idVal.Hex()
-					delete(fiMap, "_id")
-				} else if idStr, ok := fiMap["_id"].(string); ok {
-					fiMap["id"] = idStr
-					delete(fiMap, "_id")
-				}
-				d["field_info"] = fiMap
-			}
-			delete(d, "fieldInfo")
-		}
+		delete(d, "field_id")
+		delete(d, "field")
+		delete(d, "fieldInfo")
+		delete(d, "field_info")
 
 		docs = append(docs, d)
 	}
@@ -174,34 +144,16 @@ func CreateCompany(c *gin.Context) {
 	var req struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
-		FieldID     string `json:"field_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		log.Printf("Invalid request: %v", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
-	var (
-		fieldObjID primitive.ObjectID
-		hasField   bool
-	)
-	if req.FieldID != "" {
-		oid, err := primitive.ObjectIDFromHex(req.FieldID)
-		if err != nil {
-			log.Printf("Invalid field_id: %v", err)
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid field_id"})
-			return
-		}
-		fieldObjID = oid
-		hasField = true
-	}
 
 	company := bson.M{
 		"name":        req.Name,
 		"description": req.Description,
-	}
-	if hasField {
-		company["field_id"] = fieldObjID
 	}
 
 	client := getMongoClient()
@@ -220,21 +172,11 @@ func CreateCompany(c *gin.Context) {
 		"name":        req.Name,
 		"description": req.Description,
 	}
-	if hasField {
-		fieldsColl := client.Database(dbName).Collection("fields")
-		var fieldDoc bson.M
-		err = fieldsColl.FindOne(context.Background(), bson.M{"_id": fieldObjID}).Decode(&fieldDoc)
-		if err == nil {
-			resp["field_info"] = bson.M{"id": fieldObjID.Hex(), "field": fieldDoc["field"]}
-		} else {
-			resp["field_info"] = bson.M{"id": req.FieldID}
-		}
-	}
 
 	c.JSON(http.StatusCreated, resp)
 }
 
-// UpdateCompany updates a company's name, description, or field.
+// UpdateCompany updates a company's name or description.
 func UpdateCompany(c *gin.Context) {
 	id := c.Param("id")
 	objID, err := primitive.ObjectIDFromHex(id)
@@ -245,15 +187,9 @@ func UpdateCompany(c *gin.Context) {
 	var req struct {
 		Name        string `json:"name"`
 		Description string `json:"description"`
-		FieldID     string `json:"field_id"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-		return
-	}
-	fieldObjID, err := primitive.ObjectIDFromHex(req.FieldID)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid field_id"})
 		return
 	}
 
@@ -261,7 +197,6 @@ func UpdateCompany(c *gin.Context) {
 		"$set": bson.M{
 			"name":        req.Name,
 			"description": req.Description,
-			"field_id":    fieldObjID,
 		},
 	}
 
@@ -304,46 +239,4 @@ func DeleteCompany(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Company deleted successfully"})
-}
-
-// AssociateFieldWithCompany associates a field with a company.
-func AssociateFieldWithCompany(c *gin.Context) {
-	id := c.Param("id")
-	objID, err := primitive.ObjectIDFromHex(id)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid company ID"})
-		return
-	}
-
-	var req struct {
-		FieldID *string `json:"field_id"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-		return
-	}
-
-	client := getMongoClient()
-	dbName := db.GetDatabaseName("companies", "")
-	collection := client.Database(dbName).Collection("companies")
-
-	var update bson.M
-	if req.FieldID == nil || *req.FieldID == "" {
-		update = bson.M{"$unset": bson.M{"field_id": ""}}
-	} else {
-		fieldObjID, err := primitive.ObjectIDFromHex(*req.FieldID)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid field_id"})
-			return
-		}
-		update = bson.M{"$set": bson.M{"field_id": fieldObjID}}
-	}
-
-	result, err := collection.UpdateOne(context.Background(), bson.M{"_id": objID}, update)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to associate field with company"})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "Field associated successfully", "modifiedCount": result.ModifiedCount})
 }

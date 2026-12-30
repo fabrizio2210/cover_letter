@@ -34,8 +34,8 @@ func (f *fakeMongoClient) Database(name string) MongoDatabaseIface {
 }
 
 type fakeMongoDatabase struct {
-	collections     map[string]*fakeMongoCollection
-	lastCollection  string
+	collections    map[string]*fakeMongoCollection
+	lastCollection string
 }
 
 func (f *fakeMongoDatabase) Collection(name string) MongoCollectionIface {
@@ -257,6 +257,7 @@ func TestGetCompanies_SuccessNormalizesObjectIDs(t *testing.T) {
 		"_id":      companyID,
 		"name":     "Acme",
 		"field_id": fieldID,
+		"field":    fieldID,
 		"fieldInfo": bson.M{
 			"_id":   fieldID,
 			"field": "AI",
@@ -283,21 +284,13 @@ func TestGetCompanies_SuccessNormalizesObjectIDs(t *testing.T) {
 	if got["id"] != companyID.Hex() {
 		t.Fatalf("expected id %s, got %v", companyID.Hex(), got["id"])
 	}
-	if got["field_id"] != fieldID.Hex() {
-		t.Fatalf("expected field_id %s, got %v", fieldID.Hex(), got["field_id"])
-	}
 	if _, ok := got["_id"]; ok {
 		t.Fatalf("expected _id to be removed")
 	}
-	if _, ok := got["fieldInfo"]; ok {
-		t.Fatalf("expected fieldInfo to be removed")
-	}
-	fieldInfo, ok := got["field_info"].(map[string]interface{})
-	if !ok {
-		t.Fatalf("expected field_info object, got %T", got["field_info"])
-	}
-	if fieldInfo["id"] != fieldID.Hex() {
-		t.Fatalf("expected field_info.id %s, got %v", fieldID.Hex(), fieldInfo["id"])
+	for _, key := range []string{"field_id", "field", "fieldInfo", "field_info"} {
+		if _, ok := got[key]; ok {
+			t.Fatalf("expected legacy %s to be removed", key)
+		}
 	}
 }
 
@@ -306,6 +299,7 @@ func TestGetCompanies_SuccessStringIDsPassThrough(t *testing.T) {
 		"_id":      "company-1",
 		"name":     "Acme",
 		"field_id": "field-1",
+		"field":    "field-1",
 		"fieldInfo": bson.M{
 			"_id":   "field-1",
 			"field": "AI",
@@ -332,12 +326,10 @@ func TestGetCompanies_SuccessStringIDsPassThrough(t *testing.T) {
 	if got["id"] != "company-1" {
 		t.Fatalf("expected id company-1, got %v", got["id"])
 	}
-	if got["field_id"] != "field-1" {
-		t.Fatalf("expected field_id field-1, got %v", got["field_id"])
-	}
-	fieldInfo := got["field_info"].(map[string]interface{})
-	if fieldInfo["id"] != "field-1" {
-		t.Fatalf("expected field_info.id field-1, got %v", fieldInfo["id"])
+	for _, key := range []string{"field_id", "field", "fieldInfo", "field_info"} {
+		if _, ok := got[key]; ok {
+			t.Fatalf("expected legacy %s to be removed", key)
+		}
 	}
 }
 
@@ -376,21 +368,6 @@ func TestCreateCompany_InvalidJSON(t *testing.T) {
 	}
 }
 
-func TestCreateCompany_InvalidFieldID(t *testing.T) {
-	req := makeJSONRequest(t, http.MethodPost, "/api/companies", `{"name":"Acme","description":"desc","field_id":"bad"}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPost, "/api/companies", req)
-
-	CreateCompany(c)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if got := resp["error"]; got != "Invalid field_id" {
-		t.Fatalf("expected invalid field_id message, got %v", got)
-	}
-}
-
 func TestCreateCompany_InsertError(t *testing.T) {
 	companiesColl := &fakeMongoCollection{insertErr: errors.New("insert")}
 	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
@@ -412,7 +389,7 @@ func TestCreateCompany_InsertError(t *testing.T) {
 	}
 }
 
-func TestCreateCompany_SuccessWithoutField(t *testing.T) {
+func TestCreateCompany_Success(t *testing.T) {
 	insertID := primitive.NewObjectID()
 	companiesColl := &fakeMongoCollection{insertResult: &mongo.InsertOneResult{InsertedID: insertID}}
 	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
@@ -436,85 +413,15 @@ func TestCreateCompany_SuccessWithoutField(t *testing.T) {
 		t.Fatalf("did not expect field_info in response")
 	}
 	insertedDoc := companiesColl.lastInsertDoc.(bson.M)
-	if _, ok := insertedDoc["field_id"]; ok {
-		t.Fatalf("did not expect field_id in inserted doc")
-	}
-}
-
-func TestCreateCompany_SuccessWithFieldInfo(t *testing.T) {
-	insertID := primitive.NewObjectID()
-	fieldID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{insertResult: &mongo.InsertOneResult{InsertedID: insertID}}
-	fieldsColl := &fakeMongoCollection{findOneResult: &fakeMongoSingleResult{doc: bson.M{"field": "AI"}}}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {
-			collections: map[string]*fakeMongoCollection{
-				"companies": companiesColl,
-				"fields":    fieldsColl,
-			},
-		},
-	}}
-	withMongoClient(t, client)
-
-	payload := `{"name":"Acme","description":"desc","field_id":"` + fieldID.Hex() + `"}`
-	req := makeJSONRequest(t, http.MethodPost, "/api/companies", payload)
-	c, w := apitesting.CreateGinTestContext(http.MethodPost, "/api/companies", req)
-
-	CreateCompany(c)
-
-	if w.Code != http.StatusCreated {
-		t.Fatalf("expected status %d, got %d", http.StatusCreated, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	fieldInfo := resp["field_info"].(map[string]interface{})
-	if fieldInfo["id"] != fieldID.Hex() {
-		t.Fatalf("expected field_info.id %s, got %v", fieldID.Hex(), fieldInfo["id"])
-	}
-	if fieldInfo["field"] != "AI" {
-		t.Fatalf("expected field_info.field AI, got %v", fieldInfo["field"])
-	}
-	insertedDoc := companiesColl.lastInsertDoc.(bson.M)
-	if insertedDoc["field_id"] != fieldID {
-		t.Fatalf("expected inserted field_id %v, got %v", fieldID, insertedDoc["field_id"])
-	}
-}
-
-func TestCreateCompany_FieldLookupFallback(t *testing.T) {
-	insertID := primitive.NewObjectID()
-	fieldID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{insertResult: &mongo.InsertOneResult{InsertedID: insertID}}
-	fieldsColl := &fakeMongoCollection{findOneResult: &fakeMongoSingleResult{err: mongo.ErrNoDocuments}}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {
-			collections: map[string]*fakeMongoCollection{
-				"companies": companiesColl,
-				"fields":    fieldsColl,
-			},
-		},
-	}}
-	withMongoClient(t, client)
-
-	payload := `{"name":"Acme","description":"desc","field_id":"` + fieldID.Hex() + `"}`
-	req := makeJSONRequest(t, http.MethodPost, "/api/companies", payload)
-	c, w := apitesting.CreateGinTestContext(http.MethodPost, "/api/companies", req)
-
-	CreateCompany(c)
-
-	if w.Code != http.StatusCreated {
-		t.Fatalf("expected status %d, got %d", http.StatusCreated, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	fieldInfo := resp["field_info"].(map[string]interface{})
-	if fieldInfo["id"] != fieldID.Hex() {
-		t.Fatalf("expected fallback field_info.id %s, got %v", fieldID.Hex(), fieldInfo["id"])
-	}
-	if _, ok := fieldInfo["field"]; ok {
-		t.Fatalf("did not expect field key when lookup fails")
+	for _, key := range []string{"field_id", "field"} {
+		if _, ok := insertedDoc[key]; ok {
+			t.Fatalf("did not expect %s in inserted doc", key)
+		}
 	}
 }
 
 func TestUpdateCompany_InvalidID(t *testing.T) {
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/bad", `{"name":"A","description":"d","field_id":"bad"}`)
+	req := makeJSONRequest(t, http.MethodPut, "/api/companies/bad", `{"name":"A","description":"d"}`)
 	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/bad", req)
 	c.Params = gin.Params{{Key: "id", Value: "bad"}}
 
@@ -546,33 +453,15 @@ func TestUpdateCompany_InvalidJSON(t *testing.T) {
 	}
 }
 
-func TestUpdateCompany_InvalidFieldID(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex(), `{"name":"A","description":"d","field_id":"bad"}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex(), req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	UpdateCompany(c)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if got := resp["error"]; got != "Invalid field_id" {
-		t.Fatalf("expected invalid field_id message, got %v", got)
-	}
-}
-
 func TestUpdateCompany_UpdateError(t *testing.T) {
 	companyID := primitive.NewObjectID()
-	fieldID := primitive.NewObjectID()
 	companiesColl := &fakeMongoCollection{updateErr: errors.New("update")}
 	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
 		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
 	}}
 	withMongoClient(t, client)
 
-	payload := `{"name":"A","description":"d","field_id":"` + fieldID.Hex() + `"}`
+	payload := `{"name":"A","description":"d"}`
 	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex(), payload)
 	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex(), req)
 	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
@@ -590,14 +479,13 @@ func TestUpdateCompany_UpdateError(t *testing.T) {
 
 func TestUpdateCompany_NotFound(t *testing.T) {
 	companyID := primitive.NewObjectID()
-	fieldID := primitive.NewObjectID()
 	companiesColl := &fakeMongoCollection{updateResult: &mongo.UpdateResult{MatchedCount: 0}}
 	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
 		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
 	}}
 	withMongoClient(t, client)
 
-	payload := `{"name":"A","description":"d","field_id":"` + fieldID.Hex() + `"}`
+	payload := `{"name":"A","description":"d"}`
 	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex(), payload)
 	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex(), req)
 	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
@@ -615,14 +503,13 @@ func TestUpdateCompany_NotFound(t *testing.T) {
 
 func TestUpdateCompany_SuccessAndUpdatePayload(t *testing.T) {
 	companyID := primitive.NewObjectID()
-	fieldID := primitive.NewObjectID()
 	companiesColl := &fakeMongoCollection{updateResult: &mongo.UpdateResult{MatchedCount: 1, ModifiedCount: 1}}
 	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
 		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
 	}}
 	withMongoClient(t, client)
 
-	payload := `{"name":"A","description":"d","field_id":"` + fieldID.Hex() + `"}`
+	payload := `{"name":"A","description":"d"}`
 	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex(), payload)
 	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex(), req)
 	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
@@ -646,166 +533,8 @@ func TestUpdateCompany_SuccessAndUpdatePayload(t *testing.T) {
 	if set["name"] != "A" || set["description"] != "d" {
 		t.Fatalf("unexpected set payload: %v", set)
 	}
-	if set["field_id"] != fieldID {
-		t.Fatalf("expected field_id %v, got %v", fieldID, set["field_id"])
-	}
-}
-
-func TestAssociateFieldWithCompany_InvalidCompanyID(t *testing.T) {
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/bad/field", `{"field_id":null}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/bad/field", req)
-	c.Params = gin.Params{{Key: "id", Value: "bad"}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if got := resp["error"]; got != "Invalid company ID" {
-		t.Fatalf("expected invalid company id message, got %v", got)
-	}
-}
-
-func TestAssociateFieldWithCompany_InvalidJSON(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", "{")
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if got := resp["error"]; got != "Invalid request" {
-		t.Fatalf("expected invalid request message, got %v", got)
-	}
-}
-
-func TestAssociateFieldWithCompany_InvalidFieldID(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
-	}}
-	withMongoClient(t, client)
-
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", `{"field_id":"bad"}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if got := resp["error"]; got != "Invalid field_id" {
-		t.Fatalf("expected invalid field_id message, got %v", got)
-	}
-}
-
-func TestAssociateFieldWithCompany_UpdateError(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{updateErr: errors.New("update")}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
-	}}
-	withMongoClient(t, client)
-
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", `{"field_id":null}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if got := resp["error"]; got != "Failed to associate field with company" {
-		t.Fatalf("expected associate error message, got %v", got)
-	}
-}
-
-func TestAssociateFieldWithCompany_UnsetWhenNull(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{updateResult: &mongo.UpdateResult{ModifiedCount: 2}}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
-	}}
-	withMongoClient(t, client)
-
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", `{"field_id":null}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected status %d, got %d", http.StatusOK, w.Code)
-	}
-	resp := responseMapFromRecorder(t, w.Body.Bytes())
-	if resp["message"] != "Field associated successfully" {
-		t.Fatalf("expected success message, got %v", resp["message"])
-	}
-	if resp["modifiedCount"] != float64(2) {
-		t.Fatalf("expected modifiedCount 2, got %v", resp["modifiedCount"])
-	}
-	update := companiesColl.lastUpdateDoc.(bson.M)
-	unset := update["$unset"].(bson.M)
-	if unset["field_id"] != "" {
-		t.Fatalf("expected unset field_id empty string, got %v", unset["field_id"])
-	}
-}
-
-func TestAssociateFieldWithCompany_UnsetWhenEmptyString(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{updateResult: &mongo.UpdateResult{ModifiedCount: 1}}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
-	}}
-	withMongoClient(t, client)
-
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", `{"field_id":""}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected status %d, got %d", http.StatusOK, w.Code)
-	}
-	update := companiesColl.lastUpdateDoc.(bson.M)
-	if _, ok := update["$unset"]; !ok {
-		t.Fatalf("expected $unset update, got %v", update)
-	}
-}
-
-func TestAssociateFieldWithCompany_SetWhenValidFieldID(t *testing.T) {
-	companyID := primitive.NewObjectID()
-	fieldID := primitive.NewObjectID()
-	companiesColl := &fakeMongoCollection{updateResult: &mongo.UpdateResult{ModifiedCount: 1}}
-	client := &fakeMongoClient{dbs: map[string]*fakeMongoDatabase{
-		"cover_letter_global": {collections: map[string]*fakeMongoCollection{"companies": companiesColl}},
-	}}
-	withMongoClient(t, client)
-
-	req := makeJSONRequest(t, http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", `{"field_id":"`+fieldID.Hex()+`"}`)
-	c, w := apitesting.CreateGinTestContext(http.MethodPut, "/api/companies/"+companyID.Hex()+"/field", req)
-	c.Params = gin.Params{{Key: "id", Value: companyID.Hex()}}
-
-	AssociateFieldWithCompany(c)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected status %d, got %d", http.StatusOK, w.Code)
-	}
-	update := companiesColl.lastUpdateDoc.(bson.M)
-	set := update["$set"].(bson.M)
-	if set["field_id"] != fieldID {
-		t.Fatalf("expected set field_id %v, got %v", fieldID, set["field_id"])
+	if _, ok := set["field_id"]; ok {
+		t.Fatalf("did not expect field_id in update payload")
 	}
 }
 

@@ -75,10 +75,6 @@
         <div class="edit-fields">
           <div class="edit-row">
             <input [(ngModel)]="editName" type="text" placeholder="Full name" class="field-input" />
-            <select [(ngModel)]="selectedFieldId" class="field-input">
-              <option value="">— no sector —</option>
-              <option *ngFor="let f of fields" [value]="f.id">{{ f.field }}</option>
-            </select>
           </div>
           <textarea [(ngModel)]="editDescription" placeholder="Description" rows="2" class="field-input full-width"></textarea>
         </div>
@@ -246,13 +242,6 @@
       <div class="form-group">
         <label class="form-label">Description</label>
         <textarea [(ngModel)]="newDescription" rows="2" placeholder="Brief description" class="field-input full-width"></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Sector</label>
-        <select [(ngModel)]="newFieldId" class="field-input full-width">
-          <option value="">— none —</option>
-          <option *ngFor="let f of fields" [value]="f.id">{{ f.field }}</option>
-        </select>
       </div>
       <div class="form-group">
         <label class="form-label">Roles <span class="hint">(comma-separated)</span></label>

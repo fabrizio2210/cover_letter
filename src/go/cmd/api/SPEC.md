@@ -9,7 +9,6 @@ Detailed endpoint, model, queue, and stream contracts live in domain specificati
 
 - Facade layer: `facade/SPEC.md`
 - Auth domain: `domains/auth/SPEC.md`
-- Fields domain: `domains/fields/SPEC.md`
 - Companies domain: `domains/companies/SPEC.md`
 - Identities domain: `domains/identities/SPEC.md`
 - Jobs domain: `domains/jobs/SPEC.md`
@@ -40,7 +39,6 @@ Database layout contract:
 Global collections:
 - `job-descriptions`
 - `companies`
-- `fields`
 - `global_settings`
 - `stats`
 
@@ -84,7 +82,7 @@ Base path prefix: `/api`
 - `404` when `:id` targets are not found.
 - `409` for identity-scoped crawl trigger conflicts.
 - Long-lived progress subscriptions use `text/event-stream`.
-- Aggregation responses may embed lookup results (`field_info`, `company_info`).
+- Aggregation responses may embed lookup results (such as `company_info`).
 
 Proto-first implementation rules:
 - `common.proto` is the canonical schema for API wire fields and Mongo field tags via generated structs.
@@ -131,7 +129,6 @@ Full login contract lives in `domains/auth/SPEC.md`.
 
 ### Models
 
-- Field model: `domains/fields/SPEC.md`
 - Company model: `domains/companies/SPEC.md`
 - Identity and IdentityPreference models: `domains/identities/SPEC.md`
 - JobDescription and JobPreferenceScore models: `domains/jobs/SPEC.md`
@@ -140,7 +137,6 @@ Full login contract lives in `domains/auth/SPEC.md`.
 ### HTTP Endpoints
 
 - Auth endpoints: `domains/auth/SPEC.md`
-- Admin fields endpoints: `domains/fields/SPEC.md`
 - Companies endpoints: `domains/companies/SPEC.md`
 - Identities endpoints: `domains/identities/SPEC.md`
 - Job and scoring endpoints: `domains/jobs/SPEC.md`

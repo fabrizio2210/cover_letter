@@ -46,7 +46,6 @@ def run_crawler_ycombinator(database, config: CrawlerConfig, identity_id: str, *
     inserted_count, updated_count, company_ids = upsert_companies(
         companies_collection,
         deduped_companies,
-        field_id=seed.field_id or None,
     )
     result.inserted_count = inserted_count
     result.updated_count = updated_count

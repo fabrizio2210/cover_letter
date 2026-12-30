@@ -149,10 +149,6 @@ def _company_from_document(company_doc: dict) -> common_pb2.Company:
         ats_slug=str(company_doc.get("ats_slug") or "").strip(),
     )
 
-    field_id = company_doc.get("field_id")
-    if field_id is not None:
-        company.field_id = str(field_id)
-
     for source_doc in company_doc.get("discovery_sources", []):
         source = company.discovery_sources.add()
         source.source = str(source_doc.get("source") or "").strip()
