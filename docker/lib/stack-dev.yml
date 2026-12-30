@@ -30,18 +30,6 @@ services:
     networks:
       - backends
 
-  ai-querier:
-    image: fabrizio2210/coverletter-ai-querier-dev
-    restart: always
-    environment:
-      GEMINI_TOKEN: ${GEMINI_TOKEN}
-      MONGO_HOST: "mongodb://root:develop@mongo:27017/"
-      REDIS_HOST: redis_cover_letter
-    volumes:
-      - ../../:/app
-    networks:
-      - backends
-
   ai-scorer:
     image: fabrizio2210/coverletter-ai-scorer-dev
     build:

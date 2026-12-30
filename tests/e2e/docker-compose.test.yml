@@ -9,23 +9,6 @@ services:
     ports:
       - "6379"
 
-  ai_querier:
-    image: python:3.11-slim
-    working_dir: /workspace
-    volumes:
-      - ../..:/workspace:delegated
-    command: bash -c "pip install -r /workspace/src/python/ai_querier/requirements.txt >/dev/null 2>&1 || true && python -u -m src.python.ai_querier.ai_querier"
-    environment:
-      - AI_QUERIER_TEST_MODE=1
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - MONGO_HOST=mongodb://mongo:27017/
-      - DB_NAME=cover_letter
-      - REDIS_QUEUE_GENERATE_COVER_LETTER_NAME=cover_letter_generation_queue
-    depends_on:
-      - mongo
-      - redis
-
   ai_scorer:
     image: python:3.11-slim
     working_dir: /workspace
@@ -57,7 +40,6 @@ services:
       - REDIS_PORT=6379
       - MONGO_HOST=mongodb://mongo:27017/
       - DB_NAME=cover_letter
-      - REDIS_QUEUE_GENERATE_COVER_LETTER_NAME=cover_letter_generation_queue
     depends_on:
       - mongo
       - redis

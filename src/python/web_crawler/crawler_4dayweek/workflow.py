@@ -8,7 +8,7 @@ import redis
 from bson import ObjectId
 from bson.errors import InvalidId
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.company_resolver import canonicalize_company_name, upsert_companies
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.redis_client import connect_redis

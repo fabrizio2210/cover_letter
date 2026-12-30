@@ -9,7 +9,7 @@ from google.protobuf.json_format import MessageToDict
 from pymongo import MongoClient
 from pymongo.errors import OperationFailure
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.models import DiscoveredCompany
 from src.python.web_crawler.crawler_ycombinator.workflow import run_crawler_ycombinator

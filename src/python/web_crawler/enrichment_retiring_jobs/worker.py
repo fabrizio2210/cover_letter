@@ -14,7 +14,7 @@ from src.python.web_crawler.db import get_database
 from src.python.web_crawler.enrichment_retiring_jobs.workflow import _WORKFLOW_ID, run_enrichment_retiring_jobs
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
 from src.python.web_crawler.workflow_messages import job_update_event_to_json, parse_job_retire_event
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)

@@ -4,7 +4,6 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
-docker build -t fabrizio2210/coverletter-ai-querier-dev -f docker/x86_64/Dockerfile-ai-dev .
 docker build -t fabrizio2210/coverletter-ai-scorer-dev -f docker/x86_64/Dockerfile-ai-scorer-dev .
 docker build -t fabrizio2210/coverletter-web-crawler-dev -f docker/x86_64/Dockerfile-web-crawler-dev .
 docker build -t fabrizio2210/coverletter-crawler-ycombinator-dev -f docker/x86_64/Dockerfile-crawler-ycombinator-dev .

@@ -8,7 +8,6 @@ import (
 )
 
 const (
-	TypeCoverLetter     = "cover_letter"
 	TypeOTP             = "otp"
 	TypeJobNotification = "job_notification"
 )
@@ -41,7 +40,7 @@ func validateEnvelope(env *Envelope) error {
 		return fmt.Errorf("missing type")
 	}
 	switch env.Type {
-	case TypeCoverLetter, TypeOTP, TypeJobNotification:
+	case TypeOTP, TypeJobNotification:
 	default:
 		return fmt.Errorf("unknown type %q", env.Type)
 	}

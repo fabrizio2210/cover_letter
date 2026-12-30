@@ -106,7 +106,7 @@ def main() -> None:
     print(f"[setup] company_id={company_id} identity_id={identity_id} user_id={USER_ID}")
 
     # --- Run the crawler workflow (HTTP patched, real Redis + MongoDB) ---
-    from src.python.ai_querier import common_pb2
+    from src.python.common import common_pb2
     from src.python.web_crawler.config import CrawlerConfig
     from src.python.web_crawler.crawler_ats_job_extraction.workflow import run_crawler_ats_job_extraction
 

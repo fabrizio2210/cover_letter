@@ -10,7 +10,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from google.protobuf.timestamp_pb2 import Timestamp
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.executor import (
     ATSWorkerResult,

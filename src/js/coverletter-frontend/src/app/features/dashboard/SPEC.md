@@ -11,7 +11,7 @@ This file owns frontend behavior for the authenticated dashboard shell and overv
 - Render the authenticated shell: sidebar, top bar, toast outlet, child router outlet.
 - Persist sidebar collapsed state locally.
 - Subscribe to `FeedbackService` and render shared toast feedback.
-- Render overview cards, workflow stats, cumulative workflow counters, and top-scored opportunities.
+- Render overview stat cards (Total Jobs Scraped, Top AI-Scored Jobs), workflow stats, cumulative workflow counters, and top-scored opportunities.
 
 ## Dependencies
 - `src/js/coverletter-frontend/src/app/core/services/api.service.ts`

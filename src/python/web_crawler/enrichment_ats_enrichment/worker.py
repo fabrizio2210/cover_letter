@@ -10,7 +10,7 @@ from typing import cast
 import redis
 from bson import ObjectId
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.db import get_database, get_user_database

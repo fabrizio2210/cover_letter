@@ -10,7 +10,7 @@ Agents editing files in this folder MUST consult this file before making changes
 
 ## 1. Purpose and Scope
 
-The \`cover-letter-frontend\` is a single-page Angular application that allows users to manage their professional identities, discover job opportunities, score them based on personal preferences, and generate tailored cover letters using generative AI.
+The \`cover-letter-frontend\` is a single-page Angular application that allows users to manage their professional identities, discover job opportunities, and score them based on personal preferences.
 
 ---
 
@@ -51,8 +51,6 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 - **Identities**: CRUD for user profiles, including role keywords and scoring preferences.
 - **Job Discovery**: Trigger and monitor crawl runs; browse discovered jobs.
 - **Scoring**: View preference-based scores for jobs; trigger re-scoring.
-- **Cover Letters**: Generate and manage tailored cover letters for specific jobs/recipients.
-- **Recipients**: Manage contact information for hiring managers and companies.
 - **Settings**: User-specific settings only (`user_settings` scope).
 - **Admin Fields**: Global fields CRUD is admin-only (`/api/admin/fields`) and not part of user settings.
 

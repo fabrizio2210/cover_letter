@@ -3,10 +3,8 @@ generate-proto:
 	protoc --go_out=paths=source_relative:. src/go/internal/proto/common/common.proto
 	# 2. Inject the BSON tags
 	protoc-go-inject-tag  --input=src/go/internal/proto/common/common.pb.go
-	# 3. Generate Python code for ai_querier
-	protoc --plugin=protoc-gen-mypy=/usr/bin/protoc-gen-mypy --mypy_out=src/python/ai_querier/ --python_out=src/python/ai_querier/ --proto_path=src/go/internal/proto/common/ common.proto
-	# 4. Generate Python code for ai_scorer
-	protoc --plugin=protoc-gen-mypy=/usr/bin/protoc-gen-mypy --mypy_out=src/python/ai_scorer/ --python_out=src/python/ai_scorer/ --proto_path=src/go/internal/proto/common/ common.proto
+	# 3. Generate shared Python code
+	protoc --plugin=protoc-gen-mypy=/usr/bin/protoc-gen-mypy --mypy_out=src/python/common/ --python_out=src/python/common/ --proto_path=src/go/internal/proto/common/ common.proto
 
 .PHONY: test-fast test-full install-hooks eval-scorer backfill-top-job-lists training-preflight training-runtime training-train training-validate-checkpoints training-merge training-package training-eval-gate
 

@@ -37,9 +37,6 @@ export class IdentitiesComponent implements OnInit {
   editRoles: string[] = [];
   editPreferences: IdentityPreference[] = [];
 
-  // Signature editing (independent of card edit mode)
-  editSignatureIndex: number | null = null;
-
   // Create modal state
   showCreateModal = false;
   newIdentityId = '';
@@ -129,7 +126,6 @@ export class IdentitiesComponent implements OnInit {
   // ─── Card edit mode ─────────────────────────────────────────────────────────
 
   startEdit(i: number): void {
-    if (this.editSignatureIndex === i) this.editSignatureIndex = null;
     this.editCardIndex = i;
     const id = this.identities[i];
     this.editName = id.name || '';
@@ -213,19 +209,6 @@ export class IdentitiesComponent implements OnInit {
 
   setPrefWeight(prefIndex: number, weight: number): void {
     this.editPreferences[prefIndex].weight = weight;
-  }
-
-  // ─── Signature editing ───────────────────────────────────────────────────────
-
-  toggleSignature(i: number): void {
-    this.editSignatureIndex = this.editSignatureIndex === i ? null : i;
-  }
-
-  saveSignature(identity: Identity): void {
-    this.http.put(`/api/identities/${identity.id}/signature`, { html_signature: identity.html_signature || '' }).subscribe({
-      next: () => { this.showFeedback('Signature saved.'); this.reloadIdentities(); },
-      error: (err) => this.showFeedback('Failed to save signature.', true, err),
-    });
   }
 
   // ─── Private helpers ─────────────────────────────────────────────────────────

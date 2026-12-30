@@ -10,7 +10,6 @@ GLOBAL_DB_NAME = os.environ.get('DB_NAME', 'cover_letter')
 
 SCORER_JOB_ID = ObjectId('0000000000000000000000dd')
 
-# Must match the username used in push_via_api.py
 ADMIN_USERNAME = 'e2e-test-user'
 _h = hashlib.sha256(ADMIN_USERNAME.encode()).digest()
 USER_ID = _h[:16].hex()
@@ -31,7 +30,7 @@ if not client:
 
 # Global collections (job-descriptions, companies, fields) live in DB_NAME
 global_db = client[GLOBAL_DB_NAME]
-# Per-user collections (identities, recipients, cover-letters, job-preference-scores)
+# Per-user collections (identities, job-preference-scores)
 # live in <DB_NAME>_<userID>, mirroring the Go API's GetDatabaseName logic
 user_db = client[f'{GLOBAL_DB_NAME}_{USER_ID}']
 
@@ -41,7 +40,7 @@ for c in ['fields', 'companies', 'job-descriptions', 'jobs']:
         global_db.drop_collection(c)
     except Exception:
         pass
-for c in ['identities', 'recipients', 'cover-letters', 'job-preference-scores']:
+for c in ['identities', 'job-preference-scores']:
     try:
         user_db.drop_collection(c)
     except Exception:
@@ -59,7 +58,6 @@ identity = {
     'field_id': field_id,
     'name': 'Test Identity',
     'description': 'An identity',
-    'html_signature': '<p>sig</p>',
     'preferences': [
         {
             'key': 'remote',
@@ -77,40 +75,6 @@ identity = {
 }
 identity_id = user_db['identities'].insert_one(identity).inserted_id
 
-recipient = {
-    '_id': ObjectId('0000000000000000000000aa'),
-    'email': 'to@example.test',
-    'description': 'Recipient for tests',
-    'name': 'Recipient',
-    'company': company_id,
-    'company_id': company_id,
-}
-recipient_id = user_db['recipients'].insert_one(recipient).inserted_id
-
-
-recipient_for_refine = {
-    '_id': ObjectId('0000000000000000000000bb'),
-    'email': 'to2@example.test',
-    'description': 'Recipient for refine tests',
-    'name': 'Recipient',
-    'company': company_id,
-    'company_id': company_id,
-}
-recipient_for_refine_id = user_db['recipients'].insert_one(recipient_for_refine).inserted_id
-cover_letter_for_refine = {
-    '_id': ObjectId('0000000000000000000000cc'),
-    'recipient_id': str(recipient_for_refine_id),
-    'cover_letter': 'This is a cover letter to be refined',
-    'conversation_id': 'test-conversation-id',
-    'prompt': 'Initial prompt',
-    'history': [
-        {'role': 'user', 'parts': [{'text': 'Initial prompt'}]},
-        {'role': 'model', 'parts': [{'text': 'This is a cover letter to be refined'}]}
-    ],
-    'created_at': {'seconds': 1704067200, 'nanos': 0},
-}
-user_db['cover-letters'].insert_one(cover_letter_for_refine)
-
 job_description = {
     '_id': SCORER_JOB_ID,
     'company': company_id,
@@ -124,4 +88,4 @@ job_description = {
 }
 global_db['job-descriptions'].insert_one(job_description)
 
-print('SEEDED', str(recipient_id), str(recipient_for_refine_id), str(SCORER_JOB_ID))
+print('SEEDED', str(identity_id), str(SCORER_JOB_ID))

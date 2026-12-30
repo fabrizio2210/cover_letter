@@ -5,7 +5,7 @@ import logging
 import redis
 from bson import ObjectId
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.progress import utc_timestamp
 from src.python.web_crawler.workflow_messages import company_discovery_event_to_json

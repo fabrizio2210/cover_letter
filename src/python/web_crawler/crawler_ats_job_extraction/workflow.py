@@ -9,7 +9,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from google.protobuf.json_format import MessageToDict
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.scoring_queue import enqueue_scoring_job

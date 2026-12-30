@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.workflow_messages import job_update_event_to_json
 
 

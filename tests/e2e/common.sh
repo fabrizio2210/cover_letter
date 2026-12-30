@@ -271,7 +271,7 @@ e2e_run_python() {
 }
 
 e2e_dump_compose_logs() {
-  local default_services=(mongo redis api ai_querier ai_scorer dispatcher)
+  local default_services=(mongo redis api ai_scorer dispatcher)
   local services=("$@")
 
   if [[ "${#services[@]}" -eq 0 ]]; then
@@ -292,7 +292,7 @@ e2e_dump_compose_logs() {
 }
 
 e2e_dump_network_state() {
-  local default_services=(mongo redis api ai_querier ai_scorer dispatcher)
+  local default_services=(mongo redis api ai_scorer dispatcher)
   local services=("$@")
   local service
   local container_id

@@ -300,22 +300,6 @@ func UpdateIdentityName(c *gin.Context) {
 	UpdateIdentityGeneric(c, bson.M{"name": req.Name})
 }
 
-// UpdateIdentitySignature wrapper.
-func UpdateIdentitySignature(c *gin.Context) {
-	var req struct {
-		HtmlSignature string `json:"html_signature"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
-		return
-	}
-	if len(req.HtmlSignature) > 64*1024 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Signature too large"})
-		return
-	}
-	UpdateIdentityGeneric(c, bson.M{"html_signature": req.HtmlSignature})
-}
-
 // UpdateIdentityRoles wrapper.
 func UpdateIdentityRoles(c *gin.Context) {
 	var req struct {

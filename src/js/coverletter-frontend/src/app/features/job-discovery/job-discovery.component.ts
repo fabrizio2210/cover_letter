@@ -577,13 +577,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     });
   }
 
-  prepareCoverLetter(job: ScoredJobDescription): void {
-    this.router.navigate(['/dashboard/cover-letters'], {
-      queryParams: { jobId: job.id }
-    });
-    this.feedbackService.showFeedback(`Opened cover letters for ${job.title}.`);
-  }
-
   markAsNotInterested(job: ScoredJobDescription): void {
     this.hiddenJobIds.add(job.id);
 

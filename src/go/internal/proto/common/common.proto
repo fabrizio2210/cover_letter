@@ -6,28 +6,6 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/fabrizio2210/cover_letter/src/go/internal/proto/common";
 
-message HistoryPart {
-    string text = 1; // @gotags: bson:"text"
-}
-
-message HistoryEntry {
-    string role = 1; // @gotags: bson:"role"
-    repeated HistoryPart parts = 2; // @gotags: bson:"parts"
-}
-
-message CoverLetter {
-    string id = 1; // @gotags: bson:"_id"
-    string recipient_id = 2; // @gotags: bson:"recipient_id"
-    string conversation_id = 3; // @gotags: bson:"conversation_id"
-    string cover_letter = 4; // @gotags: bson:"cover_letter"
-    google.protobuf.Timestamp created_at = 5; // @gotags: bson:"created_at"
-    google.protobuf.Timestamp updated_at = 6; // @gotags: bson:"updated_at"
-    string prompt = 7; // @gotags: bson:"prompt"
-    repeated HistoryEntry history = 8; // @gotags: bson:"history"
-    // Recipient info populated by aggregation lookup
-    Recipient recipient_info = 9; // @gotags: bson:"recipientInfo,omitempty"
-}
-
 message Field {
     string id = 1; // @gotags: bson:"_id,omitempty"
     string field = 2; // @gotags: bson:"field"
@@ -87,23 +65,15 @@ message Company {
     EnrichmentAtsEnrichmentTerminalFailure enrichment_ats_enrichment_terminal_failure = 11; // @gotags: bson:"enrichment_ats_enrichment_terminal_failure,omitempty"
 }
 
-message Recipient {
-    string id = 1; // @gotags: bson:"_id,omitempty"
-    string email = 2; // @gotags: bson:"email"
-    string name = 3; // @gotags: bson:"name"
-    string description = 4; // @gotags: bson:"description"
-    string company_id = 5; // @gotags: bson:"company_id"
-    Company company_info = 6; // @gotags: bson:"companyInfo,omitempty"
-}
-
 message Identity {
+    reserved 7;
+    reserved "html_signature";
     string id = 1; // @gotags: bson:"_id,omitempty"
     string identity = 2; // @gotags: bson:"identity"
     string name = 3; // @gotags: bson:"name"
     string description = 4; // @gotags: bson:"description"
     string field_id = 5; // @gotags: bson:"field_id"
     repeated string roles = 6; // @gotags: bson:"roles,omitempty"
-    string html_signature = 7; // @gotags: bson:"html_signature,omitempty"
     Field field_info = 8; // @gotags: bson:"fieldInfo,omitempty"
     repeated IdentityPreference preferences = 9; // @gotags: bson:"preferences,omitempty"
 }

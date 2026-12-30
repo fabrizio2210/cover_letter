@@ -7,8 +7,6 @@ Current features:
 - `dashboard`
 - `job-discovery`
 - `identities`
-- `recipients`
-- `cover-letters`
 - `settings`
 
 Each feature owns its route-facing components and a local `SPEC.md` for screen behavior and design intent.

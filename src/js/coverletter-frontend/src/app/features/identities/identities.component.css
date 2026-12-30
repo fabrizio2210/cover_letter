@@ -487,18 +487,6 @@
 
 /* ── Signature section ────────────────────────────────────────────────────── */
 
-.signature-section {
-  padding-top: 1.25rem;
-  border-top: 1px solid #f1f5f9;
-}
-
-.signature-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
-
 /* ── Edit controls ────────────────────────────────────────────────────────── */
 
 .card-edit-controls {

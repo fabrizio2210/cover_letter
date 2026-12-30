@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 
 
 DiscoveredCompany = common_pb2.DiscoveredCompany

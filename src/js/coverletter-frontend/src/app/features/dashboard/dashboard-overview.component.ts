@@ -2,7 +2,6 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
-import { FeedbackService } from '../../core/services/feedback.service';
 import { ActivitySummaryResponse, CrawlProgress, LastRunWorkflowStatsItem, LastRunWorkflowStatsResponse, ScoredJobDescription, WorkflowCumulativeJobsItem, WorkflowCumulativeJobsResponse } from '../../shared/models/models';
 import { Subscription } from 'rxjs';
 import { dashboardWorkflowOrder, getCrawlSnapshotKey, getCrawlStatusRank, getWorkflowLabel } from '../../shared/utils/workflow-utils';
@@ -16,13 +15,10 @@ import { dashboardWorkflowOrder, getCrawlSnapshotKey, getCrawlStatusRank, getWor
 })
 export class DashboardOverviewComponent implements OnInit, OnDestroy {
   private apiService = inject(ApiService);
-  private feedbackService = inject(FeedbackService);
 
   // Stats
-  activeApplicationsCount = 0;
   totalJobsScrapedCount = 0;
   topAiScoredCount = 0;
-  sentLettersCount = 0;
 
   // Top scored jobs feed
   topScoredJobs: ScoredJobDescription[] = [];
@@ -60,17 +56,13 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
   private async loadStats(): Promise<void> {
     this.loadingStats = true;
     try {
-      const [active, total, topScored, sent] = await Promise.all([
-        this.apiService.getActiveApplicationsCount(),
+      const [total, topScored] = await Promise.all([
         this.apiService.getTotalJobsScrapedCount(),
         this.apiService.getTopScoredJobsCount(),
-        this.apiService.getSentLettersCount(),
       ]);
 
-      this.activeApplicationsCount = active;
       this.totalJobsScrapedCount = total;
       this.topAiScoredCount = topScored;
-      this.sentLettersCount = sent;
     } catch (error) {
       console.error('Error loading stats:', error);
       // Silently fail - stats will show 0
@@ -88,11 +80,6 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
     } finally {
       this.loadingJobs = false;
     }
-  }
-
-  draftLetter(jobId: string): void {
-    // TODO: Implement draft letter creation from job
-    this.feedbackService.showFeedback('Letter drafting coming soon!', false);
   }
 
   get crawlPhaseLabel(): string {

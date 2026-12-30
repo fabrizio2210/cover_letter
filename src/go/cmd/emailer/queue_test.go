@@ -134,7 +134,7 @@ func TestProcessRetriesThenSucceeds(t *testing.T) {
 }
 
 func TestProcessExhaustsAttemptsAndDrops(t *testing.T) {
-	raw := []byte(`{"type":"cover_letter","to":"a@example.com","subject":"s","html":"h"}`)
+	raw := []byte(`{"type":"job_notification","to":"a@example.com","subject":"s","html":"h"}`)
 	claim := Claim{Payload: raw, Wrapper: "wrapper-2"}
 	backend := &fakeQueueBackend{}
 	queue := newQueueWithBackend(backend, "emails_to_send", nil, testLogger())

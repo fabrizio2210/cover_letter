@@ -113,7 +113,6 @@ export E2E_WORKFLOW1_COMPOSE_FILE="${E2E_WORKFLOW1_COMPOSE_FILE:-tests/e2e/docke
 # Service images
 build_candidate_image "coverletter-api" "docker/x86_64/Dockerfile-api"
 build_candidate_image "coverletter-emailer" "docker/x86_64/Dockerfile-emailer"
-build_candidate_image "coverletter-ai" "docker/x86_64/Dockerfile-ai"
 build_candidate_image "coverletter-ai-scorer" "docker/x86_64/Dockerfile-ai-scorer"
 build_candidate_image "coverletter-web-crawler" "docker/x86_64/Dockerfile-web-crawler"
 build_candidate_image "coverletter-frontend" "docker/x86_64/Dockerfile-frontend"
@@ -127,7 +126,6 @@ build_candidate_image "coverletter-enrichment-retiring-jobs" "docker/x86_64/Dock
 
 # Export E2E image digests for harness services
 export E2E_IMAGE_API="$DOCKER_ORG/coverletter-api@${CANDIDATE_DIGESTS[coverletter-api]}"
-export E2E_IMAGE_AI_QUERIER="$DOCKER_ORG/coverletter-ai@${CANDIDATE_DIGESTS[coverletter-ai]}"
 export E2E_IMAGE_AI_SCORER="$DOCKER_ORG/coverletter-ai-scorer@${CANDIDATE_DIGESTS[coverletter-ai-scorer]}"
 export E2E_IMAGE_WEB_CRAWLER="$DOCKER_ORG/coverletter-web-crawler@${CANDIDATE_DIGESTS[coverletter-web-crawler]}"
 
@@ -145,7 +143,6 @@ fi
 
 if [ -n "$pip_cmd" ] ; then
   "$pip_cmd" install --upgrade pip
-  "$pip_cmd" install -r src/python/ai_querier/requirements.txt
   "$pip_cmd" install -r src/python/ai_scorer/requirements.txt
   "$pip_cmd" install -r src/python/web_crawler/requirements.txt
 else
@@ -161,7 +158,6 @@ bash scripts/test-gate.sh --mode full
 echo "[ci] Promoting all candidate images to $PROMOTE_TAGS"
 promote_candidate_image "coverletter-api" "${CANDIDATE_DIGESTS[coverletter-api]}"
 promote_candidate_image "coverletter-emailer" "${CANDIDATE_DIGESTS[coverletter-emailer]}"
-promote_candidate_image "coverletter-ai" "${CANDIDATE_DIGESTS[coverletter-ai]}"
 promote_candidate_image "coverletter-ai-scorer" "${CANDIDATE_DIGESTS[coverletter-ai-scorer]}"
 promote_candidate_image "coverletter-web-crawler" "${CANDIDATE_DIGESTS[coverletter-web-crawler]}"
 promote_candidate_image "coverletter-frontend" "${CANDIDATE_DIGESTS[coverletter-frontend]}"

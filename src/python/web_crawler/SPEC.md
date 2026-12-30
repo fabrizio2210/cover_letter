@@ -26,7 +26,6 @@ This document covers:
 This document does **not** define:
 - HTTP routes and frontend behavior;
 - AI scoring prompt design;
-- cover-letter generation and refinement behavior;
 - email delivery behavior.
 
 ---
@@ -154,7 +153,6 @@ The crawler is not responsible for:
 - writing per-preference scoring results;
 - exposing HTTP endpoints or pushing directly to browser clients;
 - requiring external enrichment APIs for company-to-domain resolution;
-- cover-letter writing or refinement;
 - auth, JWT, or API route validation.
 
 ---

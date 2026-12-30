@@ -8,7 +8,7 @@ This file owns frontend behavior for identity management and preference editing.
 
 ## Responsibilities
 - Render identity cards and edit/create/delete flows.
-- Manage discovery roles, preferences, field association, and HTML signature.
+- Manage discovery roles, preferences, and field association.
 - Keep identity editing self-contained to this feature.
 
 ## Dependencies

@@ -10,19 +10,6 @@ services:
       - "6379"
 
   # Runtime services under test use candidate images built in CI.
-  ai_querier:
-    image: ${E2E_IMAGE_AI_QUERIER:?set E2E_IMAGE_AI_QUERIER}
-    environment:
-      - AI_QUERIER_TEST_MODE=1
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - MONGO_HOST=mongodb://mongo:27017/
-      - DB_NAME=cover_letter
-      - REDIS_QUEUE_GENERATE_COVER_LETTER_NAME=cover_letter_generation_queue
-    depends_on:
-      - mongo
-      - redis
-
   ai_scorer:
     image: ${E2E_IMAGE_AI_SCORER:?set E2E_IMAGE_AI_SCORER}
     environment:
@@ -46,7 +33,6 @@ services:
       - REDIS_PORT=6379
       - MONGO_HOST=mongodb://mongo:27017/
       - DB_NAME=cover_letter
-      - REDIS_QUEUE_GENERATE_COVER_LETTER_NAME=cover_letter_generation_queue
     depends_on:
       - mongo
       - redis

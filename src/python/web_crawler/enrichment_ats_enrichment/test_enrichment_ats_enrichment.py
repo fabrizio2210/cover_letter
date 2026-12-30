@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from bson import ObjectId
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.executor import ATSWorkerResult
 from src.python.web_crawler.enrichment_ats_enrichment.workflow import _discover_candidate_urls, run_enrichment_ats_enrichment

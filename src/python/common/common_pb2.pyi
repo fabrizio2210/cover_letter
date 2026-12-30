@@ -36,98 +36,6 @@ SCORING_STATUS_SKIPPED: ScoringStatus.ValueType  # 5
 global___ScoringStatus = ScoringStatus
 
 
-class HistoryPart(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-    TEXT_FIELD_NUMBER: builtins.int
-    text: typing.Text
-    """@gotags: bson:"text" """
-
-    def __init__(self,
-        *,
-        text: typing.Text = ...,
-        ) -> None: ...
-    def ClearField(self, field_name: typing_extensions.Literal["text",b"text"]) -> None: ...
-global___HistoryPart = HistoryPart
-
-class HistoryEntry(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-    ROLE_FIELD_NUMBER: builtins.int
-    PARTS_FIELD_NUMBER: builtins.int
-    role: typing.Text
-    """@gotags: bson:"role" """
-
-    @property
-    def parts(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___HistoryPart]:
-        """@gotags: bson:"parts" """
-        pass
-    def __init__(self,
-        *,
-        role: typing.Text = ...,
-        parts: typing.Optional[typing.Iterable[global___HistoryPart]] = ...,
-        ) -> None: ...
-    def ClearField(self, field_name: typing_extensions.Literal["parts",b"parts","role",b"role"]) -> None: ...
-global___HistoryEntry = HistoryEntry
-
-class CoverLetter(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-    ID_FIELD_NUMBER: builtins.int
-    RECIPIENT_ID_FIELD_NUMBER: builtins.int
-    CONVERSATION_ID_FIELD_NUMBER: builtins.int
-    COVER_LETTER_FIELD_NUMBER: builtins.int
-    CREATED_AT_FIELD_NUMBER: builtins.int
-    UPDATED_AT_FIELD_NUMBER: builtins.int
-    PROMPT_FIELD_NUMBER: builtins.int
-    HISTORY_FIELD_NUMBER: builtins.int
-    RECIPIENT_INFO_FIELD_NUMBER: builtins.int
-    id: typing.Text
-    """@gotags: bson:"_id" """
-
-    recipient_id: typing.Text
-    """@gotags: bson:"recipient_id" """
-
-    conversation_id: typing.Text
-    """@gotags: bson:"conversation_id" """
-
-    cover_letter: typing.Text
-    """@gotags: bson:"cover_letter" """
-
-    @property
-    def created_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
-        """@gotags: bson:"created_at" """
-        pass
-    @property
-    def updated_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
-        """@gotags: bson:"updated_at" """
-        pass
-    prompt: typing.Text
-    """@gotags: bson:"prompt" """
-
-    @property
-    def history(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___HistoryEntry]:
-        """@gotags: bson:"history" """
-        pass
-    @property
-    def recipient_info(self) -> global___Recipient:
-        """Recipient info populated by aggregation lookup
-        @gotags: bson:"recipientInfo,omitempty"
-        """
-        pass
-    def __init__(self,
-        *,
-        id: typing.Text = ...,
-        recipient_id: typing.Text = ...,
-        conversation_id: typing.Text = ...,
-        cover_letter: typing.Text = ...,
-        created_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
-        updated_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
-        prompt: typing.Text = ...,
-        history: typing.Optional[typing.Iterable[global___HistoryEntry]] = ...,
-        recipient_info: typing.Optional[global___Recipient] = ...,
-        ) -> None: ...
-    def HasField(self, field_name: typing_extensions.Literal["created_at",b"created_at","recipient_info",b"recipient_info","updated_at",b"updated_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["conversation_id",b"conversation_id","cover_letter",b"cover_letter","created_at",b"created_at","history",b"history","id",b"id","prompt",b"prompt","recipient_id",b"recipient_id","recipient_info",b"recipient_info","updated_at",b"updated_at"]) -> None: ...
-global___CoverLetter = CoverLetter
-
 class Field(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
     ID_FIELD_NUMBER: builtins.int
@@ -360,46 +268,6 @@ class Company(google.protobuf.message.Message):
     def ClearField(self, field_name: typing_extensions.Literal["ats_provider",b"ats_provider","ats_slug",b"ats_slug","ats_slug_search_attempts",b"ats_slug_search_attempts","canonical_name",b"canonical_name","description",b"description","discovery_sources",b"discovery_sources","enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","field_id",b"field_id","field_info",b"field_info","id",b"id","name",b"name"]) -> None: ...
 global___Company = Company
 
-class Recipient(google.protobuf.message.Message):
-    DESCRIPTOR: google.protobuf.descriptor.Descriptor
-    ID_FIELD_NUMBER: builtins.int
-    EMAIL_FIELD_NUMBER: builtins.int
-    NAME_FIELD_NUMBER: builtins.int
-    DESCRIPTION_FIELD_NUMBER: builtins.int
-    COMPANY_ID_FIELD_NUMBER: builtins.int
-    COMPANY_INFO_FIELD_NUMBER: builtins.int
-    id: typing.Text
-    """@gotags: bson:"_id,omitempty" """
-
-    email: typing.Text
-    """@gotags: bson:"email" """
-
-    name: typing.Text
-    """@gotags: bson:"name" """
-
-    description: typing.Text
-    """@gotags: bson:"description" """
-
-    company_id: typing.Text
-    """@gotags: bson:"company_id" """
-
-    @property
-    def company_info(self) -> global___Company:
-        """@gotags: bson:"companyInfo,omitempty" """
-        pass
-    def __init__(self,
-        *,
-        id: typing.Text = ...,
-        email: typing.Text = ...,
-        name: typing.Text = ...,
-        description: typing.Text = ...,
-        company_id: typing.Text = ...,
-        company_info: typing.Optional[global___Company] = ...,
-        ) -> None: ...
-    def HasField(self, field_name: typing_extensions.Literal["company_info",b"company_info"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["company_id",b"company_id","company_info",b"company_info","description",b"description","email",b"email","id",b"id","name",b"name"]) -> None: ...
-global___Recipient = Recipient
-
 class Identity(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
     ID_FIELD_NUMBER: builtins.int
@@ -408,7 +276,6 @@ class Identity(google.protobuf.message.Message):
     DESCRIPTION_FIELD_NUMBER: builtins.int
     FIELD_ID_FIELD_NUMBER: builtins.int
     ROLES_FIELD_NUMBER: builtins.int
-    HTML_SIGNATURE_FIELD_NUMBER: builtins.int
     FIELD_INFO_FIELD_NUMBER: builtins.int
     PREFERENCES_FIELD_NUMBER: builtins.int
     id: typing.Text
@@ -430,9 +297,6 @@ class Identity(google.protobuf.message.Message):
     def roles(self) -> google.protobuf.internal.containers.RepeatedScalarFieldContainer[typing.Text]:
         """@gotags: bson:"roles,omitempty" """
         pass
-    html_signature: typing.Text
-    """@gotags: bson:"html_signature,omitempty" """
-
     @property
     def field_info(self) -> global___Field:
         """@gotags: bson:"fieldInfo,omitempty" """
@@ -449,12 +313,11 @@ class Identity(google.protobuf.message.Message):
         description: typing.Text = ...,
         field_id: typing.Text = ...,
         roles: typing.Optional[typing.Iterable[typing.Text]] = ...,
-        html_signature: typing.Text = ...,
         field_info: typing.Optional[global___Field] = ...,
         preferences: typing.Optional[typing.Iterable[global___IdentityPreference]] = ...,
         ) -> None: ...
     def HasField(self, field_name: typing_extensions.Literal["field_info",b"field_info"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["description",b"description","field_id",b"field_id","field_info",b"field_info","html_signature",b"html_signature","id",b"id","identity",b"identity","name",b"name","preferences",b"preferences","roles",b"roles"]) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["description",b"description","field_id",b"field_id","field_info",b"field_info","id",b"id","identity",b"identity","name",b"name","preferences",b"preferences","roles",b"roles"]) -> None: ...
 global___Identity = Identity
 
 class IdentityPreference(google.protobuf.message.Message):

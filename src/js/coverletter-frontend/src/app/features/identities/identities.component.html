@@ -209,25 +209,6 @@
         </div>
       </div>
 
-      <!-- ── Email Signature ── -->
-      <div class="signature-section">
-        <div class="section-title-row">
-          <h5 class="section-title">Email Signature</h5>
-          <button type="button" class="link-btn" (click)="toggleSignature(i)">
-            {{ editSignatureIndex === i ? 'Close' : 'Edit Signature' }}
-          </button>
-        </div>
-        <div *ngIf="editSignatureIndex === i" class="signature-editor">
-          <textarea
-            [(ngModel)]="identities[i].html_signature"
-            rows="4"
-            placeholder="<p>Your HTML signature...</p>"
-            class="field-input full-width mono"
-          ></textarea>
-          <button type="button" class="primary-button small" (click)="saveSignature(identity)">Save Signature</button>
-        </div>
-      </div>
-
       <!-- ── Edit mode controls ── -->
       <div *ngIf="editCardIndex === i" class="card-edit-controls">
         <button type="button" class="secondary-button" (click)="cancelEdit()">Cancel</button>

@@ -1,8 +1,8 @@
-# The Curator — Cover Letter Platform
+# The Curator — AI Job Curator
 
-> **Autonomous AI Job Strategist, Multi-Source Job Discovery, Intelligent Match Scoring & Tailored Cover Letter Studio**
+> **Autonomous AI Job Strategist, Multi-Source Job Discovery & Intelligent Match Scoring**
 
-The Curator is a self-hosted, multi-tenant web application designed to manage the full lifecycle of job opportunities and application materials. It discovers relevant job openings across multiple platforms, ranks them against user-defined weighted preferences using the Gemini Decisions API, and drafts highly personalized, vetted cover letters using generative AI.
+The Curator is a self-hosted, multi-tenant web application for discovering job opportunities and evaluating them before applying. It discovers relevant job openings across multiple platforms, ranks them against user-defined weighted preferences using the Gemini Decisions API, and keeps a curated top-scored feed for each professional identity.
 
 The system is architected as a distributed microservice stack running in containerized environments (Docker Swarm on ARM64 Raspberry Pi nodes in production, Docker Compose locally) with a Go REST API, an Angular 20 SPA frontend, Python asynchronous workers, a MongoDB replica set, and high-availability Redis Sentinel clusters.
 
@@ -38,16 +38,11 @@ The system is architected as a distributed microservice stack running in contain
 - **Guidance-Aware Reuse**: Only preferences whose `preference_guidance` changed are re-scored; unchanged preferences reuse stored scores and weights.
 - **Deterministic Multi-Criteria Weighting**: The AI rates individual criteria on a 0–5 scale; overall compatibility (`weighted_score`) is calculated deterministically from stored user weights to guarantee reproducibility.
 
-### 3. Bespoke Cover Letter Studio
-- **Context-Aware Drafting**: Generates cover letters via Google Gemini by combining candidate profile data, company context, job requirements, and hiring manager information.
-- **Interactive Split-Pane Editor**: Real-time Markdown editor alongside an interactive AI Refiner chat panel for iterative revisions while preserving conversation history.
-- **Recipient & Email Lifecycle**: Tracks hiring contacts and dispatches approved cover letters via asynchronous SMTP workers.
-
-### 4. Multi-Tenant & Multi-Identity Management
+### 3. Multi-Tenant & Multi-Identity Management
 - **Distinct Personas**: Manage multiple professional identities (e.g., *Backend Systems Engineer*, *Engineering Manager*, *Data Architect*) with independent discovery roles and scoring preferences.
-- **Isolated Storage**: Strict tenant separation using a global catalog (`cover_letter_global`) for shared jobs and companies, and per-user databases (`cover_letter_<sub>`) for private identities, scores, letters, and contacts.
+- **Isolated Storage**: Strict tenant separation using a global catalog (`cover_letter_global`) for shared jobs and companies, and per-user databases (`cover_letter_<sub>`) for private identities, scores, and crawl state.
 
-### 5. Real-Time Feedback
+### 4. Real-Time Feedback
 - **Live SSE Streaming**: Server-Sent Events (SSE) stream real-time progress for crawler workflows and background scoring tasks directly to dashboard progress widgets.
 
 ---
@@ -77,15 +72,15 @@ The system is architected as a distributed microservice stack running in contain
         +---------------+---------------+   +---------------+---------------+   +-------------------------------+
                         ^                                   ^
                         |                                   |
-        +---------------+-----------------------------------+---------------+
-        |                               |                                   |
-        v                               v                                   v
-+-------------------------------+ +-------------------------------+ +-------------------------------+
-|     Web Crawler Workers       | |       AI Scorer Worker        | |       AI Querier Worker       |
-|  - Dispatcher & Scheduler     | |  - Gemini Decisions API       | |  - Google Gemini API          |
-|  - Source Adapters (HN, YC...) | |  - Batched Preference Scoring | |  - Cover Letter Generation    |
-|  - ATS Extract & Enrich       | |  - Deterministic Aggregation  | |  - Multi-Turn Refinement Chat |
-+-------------------------------+ +---------------+---------------+ +-------------------------------+
+        +---------------+-----------------------------------+
+        |                                   |
+        v                                   v
++-------------------------------+ +-------------------------------+
+|     Web Crawler Workers       | |       AI Scorer Worker        |
+|  - Dispatcher & Scheduler     | |  - Gemini Decisions API       |
+|  - Source Adapters (HN, YC...) | |  - Batched Preference Scoring |
+|  - ATS Extract & Enrich       | |  - Deterministic Aggregation  |
++-------------------------------+ +-------------------------------+
 ```
 
 ### Technology Stack Summary
@@ -120,7 +115,7 @@ cover_letter/
 │   │   └── internal/proto/   # Protocol Buffers definitions (common.proto)
 │   ├── js/coverletter-frontend/ # Angular 20 SPA application
 │   └── python/               # Asynchronous worker services
-│       ├── ai_querier/       # Gemini-based cover letter generator & refiner
+│       ├── common/           # Shared generated protobuf bindings
 │       ├── ai_scorer/        # Gemini Decisions preference scoring, evals & training pipeline
 │       └── web_crawler/      # Dispatcher, scheduler, source crawlers & enrichers
 ├── tests/                    # End-to-end integration and unit tests
@@ -179,7 +174,6 @@ JWT_SECRET=super_secret_user_jwt_signing_key_32bytes_long
 python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-pip install -r src/python/ai_querier/requirements.txt
 pip install -r src/python/ai_scorer/requirements.txt
 pip install -r src/python/web_crawler/requirements.txt
 ```
@@ -263,7 +257,6 @@ bash tests/e2e/run_e2e_suites.sh start_crawl
 ```
 
 Available E2E suites:
-- `coverletter`: Tests cover letter generation and Gemini prompt workflows.
 - `ai_scorer`: Tests preference scoring in deterministic test mode against real MongoDB and Redis.
 - `start_crawl`: Tests identity-scoped crawler triggers, queue dispatch, and progress reporting.
 - `ai_scorer_crawler`: Tests end-to-end integration between crawler outputs and scoring queue.
@@ -314,14 +307,11 @@ Every domain and service in this repository follows strict contracts to prevent 
 | **Go REST API Index** | [`src/go/cmd/api/SPEC.md`](src/go/cmd/api/SPEC.md) |
 | ├── Authentication Domain | [`src/go/cmd/api/domains/auth/SPEC.md`](src/go/cmd/api/domains/auth/SPEC.md) |
 | ├── Companies Domain | [`src/go/cmd/api/domains/companies/SPEC.md`](src/go/cmd/api/domains/companies/SPEC.md) |
-| ├── Cover Letters Domain | [`src/go/cmd/api/domains/coverletters/SPEC.md`](src/go/cmd/api/domains/coverletters/SPEC.md) |
 | ├── Crawls Domain | [`src/go/cmd/api/domains/crawls/SPEC.md`](src/go/cmd/api/domains/crawls/SPEC.md) |
 | ├── Fields Domain | [`src/go/cmd/api/domains/fields/SPEC.md`](src/go/cmd/api/domains/fields/SPEC.md) |
 | ├── Identities Domain | [`src/go/cmd/api/domains/identities/SPEC.md`](src/go/cmd/api/domains/identities/SPEC.md) |
-| ├── Jobs Domain | [`src/go/cmd/api/domains/jobs/SPEC.md`](src/go/cmd/api/domains/jobs/SPEC.md) |
-| └── Recipients Domain | [`src/go/cmd/api/domains/recipients/SPEC.md`](src/go/cmd/api/domains/recipients/SPEC.md) |
+| └── Jobs Domain | [`src/go/cmd/api/domains/jobs/SPEC.md`](src/go/cmd/api/domains/jobs/SPEC.md) |
 | **Frontend Application** | [`src/js/coverletter-frontend/src/app/SPEC.md`](src/js/coverletter-frontend/src/app/SPEC.md) |
-| **AI Querier (Gemini)** | [`src/python/ai_querier/SPEC.md`](src/python/ai_querier/SPEC.md) |
 | **AI Scorer (Gemini Decisions)** | [`src/python/ai_scorer/SPEC.md`](src/python/ai_scorer/SPEC.md) |
 | **Web Crawler & Workers**| [`src/python/web_crawler/SPEC.md`](src/python/web_crawler/SPEC.md) |
 | ├── Crawler Dispatcher | [`src/python/web_crawler/dispatcher/SPEC.md`](src/python/web_crawler/dispatcher/SPEC.md) |

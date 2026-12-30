@@ -185,25 +185,6 @@ services:
         condition: any
         delay: 5s
 
-  ai-querier:
-    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-ai:${DEPLOY_TAG:-x86_64}
-    command:
-      - /bin/sh
-      - -c
-      - export GEMINI_TOKEN="$$(cat /run/secrets/COVERLETTER_GEMINI_TOKEN)" && exec python -m src.python.ai_querier.ai_querier
-    restart: always
-    environment:
-      MONGO_HOST: *mongo-uri
-      REDIS_SENTINELS: *redis-sentinels
-      REDIS_MASTER_NAME: *redis-master
-    secrets:
-      - COVERLETTER_GEMINI_TOKEN
-    deploy:
-      labels:
-        <<: *portainer-access-labels
-    networks:
-      - coverletter_backend
-
   ai-scorer:
     image: ${DOCKER_ORG:-fabrizio2210}/coverletter-ai-scorer:${DEPLOY_TAG:-x86_64}
     command:

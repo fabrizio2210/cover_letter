@@ -1,16 +1,6 @@
 <!-- Stats Grid - Bento Layout -->
 <section class="stats-section">
   <div class="stats-grid">
-    <!-- Active Applications Card -->
-    <div class="stat-card">
-      <div class="stat-header">
-        <span class="material-symbols-outlined stat-icon">rocket_launch</span>
-        <span class="stat-badge">+12%</span>
-      </div>
-      <h3 class="stat-label">Active Applications</h3>
-      <p class="stat-value">{{ activeApplicationsCount }}</p>
-    </div>
-
     <!-- Total Jobs Scraped Card -->
     <div class="stat-card">
       <div class="stat-header">
@@ -31,15 +21,6 @@
       <p class="stat-value">{{ topAiScoredCount }}</p>
     </div>
 
-    <!-- Sent Letters Card -->
-    <div class="stat-card">
-      <div class="stat-header">
-        <span class="material-symbols-outlined stat-icon">mail</span>
-        <span class="stat-badge">CONVERSION 4%</span>
-      </div>
-      <h3 class="stat-label">Sent Letters</h3>
-      <p class="stat-value">{{ sentLettersCount }}</p>
-    </div>
   </div>
 </section>
 
@@ -195,7 +176,6 @@
         <div class="job-tags">
           <span class="tag" *ngFor="let tag of getJobTags(job)">{{ tag }}</span>
         </div>
-        <button class="draft-button" (click)="draftLetter(job.id)">Draft Letter</button>
       </div>
     </div>
   </div>

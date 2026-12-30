@@ -715,69 +715,6 @@ func TestUpdateIdentityRoles_SetsRoles(t *testing.T) {
 	}
 }
 
-func TestUpdateIdentitySignature_InvalidJSON(t *testing.T) {
-	col := &fakeMongoCollection{}
-	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPut, "/api/identities/x/signature", bytes.NewBufferString("{"))
-	req.Header.Set("Content-Type", "application/json")
-	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/x/signature", req)
-	ctx.Params = gin.Params{{Key: "id", Value: primitive.NewObjectID().Hex()}}
-
-	UpdateIdentitySignature(ctx)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected status 400, got %d", rec.Code)
-	}
-}
-
-func TestUpdateIdentitySignature_RejectsTooLarge(t *testing.T) {
-	id := primitive.NewObjectID().Hex()
-	col := &fakeMongoCollection{}
-	withFakeMongo(t, col)
-	tooLarge := bytes.Repeat([]byte("a"), 64*1024+1)
-	payload := map[string]string{"html_signature": string(tooLarge)}
-	raw, _ := json.Marshal(payload)
-	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+id+"/signature", bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+id+"/signature", req)
-	ctx.Params = gin.Params{{Key: "id", Value: id}}
-
-	UpdateIdentitySignature(ctx)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("expected status 400, got %d", rec.Code)
-	}
-	response := decodeResponseMap(t, rec.Body.Bytes())
-	if response["error"] != "Signature too large" {
-		t.Fatalf("unexpected response: %#v", response)
-	}
-}
-
-func TestUpdateIdentitySignature_AcceptsBoundarySize(t *testing.T) {
-	id := primitive.NewObjectID().Hex()
-	col := &fakeMongoCollection{updateResult: &mongo.UpdateResult{MatchedCount: 1, ModifiedCount: 1}}
-	withFakeMongo(t, col)
-	boundary := bytes.Repeat([]byte("a"), 64*1024)
-	payload := map[string]string{"html_signature": string(boundary)}
-	raw, _ := json.Marshal(payload)
-	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+id+"/signature", bytes.NewReader(raw))
-	req.Header.Set("Content-Type", "application/json")
-	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+id+"/signature", req)
-	ctx.Params = gin.Params{{Key: "id", Value: id}}
-
-	UpdateIdentitySignature(ctx)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("expected status 200, got %d", rec.Code)
-	}
-	updateDoc := col.updateDoc.(bson.M)
-	setDoc := updateDoc["$set"].(bson.M)
-	signature, ok := setDoc["html_signature"].(string)
-	if !ok || len(signature) != 64*1024 {
-		t.Fatalf("unexpected signature payload length: %d", len(signature))
-	}
-}
-
 func TestUpdateIdentityPreferences_InvalidJSON(t *testing.T) {
 	col := &fakeMongoCollection{}
 	withFakeMongo(t, col)

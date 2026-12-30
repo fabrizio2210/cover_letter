@@ -5,7 +5,7 @@ Agents editing files in `src/go/cmd/emailer/` MUST consult this file before maki
 
 It exists to prevent contract drift between email producers (API, authentication, job notifications), the Redis email queue, and SMTP delivery.
 
-> Shared references: `../../../spec.md`, `../api/SPEC.md`, `../api/domains/coverletters/SPEC.md`
+> Shared references: `../../../spec.md`, `../api/SPEC.md`
 
 ---
 
@@ -24,7 +24,6 @@ This document covers:
 
 This document does **not** define:
 - email templates, subject wording, or body rendering;
-- cover-letter generation, refinement, Markdown conversion, or `html_signature` resolution;
 - OTP generation, storage, expiration, or login flow;
 - new-job detection, ranking, digests, or notification recipient selection;
 - delivery status persistence or delivery receipts;
@@ -82,7 +81,7 @@ Every queue item is a JSON object:
 ```json
 {
 	"id": "optional-producer-message-id",
-	"type": "cover_letter",
+	"type": "otp",
 	"to": "recipient@example.com",
 	"subject": "Email subject",
 	"html": "<p>HTML body</p>",
@@ -94,7 +93,7 @@ Every queue item is a JSON object:
 | Field | Type | Required | Rules |
 |---|---|---|---|
 | `id` | string | No | Producer-generated correlation identifier used only for logging; the emailer does not deduplicate by `id` |
-| `type` | string | Yes | One of `cover_letter`, `otp`, `job_notification` |
+| `type` | string | Yes | One of `otp`, `job_notification` |
 | `to` | string | Yes | Exactly one recipient email address; no arrays, cc, or bcc |
 | `subject` | string | Yes | Non-empty; must not contain CR or LF |
 | `html` | string | Yes | Non-empty HTML body |
@@ -110,19 +109,7 @@ Rules:
 
 ### 3.3 Payload examples
 
-Cover letter, produced by `POST /api/cover-letters/:id/send`:
-
-```json
-{
-	"id": "3f0c6d1e-cover-letter",
-	"type": "cover_letter",
-	"to": "hiring@example.com",
-	"subject": "Application for Senior Backend Engineer",
-	"html": "<p>Dear Hiring Team,</p><p>...</p><p>Kind regards,<br>Jane Doe</p>",
-	"text": "Dear Hiring Team, ...",
-	"reply_to": "jane@example.com"
-}
-```
+No producer currently enqueues emails; the single queue is reserved for future authentication and job-notification flows. A `cover_letter` type is not supported.
 
 OTP email (future authentication producer):
 
@@ -160,7 +147,7 @@ New-job notification (producer defined outside this specification):
 ```json
 {
 	"claimed_at": "2026-12-28T10:00:00Z",
-	"payload": { "type": "cover_letter", "to": "...", "subject": "...", "html": "..." }
+	"payload": { "type": "otp", "to": "...", "subject": "...", "html": "..." }
 }
 ```
 
@@ -314,7 +301,6 @@ On SIGTERM/SIGINT:
 ## 7. Relationship to Other Specifications
 
 - **Producers** must enqueue the generic envelope described in section 3.2. They own rendering and recipient selection.
-- **Cover letters** (`../api/domains/coverletters/SPEC.md`): `POST /api/cover-letters/:id/send` resolves the recipient email and identity `html_signature`, converts the cover letter Markdown to HTML, wraps the signature, and enqueues a `cover_letter` envelope. The legacy `{ user_id, recipient, cover_letter }` payload is replaced and is not supported.
 - **Authentication** future OTP flow enqueues an `otp` envelope; OTP generation, Redis code storage, expiration, and verification are out of scope here.
 - **New-job notifications** are rendered by their producer and enqueued as `job_notification` envelopes; job selection, digesting, and who receives notifications are out of scope here.
 - **Deployment** (Swarm service definition, Dockerfile, secret creation) is handled outside this specification. This file defines the worker contract, environment, and secret names.

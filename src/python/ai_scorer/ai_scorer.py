@@ -13,7 +13,7 @@ from google.protobuf.json_format import MessageToDict
 from google.protobuf.timestamp_pb2 import Timestamp
 from pymongo import ASCENDING, MongoClient
 
-from . import common_pb2
+from src.python.common import common_pb2
 from .decision_api.parsing import parse_decisions_response, validate_na_threshold
 from .decision_api.providers import (
     DEFAULT_DECISIONS_PATH,

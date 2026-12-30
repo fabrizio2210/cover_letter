@@ -62,7 +62,6 @@ identity_id = user_db["identities"].insert_one({
     "field": field_id,
     "field_id": field_id,
     "description": "Identity used by the start-crawl E2E test",
-    "html_signature": "<p>crawl-test-sig</p>",
     "roles": ["backend", "remote"],
     "preferences": [
         {"key": "remote", "guidance": "Remote only", "weight": 2.0, "enabled": True},

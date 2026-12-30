@@ -14,7 +14,7 @@ import (
 func TestBuildMessageHTMLOnly(t *testing.T) {
 	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
 	env := Envelope{
-		Type:    TypeCoverLetter,
+		Type:    TypeJobNotification,
 		To:      "hr@example.com",
 		Subject: "Café application",
 		HTML:    "<p>Hello &amp; welcome</p>",

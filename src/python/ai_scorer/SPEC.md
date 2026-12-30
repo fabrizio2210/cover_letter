@@ -23,7 +23,6 @@ This document covers:
 
 This document does **not** define:
 - HTTP routes or frontend behavior;
-- cover-letter generation or refinement contracts;
 - crawler extraction behavior;
 - email delivery behavior;
 - authentication behavior.
@@ -112,8 +111,7 @@ The worker is responsible for:
 - publishing scoring-progress snapshots to Redis for API relay to frontend clients.
 
 The worker is not responsible for:
-- generating or refining cover letters;
-- creating recipients, companies, identities, or job descriptions via HTTP;
+- creating companies, identities, or job descriptions via HTTP;
 - crawling job sources;
 - sending emails;
 - validating JWTs.

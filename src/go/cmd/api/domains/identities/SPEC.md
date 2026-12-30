@@ -12,7 +12,6 @@ Owned endpoints:
 - DELETE /api/identities/:id
 - PUT /api/identities/:id/description
 - PUT /api/identities/:id/name
-- PUT /api/identities/:id/signature
 - PUT /api/identities/:id/roles
 - PUT /api/identities/:id/preferences
 - PUT /api/identities/:id/field
@@ -35,7 +34,6 @@ Database ownership:
 | `field_id` | `field` | `string` | Hex ObjectID ref to `fields`. BSON key is `field`, not `field_id` |
 | `roles` | `roles` | `[]string` | Optional manual role list for crawler discovery scope |
 | `scheduled_crawl_enabled` | `scheduled_crawl_enabled` | `bool` | Optional scheduler override. If omitted, global scheduler default applies. |
-| `html_signature` | `html_signature` | `string` | HTML email signature; max 64 KiB; omitted if empty |
 | `field_info` | `fieldInfo` | `Field` | Populated by `$lookup` aggregation; omitted on insert |
 
 One identity per field is enforced at the application level. Duplicate `field_id` for one identity is blocked.
@@ -83,8 +81,7 @@ Request (mirrors `Identity` model):
 	"name": "string",
 	"description": "string",
 	"field_id": "<hex or empty>",
-	"roles": ["string", "string"],
-	"html_signature": "<html string or omit>"
+	"roles": ["string", "string"]
 }
 ```
 
@@ -143,22 +140,6 @@ Response `200`:
 ```json
 { "message": "Identity updated successfully" }
 ```
-
-### PUT /api/identities/:id/signature
-
-Request (`html_signature` max 64 KiB):
-
-```json
-{ "html_signature": "<html string>" }
-```
-
-Response `200`:
-
-```json
-{ "message": "Identity updated successfully" }
-```
-
-Response `400` when payload exceeds 64 KiB.
 
 ### PUT /api/identities/:id/field
 

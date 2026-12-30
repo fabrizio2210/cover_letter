@@ -3,11 +3,10 @@
 #
 # Usage:
 #   bash tests/e2e/run_e2e_suites.sh              # run all suites
-#   bash tests/e2e/run_e2e_suites.sh coverletter  # run one suite by name
+#   bash tests/e2e/run_e2e_suites.sh ai_scorer    # run one suite by name
 #   bash tests/e2e/run_e2e_suites.sh --list       # print available suites
 #
 # Suite names (execution order):
-#   coverletter        – tests/e2e/test_coverletter_e2e.sh
 #   ai_scorer          – tests/e2e/test_ai_scorer_e2e.sh
 #   start_crawl        – tests/e2e/test_start_crawl_e2e.sh
 #   ai_scorer_crawler  – tests/e2e/test_ai_scorer_crawler_e2e.sh
@@ -30,7 +29,6 @@ fi
 # Each entry: "<name>:<relative-path-from-repo-root>"
 # ---------------------------------------------------------------------------
 SUITES=(
-  "coverletter:tests/e2e/test_coverletter_e2e.sh"
   "ai_scorer:tests/e2e/test_ai_scorer_e2e.sh"
   "start_crawl:tests/e2e/test_start_crawl_e2e.sh"
   "ai_scorer_crawler:tests/e2e/test_ai_scorer_crawler_e2e.sh"

@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { Field, Company, Recipient, Identity, JobDescription, JobPreferenceScore, ScoredJobDescription, CoverLetter, CrawlProgress, ScoringProgress, LastRunWorkflowStatsResponse, JobUpdateEvent, WorkflowCumulativeJobsResponse, ActivitySummaryResponse, JobDescriptionsQuery, PaginatedJobDescriptionsResponse } from '../../shared/models/models';
+import { Field, Company, Identity, JobDescription, JobPreferenceScore, ScoredJobDescription, CrawlProgress, ScoringProgress, LastRunWorkflowStatsResponse, JobUpdateEvent, WorkflowCumulativeJobsResponse, ActivitySummaryResponse, JobDescriptionsQuery, PaginatedJobDescriptionsResponse } from '../../shared/models/models';
 import { AuthService } from '../auth/auth.service';
 
 @Injectable({
@@ -49,42 +49,6 @@ export class ApiService {
 
   deleteCompany(id: string): Observable<{ message: string }> {
     return this.http.delete<{ message: string }>(`${this.apiBase}/companies/${id}`);
-  }
-
-  // Recipients
-  listRecipients(): Observable<Recipient[]> {
-    return this.http.get<Recipient[]>(`${this.apiBase}/recipients`);
-  }
-
-  getRecipients(): Observable<Recipient[]> {
-    return this.listRecipients()
-      .pipe(catchError(() => of([])));
-  }
-
-  createRecipient(payload: Partial<Recipient>): Observable<Recipient> {
-    return this.http.post<Recipient>(`${this.apiBase}/recipients`, payload);
-  }
-
-  updateRecipientName(id: string, name: string): Observable<{ message: string }> {
-    return this.http.put<{ message: string }>(`${this.apiBase}/recipients/${id}/name`, { name });
-  }
-
-  updateRecipientDescription(id: string, description: string): Observable<{ message: string }> {
-    return this.http.put<{ message: string }>(`${this.apiBase}/recipients/${id}/description`, { description });
-  }
-
-  updateRecipientCompany(id: string, companyId: string | null): Observable<{ message: string; modifiedCount: number }> {
-    return this.http.put<{ message: string; modifiedCount: number }>(`${this.apiBase}/recipients/${id}/company`, {
-      companyId
-    });
-  }
-
-  deleteRecipient(id: string): Observable<{ message: string }> {
-    return this.http.delete<{ message: string }>(`${this.apiBase}/recipients/${id}`);
-  }
-
-  generateRecipientCoverLetter(id: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(`${this.apiBase}/recipients/${id}/generate-cover-letter`, {});
   }
 
   // Identities
@@ -463,27 +427,7 @@ export class ApiService {
     });
   }
 
-  // Cover Letters
-  getCoverLetters(): Observable<CoverLetter[]> {
-    return this.http.get<CoverLetter[]>(`${this.apiBase}/cover-letters`)
-      .pipe(catchError(() => of([])));
-  }
-
-  getCoverLetter(id: string): Observable<CoverLetter> {
-    return this.http.get<CoverLetter>(`${this.apiBase}/cover-letters/${id}`)
-      .pipe(catchError(() => of({} as CoverLetter)));
-  }
-
   // Dashboard aggregation methods
-  async getActiveApplicationsCount(): Promise<number> {
-    try {
-      const coverLetters = await this.getCoverLetters().toPromise();
-      return coverLetters?.length || 0;
-    } catch {
-      return 0;
-    }
-  }
-
   async getTotalJobsScrapedCount(): Promise<number> {
     try {
       const jobsResponse = await this.getJobDescriptions({ page: 1, pageSize: 1 }).toPromise();
@@ -500,17 +444,6 @@ export class ApiService {
       return Array.from(this.getBestScoreByJob(scores).values())
         .filter((score) => (score.weighted_score || 0) >= 4.0)
         .length;
-    } catch {
-      return 0;
-    }
-  }
-
-  async getSentLettersCount(): Promise<number> {
-    try {
-      const coverLetters = await this.getCoverLetters().toPromise();
-      if (!coverLetters) return 0;
-      // Count letters with status 'sent' or 'delivered'
-      return coverLetters.filter(cl => cl.status === 'sent' || cl.status === 'delivered').length;
     } catch {
       return 0;
     }

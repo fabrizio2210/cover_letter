@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from bson import ObjectId
 from google.protobuf.json_format import MessageToDict
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.models import DiscoveredCompany
 from src.python.web_crawler.sources.ats_slug_resolver import extract_slug_from_url
 

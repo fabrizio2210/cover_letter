@@ -23,6 +23,7 @@ This file owns frontend behavior for job discovery, ranking, crawl triggering, a
 - Crawl controls are identity-scoped.
 - When crawl and scoring are both active, crawl progress has precedence in shared progress UI.
 - Job Discovery is the primary route for manual crawl triggering.
+- Job Discovery covers discovery and ranking only; it exposes no cover-letter creation actions.
 - The Job Discovery activity panel hides `enrichment_retiring_jobs` entries; that workflow is treated as background cleanup for this page.
 - Job-update SSE events from `enrichment_retiring_jobs` must still update the targeted job entry so stale/closed status changes remain visible without list-wide reload.
 - Discovery Settings includes a `Minimum Score` filter (URL param `score_threshold`, range `0`–`5`) that always keeps jobs with `weighted_score >= score_threshold`; there is no filter mode selector.

@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from bson import ObjectId
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.crawler_levelsfyi import worker as worker_module
 from src.python.web_crawler.crawler_levelsfyi import workflow as workflow_module

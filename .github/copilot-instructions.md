@@ -43,7 +43,6 @@ Read the relevant SPEC.md before editing implementation files:
 |---|---|
 | Go API | `src/go/cmd/api/SPEC.md` |
 | Frontend | `src/js/coverletter-frontend/src/app/SPEC.md` |
-| AI Querier | `src/python/ai_querier/SPEC.md` |
 | AI Scorer | `src/python/ai_scorer/SPEC.md` |
 | Web Crawler | `src/python/web_crawler/SPEC.md` |
 | Product overview | `spec.md` |

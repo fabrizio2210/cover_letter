@@ -52,7 +52,6 @@ bash scripts/test-gate.sh --mode full
 - `full`
   - Everything in `fast`
   - E2E suites via `tests/e2e/run_e2e_suites.sh` (in order):
-    - `coverletter` — `tests/e2e/test_coverletter_e2e.sh` (cover-letter generation / ai_querier flow)
     - `ai_scorer` — `tests/e2e/test_ai_scorer_e2e.sh`
     - `start_crawl` — `tests/e2e/test_start_crawl_e2e.sh`
     - `ai_scorer_crawler` — `tests/e2e/test_ai_scorer_crawler_e2e.sh`

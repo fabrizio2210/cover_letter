@@ -11,9 +11,7 @@ Detailed endpoint, model, queue, and stream contracts live in domain specificati
 - Auth domain: `domains/auth/SPEC.md`
 - Fields domain: `domains/fields/SPEC.md`
 - Companies domain: `domains/companies/SPEC.md`
-- Recipients domain: `domains/recipients/SPEC.md`
 - Identities domain: `domains/identities/SPEC.md`
-- Cover letters domain: `domains/coverletters/SPEC.md`
 - Jobs domain: `domains/jobs/SPEC.md`
 - Crawls domain: `domains/crawls/SPEC.md`
 
@@ -46,10 +44,9 @@ Global collections:
 - `stats`
 
 Per-user collections:
-- `cover-letters`
 - `identities`
 - `job-preference-scores`
-- `recipients`
+- `top-job-lists`
 - `user_settings`
 - `crawls`
 
@@ -66,14 +63,12 @@ Per-user collections:
 | `MONGO_HOST` | *(none)* | Yes | `db/mongo.go` MongoDB URI |
 | `REDIS_HOST` | `localhost` | No | Redis clients in handlers |
 | `REDIS_PORT` | `6379` | No | Redis clients in handlers |
-| `REDIS_QUEUE_GENERATE_COVER_LETTER_NAME` | `cover_letter_generation_queue` | No | Recipients and cover letters domains |
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Crawls domain |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Crawls domain SSE relay |
 | `SCORING_PROGRESS_CHANNEL_NAME` | `scoring_progress_channel` | No | Crawls domain SSE relay |
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
-| `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Cover letters domain and SMTP emailer |
 
 ---
 
@@ -88,7 +83,7 @@ Base path prefix: `/api`
 - `404` when `:id` targets are not found.
 - `409` for identity-scoped crawl trigger conflicts.
 - Long-lived progress subscriptions use `text/event-stream`.
-- Aggregation responses may embed lookup results (`field_info`, `company_info`, `recipient_info`).
+- Aggregation responses may embed lookup results (`field_info`, `company_info`).
 
 Proto-first implementation rules:
 - `common.proto` is the canonical schema for API wire fields and Mongo field tags via generated structs.
@@ -137,26 +132,21 @@ Full login contract lives in `domains/auth/SPEC.md`.
 
 - Field model: `domains/fields/SPEC.md`
 - Company model: `domains/companies/SPEC.md`
-- Recipient model: `domains/recipients/SPEC.md`
 - Identity and IdentityPreference models: `domains/identities/SPEC.md`
 - JobDescription and JobPreferenceScore models: `domains/jobs/SPEC.md`
-- CoverLetter and History models: `domains/coverletters/SPEC.md`
 
 ### HTTP Endpoints
 
 - Auth endpoints: `domains/auth/SPEC.md`
 - Admin fields endpoints: `domains/fields/SPEC.md`
 - Companies endpoints: `domains/companies/SPEC.md`
-- Recipients endpoints: `domains/recipients/SPEC.md`
 - Identities endpoints: `domains/identities/SPEC.md`
 - Job and scoring endpoints: `domains/jobs/SPEC.md`
-- Cover letter endpoints: `domains/coverletters/SPEC.md`
 - Crawl and progress endpoints: `domains/crawls/SPEC.md`
 
 ### Queues and Streams
 
-- `cover_letter_generation_queue`: `domains/recipients/SPEC.md` and `domains/coverletters/SPEC.md`
-- `emails_to_send`: `domains/coverletters/SPEC.md` and `../emailer/SPEC.md`
+- `emails_to_send`: `../emailer/SPEC.md`
 - `job_scoring_queue` (Redis sorted set): `domains/jobs/SPEC.md`
 - `enrichment_retiring_jobs_queue`: `domains/jobs/SPEC.md`
 - `job_update_channel`: `domains/jobs/SPEC.md`

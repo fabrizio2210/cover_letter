@@ -8,7 +8,7 @@ import (
 func TestParseEnvelopeValidAndIgnoredFields(t *testing.T) {
 	raw := `{
 		"id": "msg-1",
-		"type": "cover_letter",
+		"type": "job_notification",
 		"to": "Hiring Team <hr@example.com>",
 		"subject": "Hello",
 		"html": "<p>Body</p>",
@@ -20,7 +20,7 @@ func TestParseEnvelopeValidAndIgnoredFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if env.ID != "msg-1" || env.Type != TypeCoverLetter || env.To != "hr@example.com" {
+	if env.ID != "msg-1" || env.Type != TypeJobNotification || env.To != "hr@example.com" {
 		t.Fatalf("unexpected envelope: %+v", env)
 	}
 	if env.ReplyTo != "reply@example.com" || env.Text != "Body" {
@@ -35,6 +35,7 @@ func TestParseEnvelopeValidationErrors(t *testing.T) {
 	}{
 		{"invalid json", `{`},
 		{"unknown type", `{"type":"spam","to":"a@example.com","subject":"s","html":"h"}`},
+		{"removed cover letter type", `{"type":"cover_letter","to":"a@example.com","subject":"s","html":"h"}`},
 		{"missing to", `{"type":"otp","subject":"s","html":"h"}`},
 		{"missing subject", `{"type":"otp","to":"a@example.com","html":"h"}`},
 		{"missing html", `{"type":"otp","to":"a@example.com","subject":"s"}`},

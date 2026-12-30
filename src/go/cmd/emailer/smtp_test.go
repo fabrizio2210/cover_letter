@@ -216,7 +216,7 @@ func TestSMTPSenderStartTLSAuthAndDelivery(t *testing.T) {
 
 	env := Envelope{
 		ID:      "msg-1",
-		Type:    TypeCoverLetter,
+		Type:    TypeJobNotification,
 		To:      "hr@example.com",
 		Subject: "Application",
 		HTML:    "<p>Hello</p>",

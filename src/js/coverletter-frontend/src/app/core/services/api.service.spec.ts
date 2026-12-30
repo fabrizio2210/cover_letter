@@ -71,30 +71,6 @@ describe('ApiService', () => {
     req.flush({ message: 'deleted' });
   });
 
-  // Recipients
-  it('listRecipients calls GET /api/recipients', () => {
-    service.listRecipients().subscribe();
-    const req = httpMock.expectOne('/api/recipients');
-    expect(req.request.method).toBe('GET');
-    req.flush([]);
-  });
-
-  it('createRecipient calls POST /api/recipients', () => {
-    const payload = { email: 'a@b.com', name: 'Alice' };
-    service.createRecipient(payload).subscribe();
-    const req = httpMock.expectOne('/api/recipients');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(payload);
-    req.flush({ id: '1', ...payload });
-  });
-
-  it('deleteRecipient calls DELETE /api/recipients/:id', () => {
-    service.deleteRecipient('r1').subscribe();
-    const req = httpMock.expectOne('/api/recipients/r1');
-    expect(req.request.method).toBe('DELETE');
-    req.flush({ message: 'deleted' });
-  });
-
   // Identities
   it('getIdentities calls GET /api/identities', () => {
     service.getIdentities().subscribe();

@@ -13,15 +13,6 @@ export interface Company {
   ats_slug?: string;
 }
 
-export interface Recipient {
-  id: string;
-  email: string;
-  name?: string;
-  description?: string;
-  company_id?: string;
-  company_info?: Company;
-}
-
 export interface Identity {
   id: string;
   identity: string;
@@ -30,17 +21,7 @@ export interface Identity {
   field_id?: string;
   field_info?: Field;
   roles?: string[];
-  html_signature?: string;
   preferences?: IdentityPreference[];
-}
-
-export interface HistoryPart {
-  text: string;
-}
-
-export interface HistoryEntry {
-  role: 'user' | 'model';
-  parts: HistoryPart[];
 }
 
 export interface Timestamp {
@@ -117,19 +98,6 @@ export interface PaginatedJobDescriptionsResponse {
 
 export interface ScoredJobDescription extends JobDescription {
   score?: JobPreferenceScore | null;
-}
-
-export interface CoverLetter {
-  id: string;
-  recipient_id: string;
-  cover_letter?: string;
-  prompt?: string;
-  status?: string;
-  conversation_id?: string;
-  history?: HistoryEntry[];
-  created_at?: string | Timestamp;
-  updated_at?: string | Timestamp;
-  recipient_info?: Recipient;
 }
 
 export interface CrawlProgress {

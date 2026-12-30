@@ -6,7 +6,7 @@ from typing import Any
 from google.protobuf.json_format import MessageToDict, ParseDict
 from google.protobuf.timestamp_pb2 import Timestamp
 
-from src.python.ai_querier import common_pb2
+from src.python.common import common_pb2
 
 
 def _timestamp_from_wire_value(value: Any) -> Timestamp | None:
