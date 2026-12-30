@@ -50,6 +50,27 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBeTrue();
   });
 
+  it('isAdmin returns false when no token is stored', () => {
+    expect(service.isAdmin()).toBeFalse();
+  });
+
+  it('isAdmin returns true for a token with the admin role', () => {
+    const token = jwtWithPayload({ sub: 'admin', role: 'admin' });
+    service.setToken(token);
+    expect(service.isAdmin()).toBeTrue();
+  });
+
+  it('isAdmin returns false for a user token without the admin role', () => {
+    const token = jwtWithPayload({ sub: 'user', role: 'user' });
+    service.setToken(token);
+    expect(service.isAdmin()).toBeFalse();
+  });
+
+  it('isAdmin returns false for a malformed token', () => {
+    service.setToken('not-a-jwt');
+    expect(service.isAdmin()).toBeFalse();
+  });
+
   it('getHeaders returns empty headers when not authenticated', () => {
     const headers = service.getHeaders();
     expect(headers.get('Authorization')).toBeNull();
@@ -79,3 +100,11 @@ describe('AuthService', () => {
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 });
+
+function jwtWithPayload(payload: object): string {
+  const encoded = btoa(JSON.stringify(payload))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `header.${encoded}.signature`;
+}

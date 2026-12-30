@@ -1,0 +1,89 @@
+<section class="settings-page">
+  <header class="page-header">
+    <p class="eyebrow">Account</p>
+    <h3>Settings</h3>
+    <p class="page-description">Manage the email address associated with your account.</p>
+  </header>
+
+  @if (loading) {
+    <section class="settings-card loading-state" aria-live="polite">
+      <span class="material-symbols-outlined" aria-hidden="true">progress_activity</span>
+      <p>Loading settings…</p>
+    </section>
+  } @else if (loadFailed) {
+    <section class="settings-card error-state" role="alert">
+      <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+      <div class="error-copy">
+        <h4>We couldn't load your settings</h4>
+        <p>Your saved email was not changed. Check your connection and try again.</p>
+      </div>
+      <button class="primary-button" type="button" (click)="loadSettings()">Retry</button>
+    </section>
+  } @else {
+    <section class="settings-card" aria-labelledby="email-settings-heading">
+      <div class="card-header">
+        <div class="card-icon" aria-hidden="true">
+          <span class="material-symbols-outlined">mail</span>
+        </div>
+        <div>
+          <h4 id="email-settings-heading">Email address</h4>
+          <p>Add an optional address for account emails.</p>
+        </div>
+      </div>
+
+      @if (hasStoredEmail) {
+        <div class="saved-email-row">
+          <div>
+            <span class="field-label">Saved address</span>
+            <p class="saved-email">{{ savedEmail }}</p>
+          </div>
+          <span class="status-badge" [class.verified]="settings?.email_verified">
+            {{ settings?.email_verified ? 'Verified' : 'Not verified' }}
+          </span>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <span class="material-symbols-outlined" aria-hidden="true">alternate_email</span>
+          <p>No email address saved yet.</p>
+        </div>
+      }
+
+      <form class="email-form" (ngSubmit)="save()" novalidate>
+        <label for="settings-email">
+          {{ hasStoredEmail ? 'Change email address' : 'Email address' }}
+        </label>
+        <input
+          id="settings-email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          inputmode="email"
+          maxlength="254"
+          placeholder="name@example.com"
+          [(ngModel)]="email"
+          (ngModelChange)="onEmailChange()"
+          [disabled]="isBusy"
+          [attr.aria-invalid]="fieldError ? 'true' : null"
+          [attr.aria-describedby]="fieldError ? 'email-help email-error' : 'email-help'"
+        />
+        <p id="email-help" class="field-help">
+          Email verification is not available yet.
+        </p>
+        @if (fieldError) {
+          <p id="email-error" class="field-error" role="alert">{{ fieldError }}</p>
+        }
+
+        <div class="form-actions">
+          <button class="primary-button" type="submit" [disabled]="!canSave">
+            {{ saving ? 'Saving…' : 'Save email' }}
+          </button>
+          @if (hasStoredEmail) {
+            <button class="secondary-button danger-button" type="button" (click)="remove()" [disabled]="isBusy">
+              {{ removing ? 'Removing…' : 'Remove email' }}
+            </button>
+          }
+        </div>
+      </form>
+    </section>
+  }
+</section>

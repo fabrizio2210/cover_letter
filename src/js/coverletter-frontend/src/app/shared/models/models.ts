@@ -29,6 +29,14 @@ export interface Timestamp {
   nanos: number;
 }
 
+export interface UserSettings {
+  email: string;
+  email_verified: boolean;
+  email_verified_at?: Timestamp | null;
+  created_at?: Timestamp | null;
+  updated_at?: Timestamp | null;
+}
+
 export interface IdentityPreference {
   key: string;
   guidance?: string;

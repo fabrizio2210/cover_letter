@@ -14,6 +14,7 @@ Detailed endpoint, model, queue, and stream contracts live in domain specificati
 - Identities domain: `domains/identities/SPEC.md`
 - Jobs domain: `domains/jobs/SPEC.md`
 - Crawls domain: `domains/crawls/SPEC.md`
+- Settings domain: `domains/settings/SPEC.md`
 
 Ownership rule:
 - Endpoint implementations live under `domains/<domain>/` and are re-exported from `facade/`.
@@ -134,6 +135,7 @@ Full login contract lives in `domains/auth/SPEC.md`.
 - Company model: `domains/companies/SPEC.md`
 - Identity and IdentityPreference models: `domains/identities/SPEC.md`
 - JobDescription and JobPreferenceScore models: `domains/jobs/SPEC.md`
+- UserSettings model: `domains/settings/SPEC.md`
 
 ### HTTP Endpoints
 
@@ -143,6 +145,7 @@ Full login contract lives in `domains/auth/SPEC.md`.
 - Identities endpoints: `domains/identities/SPEC.md`
 - Job and scoring endpoints: `domains/jobs/SPEC.md`
 - Crawl and progress endpoints: `domains/crawls/SPEC.md`
+- User settings endpoints: `domains/settings/SPEC.md`
 
 ### Queues and Streams
 

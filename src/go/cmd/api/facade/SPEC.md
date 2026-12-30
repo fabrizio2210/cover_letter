@@ -25,3 +25,4 @@ This file defines the facade layer used to keep route wiring centralized.
 - Companies endpoints are sourced from domains/companies.
 - Jobs endpoints are sourced from domains/jobs.
 - Crawls and scoring-progress endpoints are sourced from domains/crawls.
+- User settings endpoints are sourced from domains/settings.

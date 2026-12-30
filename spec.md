@@ -158,14 +158,14 @@ Default redirect: `/dashboard` renders the overview directly.
 ### Implemented capabilities
 - authenticated dashboard access with stats overview and top-scored job cards;
 - CRUD management for companies (via Job discovery tab) and identities;
-- admin-only fields CRUD management through `/api/admin/fields`;
+- user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`; verification fields are stored but email OTP delivery/verification is not implemented;
+- admin-only fields CRUD management at `/admin/fields` through `/api/admin/fields`;
 - feedback toasts for asynchronous operations.
 
 ### Target features (UX-specified, not yet built)
 - Job Discovery page: ranked feed, filter chips, Re-Rank trigger, identity selector, manual crawl trigger, crawler-status widget with progress bar and live phase updates, per-identity discovery settings panel; score widgets show both `weighted_score` and per-preference `preference_scores` breakdown; company details and open positions are shown when a job is selected;
 - Identity preference editing: weight bars per preference, "Add Preference" action, Global Curator Preferences section (writing tone, discovery interval, AI creativity);
-- Dashboard overview with stat cards (Total Jobs Scraped, Top AI-Scored Jobs), scrollable Top Scored Opportunities feed, live crawler progress for the currently active identity run, and a last-completed-run workflow stats widget that shows discovered jobs and discovered companies for each `crawler_` workflow;
-- Settings page hosting user-specific settings (not global fields management).
+- Dashboard overview with stat cards (Total Jobs Scraped, Top AI-Scored Jobs), scrollable Top Scored Opportunities feed, live crawler progress for the currently active identity run, and a last-completed-run workflow stats widget that shows discovered jobs and discovered companies for each `crawler_` workflow.
 
 Dashboard workflow-visibility rules:
 - The workflow stats widget shows the last completed result for each workflow independently; each workflow card reflects its own most recent completion regardless of which parent run it belonged to.
@@ -178,6 +178,7 @@ Dashboard workflow-visibility rules:
 
 ### Future features (no mock-up yet)
 - OTP-based login flow;
+- user-settings email verification with OTP delivery and validation;
 - full crawler task administration UI;
 - skeleton loaders;
 - dedicated logout action in the sidebar;

@@ -14,3 +14,5 @@ type CrawlTriggerQueuePayload = common.CrawlTriggerQueuePayload
 type CrawlProgress = common.CrawlProgress
 type ScoringProgress = common.ScoringProgress
 type JobUpdateEvent = common.JobUpdateEvent
+type UserSettings = common.UserSettings
+type UpdateUserSettingsEmailRequest = common.UpdateUserSettingsEmailRequest

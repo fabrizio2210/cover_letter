@@ -7,6 +7,7 @@ import (
 	fieldsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/fields"
 	identitiesdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/identities"
 	jobsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/jobs"
+	settingsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/settings"
 )
 
 // Login is implemented in the auth domain slice.
@@ -23,6 +24,10 @@ var UpdateIdentityName = identitiesdomain.UpdateIdentityName
 var UpdateIdentityRoles = identitiesdomain.UpdateIdentityRoles
 var UpdateIdentityPreferences = identitiesdomain.UpdateIdentityPreferences
 var AssociateFieldWithIdentity = identitiesdomain.AssociateFieldWithIdentity
+
+var GetSettings = settingsdomain.GetSettings
+var SetEmail = settingsdomain.SetEmail
+var DeleteEmail = settingsdomain.DeleteEmail
 
 var GetFields = fieldsdomain.GetFields
 var CreateField = fieldsdomain.CreateField

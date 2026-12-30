@@ -212,3 +212,15 @@ message JobUpdateEvent {
     string workflow_run_id = 3;
     google.protobuf.Timestamp emitted_at = 4;
 }
+
+message UserSettings {
+    string email = 1; // @gotags: bson:"email"
+    bool email_verified = 2; // @gotags: bson:"email_verified"
+    google.protobuf.Timestamp email_verified_at = 3; // @gotags: bson:"email_verified_at,omitempty"
+    google.protobuf.Timestamp created_at = 4; // @gotags: bson:"created_at,omitempty"
+    google.protobuf.Timestamp updated_at = 5; // @gotags: bson:"updated_at,omitempty"
+}
+
+message UpdateUserSettingsEmailRequest {
+    string email = 1;
+}

@@ -53,6 +53,10 @@ func main() {
 
 		auth.GET("/fields", facade.GetFields)
 
+		auth.GET("/settings", facade.GetSettings)
+		auth.PUT("/settings/email", facade.SetEmail)
+		auth.DELETE("/settings/email", facade.DeleteEmail)
+
 		// Company CRUD endpoints
 		auth.GET("/companies", facade.GetCompanies)
 		auth.POST("/companies", facade.CreateCompany)

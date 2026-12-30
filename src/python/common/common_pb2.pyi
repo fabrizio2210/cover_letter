@@ -794,3 +794,51 @@ class JobUpdateEvent(google.protobuf.message.Message):
     def HasField(self, field_name: typing_extensions.Literal["emitted_at",b"emitted_at"]) -> builtins.bool: ...
     def ClearField(self, field_name: typing_extensions.Literal["emitted_at",b"emitted_at","job_id",b"job_id","workflow_id",b"workflow_id","workflow_run_id",b"workflow_run_id"]) -> None: ...
 global___JobUpdateEvent = JobUpdateEvent
+
+class UserSettings(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    EMAIL_FIELD_NUMBER: builtins.int
+    EMAIL_VERIFIED_FIELD_NUMBER: builtins.int
+    EMAIL_VERIFIED_AT_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    UPDATED_AT_FIELD_NUMBER: builtins.int
+    email: typing.Text
+    """@gotags: bson:"email" """
+
+    email_verified: builtins.bool
+    """@gotags: bson:"email_verified" """
+
+    @property
+    def email_verified_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"email_verified_at,omitempty" """
+        pass
+    @property
+    def created_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"created_at,omitempty" """
+        pass
+    @property
+    def updated_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"updated_at,omitempty" """
+        pass
+    def __init__(self,
+        *,
+        email: typing.Text = ...,
+        email_verified: builtins.bool = ...,
+        email_verified_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        created_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        updated_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["created_at",b"created_at","email_verified_at",b"email_verified_at","updated_at",b"updated_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["created_at",b"created_at","email",b"email","email_verified",b"email_verified","email_verified_at",b"email_verified_at","updated_at",b"updated_at"]) -> None: ...
+global___UserSettings = UserSettings
+
+class UpdateUserSettingsEmailRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    EMAIL_FIELD_NUMBER: builtins.int
+    email: typing.Text
+    def __init__(self,
+        *,
+        email: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["email",b"email"]) -> None: ...
+global___UpdateUserSettingsEmailRequest = UpdateUserSettingsEmailRequest

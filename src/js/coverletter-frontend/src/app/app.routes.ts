@@ -6,11 +6,14 @@ import { DashboardOverviewComponent } from './features/dashboard/dashboard-overv
 import { JobDiscoveryComponent } from './features/job-discovery/job-discovery.component';
 import { IdentitiesComponent } from './features/identities/identities.component';
 import { SettingsComponent } from './features/settings/settings.component';
+import { FieldsListComponent } from './features/settings/fields-list.component';
 import { authGuard } from './core/auth/auth.guard';
+import { adminGuard } from './core/auth/admin.guard';
 
 export const routes: Routes = [
     { path: 'login', component: LoginComponent },
     { path: 'admin/login', component: AdminLoginComponent },
+    { path: 'admin/fields', component: FieldsListComponent, canActivate: [adminGuard] },
     { path: 'settings', redirectTo: '/dashboard/settings', pathMatch: 'full' },
 
     // Dashboard acts as a shell with sidebar nav and router-outlet for child pages
@@ -22,8 +25,7 @@ export const routes: Routes = [
             { path: '', component: DashboardOverviewComponent }, // Overview page with stats & opportunities
             { path: 'job-discovery', component: JobDiscoveryComponent },
             { path: 'identities', component: IdentitiesComponent },
-            { path: 'settings', component: SettingsComponent },
-            { path: 'fields', redirectTo: 'settings', pathMatch: 'full' }
+            { path: 'settings', component: SettingsComponent }
         ]
     },
 
