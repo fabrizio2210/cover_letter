@@ -42,7 +42,7 @@ func newOTPTestEnv(t *testing.T, allowed string, baseURL string) *otpTestEnv {
 	t.Helper()
 	server, client := newOTPTestRedis(t)
 	queue := &capturedEmailQueue{}
-	handlers := NewOTPHandlers(NewRedisOTPStore(client), queue, []byte("jwt-secret"), allowed, baseURL)
+	handlers := NewOTPHandlers(NewRedisOTPStore(client), queue, []byte("jwt-secret"), allowed, baseURL, nil)
 	codeSequence := 0
 	handlers.generateCode = func() (string, error) {
 		codeSequence++

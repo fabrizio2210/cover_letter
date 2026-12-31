@@ -44,7 +44,10 @@ Canonical user `sub` contract:
 
 | Variable | Required | Behavior |
 |---|---|---|
-| `JWT_SECRET` | Yes | Signs/verifies user JWTs and derives the domain-separated HMAC key for login OTP state |
+| `APP_ENV` | No (default production behavior) | Only `development`, `dev`, or `test` enable weak/missing-secret fallback. Any other value keeps production validation |
+| `JWT_SECRET` | Yes in production | Signs/verifies user JWTs, derives the login OTP HMAC key, and keys auth-guard Redis identifiers. Production requires at least 32 bytes, a non-placeholder value, and a value distinct from `ADMIN_JWT_SECRET` |
+| `ADMIN_JWT_SECRET` | Yes in production | Signs/verifies admin JWTs. Production requires at least 32 bytes, a non-placeholder value, and a value distinct from `JWT_SECRET` |
+| `TRUSTED_PROXY_CIDRS` | No (default trusts no proxies) | Comma-separated IP/CIDR allow-list for trusted reverse proxies. Used to derive the client IP for per-IP login and OTP limits; forwarded headers from untrusted peers are ignored |
 | `AUTH_ALLOWED_EMAILS` | No | Comma-separated list of authorized emails for OTP login. Entries are trimmed and lowercased; empty entries are ignored. When unset or empty, no emails are authorized for OTP login |
 | `APP_BASE_URL` | Yes (when `AUTH_ALLOWED_EMAILS` is non-empty) | Absolute `http(s)` base URL (trailing slash stripped) used to construct magic sign-in links (`${APP_BASE_URL}/login/verify?token=<token>`) |
 | `AUTH_USERS_JSON` | No | Optional JSON object mapping email addresses to passwords (e.g. `{ "alice@example.com": "pw1" }`) for dev/emergency password login. Keys are trimmed and lowercased on load. When unset, empty, or `{}` (empty object), password login is disabled |
@@ -232,6 +235,8 @@ Success response (`200`):
 
 Rules:
 - If `AUTH_USERS_JSON` is unset, empty, or `{}`: return `403` `{ "error": "Password login is disabled" }`.
+- Password attempts are protected per normalized account (5 failures, 1-minute base lockout doubling up to 1 hour) and per client IP (10 failures, same backoff). Locked requests return `429` with `Retry-After` and `{ "error": "Too many attempts. Try again later.", "retry_after_seconds": <n> }` before password comparison. Unknown emails follow the same failure/lockout behavior.
+- A successful login resets account failures and releases its own per-IP in-flight attempt without clearing prior IP failures. If the Redis guard is unavailable, authentication fails open: normal credential checks and JWT issuance continue. Wrong credentials still return `401`.
 - If `AUTH_USERS_JSON` is invalid JSON: return `500` `{ "error": "Configuration error" }`.
 - Validate JSON and normalize/validate `email`; return `400` (`{ "error": "Invalid request" }` or `{ "error": "Invalid email address" }`) on failure.
 - Look up the normalized email in the normalized `AUTH_USERS_JSON` map and compare passwords in constant time (`subtle.ConstantTimeCompare`). Unknown email and wrong password both return `401` `{ "error": "Unauthorized" }`.
@@ -256,6 +261,9 @@ Validation failures:
 - `400` with `{ "error": "Invalid request" }` when body cannot be parsed.
 - `401` with `{ "error": "Unauthorized" }` when password is missing or wrong.
 - `500` with `{ "error": "Token error" }` if signing fails.
+- `503` with `{ "error": "Configuration error" }` when `ADMIN_JWT_SECRET` is empty.
+- Admin attempts are rate-limited per client IP (5 failures) and globally (20 failures) with exponential lockouts from 1 minute up to 1 hour. Locked requests return `429` with `Retry-After` and `retry_after_seconds`. A successful login releases its own in-flight attempt but does not erase global failure history. The guard fails open when Redis is unavailable; missing `ADMIN_PASSWORD` and wrong passwords still return `401`.
+- Password comparisons use constant-time comparison of fixed-length SHA-256 digests.
 
 ---
 
@@ -328,10 +336,15 @@ After successful OTP verification (`POST /api/auth/otp/verify` or `POST /api/aut
 - Protected user routes validate the user JWT with `JWT_SECRET` and extract `sub` into Gin context for per-user DB derivation.
 - Protected admin routes under `/api/admin/*` require `role == "admin"` and validate the token with `ADMIN_JWT_SECRET`.
 - In production (Traefik), edge rate limiting applies to `POST /api/login`, `POST /api/admin/login`, `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, and `POST /api/auth/otp/verify-link`. `GET /api/auth/config` is excluded from strict login throttling so initial `/login` page loads are not rate-limited.
+- OTP endpoints also enforce per-client-IP Redis fixed-window limits before touching OTP state: request 10/hour/IP, code verification 20/15 minutes/IP, and magic-link verification 20/15 minutes/IP. Denied requests return `429` with `Retry-After` and `retry_after_seconds`, and create no per-email OTP keys. This guard fails open on Redis errors; the OTP store itself still returns `503` if Redis is unavailable.
+- Auth-guard Redis keys live under `coverletter:auth-guard:` and are HMAC-SHA256 digests of kind, scope, and identifier; raw emails and IPs are not stored in key names. Password-attempt hashes carry bounded 24-hour TTLs; window counters expire with their window. Redis Lua scripts make reservation, completion, and window admission atomic across API replicas.
+- User JWT middleware requires HS256, a valid non-empty `sub`, and a valid `exp`. Admin middleware additionally requires `role == "admin"` and rejects valid non-admin roles with `403`. Missing required claims or disallowed algorithms return `401`; an empty signing secret returns `503`.
+- Startup validates secrets before listening. Production (the default when `APP_ENV` is absent or not dev/test) refuses to start if either secret is empty, shorter than 32 bytes, the placeholder, or identical to the other secret.
 
 ---
 
 ## Implementation and Wiring
 
 - Canonical implementations live in `domains/auth/` (`login.go`, `admin_login.go`, `otp.go`, `otp_store.go`, `config.go`, or equivalent cohesive files) and are re-exported through `facade/`.
-- `main.go` wires Redis OTP store, Redis email queue, and `jwtSecret` into auth handlers via `facade/`.
+- `main.go` loads and validates runtime secrets, configures trusted proxies, creates the Redis auth guard, and wires the Redis OTP store, Redis email queue, and guards into auth handlers via `facade/`.
+- Guard primitives live in `attempt_guard.go`; secret validation lives in `runtime_config.go`; client-IP configuration lives in `../../middleware/clientip.go`.

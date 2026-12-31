@@ -16,6 +16,12 @@ var Login = authdomain.Login
 // AdminLogin is the admin-only login endpoint.
 var AdminLogin = authdomain.AdminLogin
 
+// LoadRuntimeSecrets validates JWT signing secrets at startup.
+var LoadRuntimeSecrets = authdomain.LoadRuntimeSecrets
+
+// NewRedisAuthGuard creates the Redis-backed login and OTP abuse guard.
+var NewRedisAuthGuard = authdomain.NewRedisAuthGuard
+
 // AuthConfig reports enabled public login capabilities.
 var AuthConfig = authdomain.AuthConfig
 

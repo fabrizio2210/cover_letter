@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/authutil"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/emailqueue"
@@ -30,6 +31,7 @@ const (
 	invalidLinkMessage   = "Invalid or expired sign-in link"
 	serviceUnavailable   = "Authentication service temporarily unavailable"
 	requestCooldownText  = "Please wait before requesting another sign-in email"
+	tooManyRequestsText  = "Too many requests. Try again later."
 	otpEmailSubject      = "Your sign-in link for The Curator"
 	otpKeyDerivationText = "coverletter-auth-login-otp-v1"
 )
@@ -47,9 +49,15 @@ type OTPHandlers struct {
 	generateID   func() (string, error)
 	generateLink func() (string, error)
 	seed         func(context.Context, string, string) error
+	guard        WindowLimiter
+	clientIP     func(*gin.Context) string
 }
 
-func NewOTPHandlers(store OTPStore, queue emailqueue.Queue, jwtSecret []byte, allowedEmails string, appBaseURL string) *OTPHandlers {
+func NewOTPHandlers(store OTPStore, queue emailqueue.Queue, jwtSecret []byte, allowedEmails string, appBaseURL string, guards ...WindowLimiter) *OTPHandlers {
+	var guard WindowLimiter
+	if len(guards) > 0 {
+		guard = guards[0]
+	}
 	allowed := make(map[string]struct{})
 	subToEmail := make(map[string]string)
 	for _, entry := range strings.Split(allowedEmails, ",") {
@@ -73,6 +81,8 @@ func NewOTPHandlers(store OTPStore, queue emailqueue.Queue, jwtSecret []byte, al
 		generateCode: randomOTPCode,
 		generateID:   randomOTPChallengeID,
 		generateLink: randomOTPLinkToken,
+		guard:        guard,
+		clientIP:     middleware.ClientIP,
 	}
 	handlers.seed = func(ctx context.Context, sub string, email string) error {
 		return seedVerifiedEmail(ctx, sub, email, handlers.now())
@@ -84,6 +94,9 @@ func (h *OTPHandlers) Request(c *gin.Context) {
 	var request models.AuthOTPRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+	if !h.allowOTPIP(c, "otp-request-ip", otpRequestIPPolicy) {
 		return
 	}
 	email, valid := authutil.NormalizeEmail(request.GetEmail())
@@ -158,6 +171,9 @@ func (h *OTPHandlers) VerifyCode(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
+	if !h.allowOTPIP(c, "otp-verify-code-ip", otpVerifyIPPolicy) {
+		return
+	}
 	email, valid := authutil.NormalizeEmail(request.GetEmail())
 	if !valid {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email address"})
@@ -228,6 +244,9 @@ func (h *OTPHandlers) VerifyLink(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": invalidLinkMessage})
 		return
 	}
+	if !h.allowOTPIP(c, "otp-verify-link-ip", otpVerifyIPPolicy) {
+		return
+	}
 	token := strings.TrimSpace(request.GetToken())
 	if token == "" || len(token) > maxLinkTokenLength {
 		c.JSON(http.StatusBadRequest, gin.H{"error": invalidLinkMessage})
@@ -256,6 +275,32 @@ func (h *OTPHandlers) VerifyLink(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, models.AuthTokenResponse{Token: jwtToken})
+}
+
+var (
+	otpRequestIPPolicy = WindowPolicy{Limit: otpRequestIPLimit, Window: otpRequestIPWindow}
+	otpVerifyIPPolicy  = WindowPolicy{Limit: otpVerifyIPLimit, Window: otpVerifyIPWindow}
+)
+
+func (h *OTPHandlers) allowOTPIP(c *gin.Context, scope string, policy WindowPolicy) bool {
+	if h.guard == nil {
+		return true
+	}
+	decision, err := h.guard.Allow(c.Request.Context(), scope, h.clientIP(c), policy)
+	if err != nil {
+		logAuthGuardError("otp per-IP rate limit", err)
+		return true
+	}
+	if decision.Allowed {
+		return true
+	}
+	seconds := durationSecondsOTP(decision.RetryAfter)
+	c.Header("Retry-After", fmt.Sprintf("%d", seconds))
+	c.JSON(http.StatusTooManyRequests, gin.H{
+		"error":               tooManyRequestsText,
+		"retry_after_seconds": seconds,
+	})
+	return false
 }
 
 func (h *OTPHandlers) seedBestEffort(ctx context.Context, sub string, email string) {

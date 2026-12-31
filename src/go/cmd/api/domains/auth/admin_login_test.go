@@ -57,12 +57,12 @@ func TestAdminLogin(t *testing.T) {
 			expectError:   "Unauthorized",
 		},
 		{
-			name:          "empty signing key still returns signed jwt",
+			name:          "empty signing key is rejected",
 			requestBody:   fmt.Sprintf(`{"password":"%s"}`, password),
 			adminPassword: &password,
 			jwtSecret:     []byte{},
-			expectStatus:  http.StatusOK,
-			expectToken:   true,
+			expectStatus:  http.StatusServiceUnavailable,
+			expectError:   "Configuration error",
 		},
 		{
 			name:          "valid credentials return signed jwt with admin claims",
@@ -85,7 +85,7 @@ func TestAdminLogin(t *testing.T) {
 			req.Header.Set("Content-Type", "application/json")
 
 			ctx, recorder := apitesting.CreateGinTestContext(http.MethodPost, "/api/admin/login", req)
-			handler := AdminLogin(tc.jwtSecret)
+			handler := AdminLogin(tc.jwtSecret, nil)
 			handler(ctx)
 
 			if recorder.Code != tc.expectStatus {

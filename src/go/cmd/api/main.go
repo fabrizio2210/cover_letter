@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"os"
 
 	alertsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/alerts"
@@ -12,19 +13,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var jwtSecret = []byte("change_this_secret") // Should be set via env in production
-
 func main() {
-	if envSecret := os.Getenv("JWT_SECRET"); envSecret != "" {
-		jwtSecret = []byte(envSecret)
+	secrets, err := facade.LoadRuntimeSecrets()
+	if err != nil {
+		log.Fatalf("invalid authentication configuration: %v", err)
 	}
-
-	adminJWTSecret := []byte(os.Getenv("ADMIN_JWT_SECRET"))
+	jwtSecret := secrets.JWTSecret
+	adminJWTSecret := secrets.AdminJWTSecret
 	emailQueueName := os.Getenv("EMAILS_TO_SEND_QUEUE")
 	if emailQueueName == "" {
 		emailQueueName = facade.DefaultEmailQueueName
 	}
 	redisClient := redisutil.NewClient()
+	authGuard := facade.NewRedisAuthGuard(redisClient, jwtSecret)
 	startAPIObservability(redisClient)
 	verificationHandlers := facade.NewEmailVerificationHandlers(
 		facade.NewRedisVerificationStore(redisClient),
@@ -37,19 +38,23 @@ func main() {
 		jwtSecret,
 		os.Getenv("AUTH_ALLOWED_EMAILS"),
 		os.Getenv("APP_BASE_URL"),
+		authGuard,
 	)
 
 	identities.SetAlertCleanup(alertsdomain.RemoveAlertsForIdentity)
 
 	r := gin.Default()
+	if err := middleware.ConfigureTrustedProxies(r, os.Getenv("TRUSTED_PROXY_CIDRS")); err != nil {
+		log.Fatalf("invalid proxy configuration: %v", err)
+	}
 	r.Use(middleware.RequestID(), middleware.Metrics())
 
 	r.GET("/api/auth/config", facade.AuthConfig)
 	r.POST("/api/auth/otp/request", otpHandlers.Request)
 	r.POST("/api/auth/otp/verify", otpHandlers.VerifyCode)
 	r.POST("/api/auth/otp/verify-link", otpHandlers.VerifyLink)
-	r.POST("/api/login", facade.Login(jwtSecret))
-	r.POST("/api/admin/login", facade.AdminLogin(adminJWTSecret))
+	r.POST("/api/login", facade.Login(jwtSecret, authGuard))
+	r.POST("/api/admin/login", facade.AdminLogin(adminJWTSecret, authGuard))
 
 	admin := r.Group("/api/admin")
 	admin.Use(middleware.Admin(adminJWTSecret))

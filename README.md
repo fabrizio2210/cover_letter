@@ -161,6 +161,8 @@ GEMINI_TOKEN=your_google_gemini_api_key
 SERPER_API_KEY=your_serper_dev_api_key
 
 # Authentication & Security
+APP_ENV=development
+TRUSTED_PROXY_CIDRS=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 ADMIN_PASSWORD=admin_secret_password
 AUTH_USERS_JSON={"owner@example.com":"user_password"}
 AUTH_ALLOWED_EMAILS=owner@example.com
@@ -168,6 +170,8 @@ APP_BASE_URL=http://localhost
 ADMIN_JWT_SECRET=super_secret_admin_jwt_signing_key_32bytes_long
 JWT_SECRET=super_secret_user_jwt_signing_key_32bytes_long
 ```
+
+`APP_ENV=development` is required to permit local development fallbacks and shorter secrets. Outside `development`/`dev`/`test`, the API refuses to start unless both JWT secrets are at least 32 bytes, are not placeholder values, and differ from each other. `TRUSTED_PROXY_CIDRS` must list the reverse-proxy addresses allowed to supply client-IP headers.
 
 ### 3. Bootstrap Dependencies
 
@@ -291,6 +295,8 @@ Production runs on a 3-node Docker Swarm cluster of Raspberry Pi 4 boards (`rasp
   - `COVERLETTER_ADMIN_JWT_SECRET`
   - `COVERLETTER_JWT_SECRET`
   - `COVERLETTER_SERPER_API_KEY`
+
+`COVERLETTER_JWT_SECRET` and `COVERLETTER_ADMIN_JWT_SECRET` must each be at least 32 bytes and must differ. Production defaults to fail-closed secret validation and trusts the private reverse-proxy ranges supplied through `TRUSTED_PROXY_CIDRS`.
 
 ### Deployment Pipeline (`CICD.sh`)
 Deployments are managed by `CICD.sh`, which:

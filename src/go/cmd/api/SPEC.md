@@ -59,11 +59,13 @@ Per-user collections:
 
 | Variable | Default | Required | Used by |
 |---|---|---|---|
-| `JWT_SECRET` | `change_this_secret` | Yes (change in prod) | User JWT signing/verification and OTP MAC key derivation |
+| `APP_ENV` | production behavior | No | Explicitly set `development`, `dev`, or `test` to allow weak/missing JWT secret fallback; other values enforce production secret validation |
+| `JWT_SECRET` | *(none)* | Yes (production) | User JWT signing/verification, OTP MAC key derivation, and auth-guard keying; production requires >= 32 bytes and a non-placeholder value distinct from `ADMIN_JWT_SECRET` |
+| `TRUSTED_PROXY_CIDRS` | *(none)* | No | Comma-separated IP/CIDR trusted reverse proxies for client-IP derivation; default trusts none |
 | `AUTH_ALLOWED_EMAILS` | *(none)* | No | Comma-separated allow-list of emails permitted for OTP login (`/api/auth/otp/*`) |
 | `APP_BASE_URL` | *(none)* | Yes (when `AUTH_ALLOWED_EMAILS` is non-empty) | Absolute `http(s)` base URL for magic sign-in links in OTP login emails |
 | `AUTH_USERS_JSON` | *(none)* | No | Optional JSON map of normalized email addresses to passwords for dev/emergency password login (`/api/login`) |
-| `ADMIN_JWT_SECRET` | *(none)* | Yes | Admin JWT signing/verification |
+| `ADMIN_JWT_SECRET` | *(none)* | Yes (production) | Admin JWT signing/verification; production requires >= 32 bytes and must differ from `JWT_SECRET` |
 | `ADMIN_PASSWORD` | *(none)* | Yes (for admin login) | Admin login credential check |
 | `MONGO_HOST` | *(none)* | Yes | `db/mongo.go` MongoDB URI |
 | `REDIS_HOST` | `localhost` | No | Redis clients in handlers |
@@ -136,15 +138,15 @@ Timestamp format used across domains:
 
 User flows:
 - **Primary (Email OTP & Magic Link)**: `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, and `POST /api/auth/otp/verify-link` authenticate emails permitted by `AUTH_ALLOWED_EMAILS` using single-use, HMAC-protected Redis challenges and asynchronous `otp` emails on `emails_to_send` containing both a magic link (`APP_BASE_URL`) and a fallback 6-digit code. Successful OTP login seeds `user_settings` with the verified email on a best-effort basis when no email is currently saved.
-- **Fallback (Email & Password)**: `POST /api/login` authenticates `{ email, password }` against the optional `AUTH_USERS_JSON` map (for development and emergencies) and issues a user JWT with `sub` and `exp`. Returns `403` when `AUTH_USERS_JSON` is unset/empty, `500 Configuration error` when malformed, and `401 Unauthorized` when email is unknown or password is wrong.
+- **Fallback (Email & Password)**: `POST /api/login` authenticates `{ email, password }` against the optional `AUTH_USERS_JSON` map (for development and emergencies) and issues a user JWT with `sub` and `exp`. Returns `403` when `AUTH_USERS_JSON` is unset/empty, `500 Configuration error` when malformed, `401 Unauthorized` when email is unknown or password is wrong, and `429` with `Retry-After` when account/IP Redis lockouts are active. Lockout checks fail open if Redis is unavailable.
 - **Auth config**: `GET /api/auth/config` reports `{ "password_login_enabled": bool }` so the frontend conditionally displays the password-login fallback.
 - User `sub` is always derived as a deterministic hash of the normalized (trimmed, lowercased) email address (SHA-256 first 16 bytes, lowercase hex).
-- Middleware validates HS256 with `JWT_SECRET` and extracts `sub` into request context.
+- Middleware requires HS256, a non-empty string `sub`, and a valid `exp`, validating with `JWT_SECRET` before extracting `sub` into request context.
 - Per-user DB name is derived from `sub` as `cover_letter_<sub>`.
 
 Admin flow:
-- Admin login endpoint issues JWT with `sub`, `role = "admin"`, and `exp`.
-- Admin middleware validates HS256 with `ADMIN_JWT_SECRET`.
+- Admin login endpoint issues JWT with `sub`, `role = "admin"`, and `exp`; failed attempts use per-IP and global Redis lockouts (`429` with `Retry-After`) that fail open if Redis is unavailable.
+- Admin middleware requires HS256, a non-empty `sub`, a valid `exp`, and `role == "admin"`, validating with `ADMIN_JWT_SECRET`.
 - Routes under `/api/admin/*` require `role == "admin"`.
 - Global collection mutations (`POST/PUT/DELETE /api/admin/companies*` and `/api/admin/job-descriptions*`) are admin-only. Regular user JWTs may only read `/api/companies` and `/api/job-descriptions`.
 

@@ -521,6 +521,8 @@ services:
       - export ADMIN_PASSWORD="$$(cat /run/secrets/COVERLETTER_ADMIN_PASSWORD)" && export AUTH_USERS_JSON="$$(cat /run/secrets/COVERLETTER_AUTH_USERS_JSON)" && export AUTH_ALLOWED_EMAILS="$$(cat /run/secrets/COVERLETTER_AUTH_ALLOWED_EMAILS)" && export APP_BASE_URL="$$(cat /run/secrets/COVERLETTER_APP_BASE_URL)" && export ADMIN_JWT_SECRET="$$(cat /run/secrets/COVERLETTER_ADMIN_JWT_SECRET)" && export JWT_SECRET="$$(cat /run/secrets/COVERLETTER_JWT_SECRET)" && exec ./api
     environment:
       <<: *observability-env
+      APP_ENV: production
+      TRUSTED_PROXY_CIDRS: "${TRUSTED_PROXY_CIDRS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master

@@ -103,7 +103,7 @@ func TestLogin(t *testing.T) {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			ctx, recorder := apitesting.CreateGinTestContext(http.MethodPost, "/api/login", req)
-			Login([]byte("jwt-secret"))(ctx)
+			Login([]byte("jwt-secret"), nil)(ctx)
 
 			if recorder.Code != tc.expectStatus {
 				t.Fatalf("unexpected status: got %d, want %d: %s", recorder.Code, tc.expectStatus, recorder.Body.String())
