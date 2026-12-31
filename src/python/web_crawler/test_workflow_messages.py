@@ -4,7 +4,10 @@ import json
 import unittest
 
 from src.python.common import common_pb2
-from src.python.web_crawler.workflow_messages import job_update_event_to_json
+from src.python.web_crawler.workflow_messages import (
+    crawl_progress_to_dict,
+    job_update_event_to_json,
+)
 
 
 class JobUpdateEventSerializationTests(unittest.TestCase):
@@ -30,6 +33,22 @@ class JobUpdateEventSerializationTests(unittest.TestCase):
         payload = json.loads(job_update_event_to_json(event))
 
         self.assertNotIn("emitted_at", payload)
+
+
+class CrawlProgressSerializationTests(unittest.TestCase):
+    def test_includes_user_id(self):
+        payload = common_pb2.CrawlProgress(
+            run_id="run-1",
+            identity_id="identity-1",
+            user_id="user-1",
+            status="running",
+            workflow="crawler_ycombinator",
+        )
+
+        serialized = crawl_progress_to_dict(payload)
+
+        self.assertEqual(serialized["user_id"], "user-1")
+        self.assertEqual(serialized["identity_id"], "identity-1")
 
 
 if __name__ == "__main__":

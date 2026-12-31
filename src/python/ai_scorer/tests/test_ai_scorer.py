@@ -1145,6 +1145,31 @@ class AiScorerUnitTests(unittest.TestCase):
         self.assertEqual(stored.get("scoring_status"), "failed")
 
 
+    def test_scoring_progress_includes_user_id(self):
+        jobs, companies, identities, score_docs, _, job_id, identity_id = self._scoring_fixture()
+        manager = ScoringRunManager(jobs, score_docs, user_id="user-42")
+        redis_client = FakeRedisClient()
+        provider = FakeDecisionsProvider()
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=redis_client,
+            scoring_progress_channel="scoring_progress_channel",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+        )
+
+        payloads = [json.loads(payload) for _, payload in redis_client.published_messages]
+        self.assertTrue(payloads)
+        self.assertTrue(all(payload.get("user_id") == "user-42" for payload in payloads))
+
+
 class DecisionProviderTests(unittest.TestCase):
     def test_missing_credentials_raises(self):
         provider = GeminiDecisionsProvider("gemini-decision-2")

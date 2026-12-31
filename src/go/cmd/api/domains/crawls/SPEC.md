@@ -71,21 +71,25 @@ Response `409`:
 
 ### GET /api/crawls/active
 
-Response `200`: array of active or recently terminal crawl snapshots.
+Response `200`: array of active or recently terminal crawl snapshots owned by the authenticated user.
 
 Rules:
+- Only snapshots whose `user_id` matches the authenticated JWT `sub` are returned.
 - Latest server-side snapshot used to bootstrap UI after refresh.
 - Multiple entries may exist for one `run_id` and `identity_id` when workflows run in parallel.
 - Distinct contributions are preserved by `workflow_run_id`.
+- Snapshot `user_id` is included in the response payload.
+- Snapshots without a `user_id` are visible to admin telemetry only.
 
 ### GET /api/crawls/activity-summary
 
 Response `200`: global queue depths and identity-scoped active workflows.
 
 Query params:
-- `identity_id` optional: filters active workflows to the selected identity.
+- `identity_id` optional: filters active workflows to the selected identity, within the caller's own snapshots.
 
 Rules:
+- `active_workflows` includes only the authenticated user's crawl snapshots; passing another tenant's `identity_id` yields an empty list.
 - Queue-depth values are global Redis results, not identity-scoped: `ZCARD` for sorted-set queues (`crawler_trigger_queue` and `job_scoring_queue`) and `LLEN` for all list-based queues.
 - Active workflows include `queued` and `running` states.
 
@@ -111,7 +115,7 @@ Rules:
 
 Require a valid admin JWT (`ADMIN_JWT_SECRET`, `role == "admin"`). Missing or non-admin tokens return `401`/`403`.
 
-- `GET /api/admin/crawls/activity-summary`: returns global Redis queue depths and currently active workflows across runs (same response shape as `GET /api/crawls/activity-summary`, without requiring a per-user JWT).
+- `GET /api/admin/crawls/activity-summary`: returns global Redis queue depths and currently active workflows across all users/runs, including legacy snapshots without `user_id` (same response shape as `GET /api/crawls/activity-summary`, without requiring a per-user JWT).
 - `GET /api/admin/crawls/last-run/workflow-stats`: returns the latest completed `crawler_` workflow stats (same response shape and ordering as `GET /api/crawls/last-run/workflow-stats`).
 - `GET /api/admin/crawls/workflow-cumulative-jobs`: returns global cumulative persisted discovery counters by `crawler_` workflow (same response shape and ordering as `GET /api/crawls/workflow-cumulative-jobs`).
 
@@ -124,12 +128,19 @@ Response `200`: SSE stream.
 Event name: `crawl-progress`
 
 Rules:
-- API can multiplex updates for multiple identities.
-- Clients filter by `identity_id`, `workflow_id`, and `workflow_run_id`.
+- Requires authenticated user JWT; missing/empty user context returns `401`.
+- Delivers only crawl progress events whose `user_id` matches the authenticated JWT `sub`; events for other tenants and events without `user_id` are never delivered.
+- Optional `identity_id` query parameter further restricts the stream to that owned identity.
+- Clients may additionally filter by `identity_id`, `workflow_id`, and `workflow_run_id`.
 
 ### GET /api/scoring/active
 
-Response `200`: array of active or recently terminal scoring snapshots.
+Response `200`: array of active or recently terminal scoring snapshots owned by the authenticated user.
+
+Rules:
+- Only snapshots whose `user_id` matches the authenticated JWT `sub` are returned.
+- Optional `identity_id` query filter applies only within the caller's snapshots.
+- Snapshots without `user_id` are visible to admin telemetry only.
 
 ### GET /api/scoring/stream
 
@@ -138,7 +149,9 @@ Response `200`: SSE stream.
 Event name: `scoring-progress`
 
 Rules:
-- API can multiplex updates for multiple identities.
+- Requires authenticated user JWT; missing/empty user context returns `401`.
+- Delivers only scoring progress events whose `user_id` matches the authenticated JWT `sub`; events for other tenants and events without `user_id` are never delivered.
+- Optional `identity_id` query parameter further restricts the stream to that owned identity.
 - Shared UI widgets should prioritize crawl progress when both crawl and scoring are active.
 
 ## Queue And Channel Contracts
@@ -203,6 +216,7 @@ Payload:
 	"workflow_run_id": "<workflow execution attempt id>",
 	"workflow_id": "crawler_ycombinator",
 	"identity_id": "<identity hex object id>",
+	"user_id": "<jwt sub>",
 	"status": "queued",
 	"workflow": "queued",
 	"message": "Waiting for worker pickup",
@@ -228,6 +242,7 @@ Rules:
 - `started_at` is set on first `running` event.
 - `finished_at` is set on terminal states.
 - Most recent event per `workflow_run_id` is authoritative.
+- Producers must populate `user_id` from the trigger/dispatch or job-retire payload; events with an empty `user_id` are hidden from user streams/state and remain visible to admin telemetry only.
 
 ### Channel: `scoring_progress_channel`
 
@@ -243,6 +258,7 @@ Payload:
 {
 	"run_id": "<scoring run id>",
 	"identity_id": "<identity hex object id>",
+	"user_id": "<jwt sub>",
 	"status": "running",
 	"message": "Scoring in progress",
 	"estimated_total": 24,
@@ -264,6 +280,7 @@ Rules:
 - `percent` is integer 0..100.
 - New scoring runs start from 0%.
 - Most recent event per `run_id` is authoritative.
+- The scorer must populate `user_id` from the scoring queue message; events with an empty `user_id` are hidden from user streams/state and remain visible to admin telemetry only.
 
 ## Implementation
 

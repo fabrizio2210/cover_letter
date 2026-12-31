@@ -282,5 +282,49 @@ class EnrichmentRetiringJobsTests(unittest.TestCase):
         self.assertEqual([entry["job_id"] for entry in top_collection.docs[0]["entries"]], ["other"])
 
 
+class EnrichmentRetiringJobsWorkerTests(unittest.TestCase):
+    def test_worker_publishes_progress_with_user_id_from_event(self):
+        from src.python.common import common_pb2
+        from src.python.web_crawler.enrichment_retiring_jobs import worker as worker_module
+        from src.python.web_crawler.workflow_messages import job_retire_event_to_json
+
+        config = CrawlerConfig(mongo_host="mongodb://localhost:27017/", db_name="cover_letter_global")
+        event = common_pb2.JobRetireEvent(
+            run_id="run-1",
+            workflow_run_id="wf-1",
+            identity_id=str(ObjectId()),
+            job_id=str(ObjectId()),
+            user_id="user-42",
+        )
+        raw_payload = job_retire_event_to_json(event)
+
+        class FakeRedis:
+            def __init__(self):
+                self.calls = 0
+
+            def blpop(self, keys, timeout=30):
+                self.calls += 1
+                if self.calls == 1:
+                    return ("queue", raw_payload)
+                raise RuntimeError("stop")
+
+        fake_redis = FakeRedis()
+        result = MagicMock(updated_count=0, deleted_count=0)
+        with patch.object(worker_module, "_connect_redis", return_value=fake_redis), \
+            patch.object(worker_module, "get_database", return_value=FakeDatabase()), \
+            patch.object(worker_module, "run_enrichment_retiring_jobs", return_value=result), \
+            patch.object(worker_module, "publish_progress") as mock_publish, \
+            patch.object(worker_module.time, "sleep", side_effect=StopIteration):
+            with self.assertRaises(StopIteration):
+                worker_module.worker_main(config)
+
+        statuses = [call.kwargs.get("status") for call in mock_publish.mock_calls if hasattr(call, "kwargs")]
+        self.assertIn("running", statuses)
+        self.assertIn("completed", statuses)
+        self.assertTrue(
+            all(call.kwargs.get("user_id") == "user-42" for call in mock_publish.mock_calls if hasattr(call, "kwargs"))
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

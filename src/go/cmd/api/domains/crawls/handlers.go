@@ -78,15 +78,24 @@ type MongoSingleResultIface interface {
 	Decode(v interface{}) error
 }
 
-type crawlSubscriber chan *models.CrawlProgress
-type scoringSubscriber chan *models.ScoringProgress
+type crawlSubscriber struct {
+	channel    chan *models.CrawlProgress
+	userID     string
+	identityID string
+}
+
+type scoringSubscriber struct {
+	channel    chan *models.ScoringProgress
+	userID     string
+	identityID string
+}
 
 type crawlProgressHub struct {
 	mu                    sync.RWMutex
 	snapshots             map[string]*models.CrawlProgress
 	latestStatsByWorkflow map[string]lastRunWorkflowStatsItem
 	latestCompletedAt     *timestamppb.Timestamp
-	subscribers           map[int]crawlSubscriber
+	subscribers           map[int]*crawlSubscriber
 	nextID                int
 	bridgeOnce            sync.Once
 }
@@ -94,7 +103,7 @@ type crawlProgressHub struct {
 type scoringProgressHub struct {
 	mu          sync.RWMutex
 	snapshots   map[string]*models.ScoringProgress
-	subscribers map[int]scoringSubscriber
+	subscribers map[int]*scoringSubscriber
 	nextID      int
 	bridgeOnce  sync.Once
 }
@@ -102,12 +111,12 @@ type scoringProgressHub struct {
 var crawlHub = &crawlProgressHub{
 	snapshots:             make(map[string]*models.CrawlProgress),
 	latestStatsByWorkflow: make(map[string]lastRunWorkflowStatsItem),
-	subscribers:           make(map[int]crawlSubscriber),
+	subscribers:           make(map[int]*crawlSubscriber),
 }
 
 var scoringHub = &scoringProgressHub{
 	snapshots:   make(map[string]*models.ScoringProgress),
-	subscribers: make(map[int]scoringSubscriber),
+	subscribers: make(map[int]*scoringSubscriber),
 }
 
 var getMongoClient = func() MongoClientIface {
@@ -258,6 +267,7 @@ func TriggerCrawl(c *gin.Context) {
 	queuedSnapshot := &models.CrawlProgress{
 		RunId:          runID,
 		IdentityId:     identityID,
+		UserId:         userIDStr,
 		Status:         "queued",
 		Workflow:       "queued",
 		Message:        "Waiting for worker pickup",
@@ -316,10 +326,21 @@ func TriggerCrawl(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{"message": "Crawl queued successfully", "run_id": runID, "identity_id": identityID, "status": "queued"})
 }
 
+func authenticatedUserID(c *gin.Context) (string, bool) {
+	userIDRaw, _ := c.Get("userId")
+	userID, _ := userIDRaw.(string)
+	return userID, strings.TrimSpace(userID) != ""
+}
+
 func GetActiveCrawls(c *gin.Context) {
 	ensureCrawlProgressBridge()
+	userID, ok := authenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
 	identityID := c.Query("identity_id")
-	c.JSON(http.StatusOK, crawlHub.listSnapshots(identityID))
+	c.JSON(http.StatusOK, crawlHub.listSnapshotsForUser(userID, identityID))
 }
 
 func GetLastRunWorkflowStats(c *gin.Context) {
@@ -367,14 +388,7 @@ func GetWorkflowCumulativeJobs(c *gin.Context) {
 	c.JSON(http.StatusOK, workflowCumulativeJobsResponse{Workflows: workflows})
 }
 
-func GetActivitySummary(c *gin.Context) {
-	ensureCrawlProgressBridge()
-	ensureScoringProgressBridge()
-
-	identityID := c.Query("identity_id")
-
-	// Collect active crawl snapshots for this identity
-	activeCrawls := crawlHub.listSnapshots(identityID)
+func buildActivitySummary(identityID string, activeCrawls []*models.CrawlProgress) activitySummaryResponse {
 	activeWorkflows := make([]activeWorkflowItem, 0)
 	for _, crawl := range activeCrawls {
 		if (crawl.Status == "queued" || crawl.Status == "running") && isCrawlBlockingWorkflowSnapshot(crawl) {
@@ -390,11 +404,11 @@ func GetActivitySummary(c *gin.Context) {
 		}
 	}
 
-	// Get queue depths
+	// Queue depths are global Redis results, not identity-scoped.
 	queues := getQueueNames()
 	queueDepths := getQueueDepths(queues)
 
-	response := activitySummaryResponse{
+	return activitySummaryResponse{
 		IdentityID:      identityID,
 		ActiveWorkflows: activeWorkflows,
 		GlobalQueueDepth: activityQueueDepth{
@@ -408,14 +422,28 @@ func GetActivitySummary(c *gin.Context) {
 			JobScoring:           queueDepths[queueJobScoring],
 		},
 	}
-
-	c.JSON(http.StatusOK, response)
 }
 
-// Admin telemetry handlers reuse the same read-only crawler telemetry logic
-// behind the admin JWT middleware. They are intentionally identity-agnostic.
+func GetActivitySummary(c *gin.Context) {
+	ensureCrawlProgressBridge()
+	ensureScoringProgressBridge()
+
+	userID, ok := authenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	identityID := c.Query("identity_id")
+	c.JSON(http.StatusOK, buildActivitySummary(identityID, crawlHub.listSnapshotsForUser(userID, identityID)))
+}
+
+// Admin telemetry handlers stay global and are protected by the admin JWT middleware.
 func GetAdminActivitySummary(c *gin.Context) {
-	GetActivitySummary(c)
+	ensureCrawlProgressBridge()
+	ensureScoringProgressBridge()
+
+	identityID := c.Query("identity_id")
+	c.JSON(http.StatusOK, buildActivitySummary(identityID, crawlHub.listSnapshots(identityID)))
 }
 
 func GetAdminLastRunWorkflowStats(c *gin.Context) {
@@ -429,12 +457,19 @@ func GetAdminWorkflowCumulativeJobs(c *gin.Context) {
 func StreamCrawlProgress(c *gin.Context) {
 	ensureCrawlProgressBridge()
 
+	userID, ok := authenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	identityID := c.Query("identity_id")
+
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")
 	c.Writer.Header().Set("Connection", "keep-alive")
 	c.Writer.Header().Set("X-Accel-Buffering", "no")
 
-	subscriberID, subscriber := crawlHub.subscribe()
+	subscriberID, subscriber := crawlHub.subscribe(userID, identityID)
 	defer crawlHub.unsubscribe(subscriberID)
 
 	ctx := c.Request.Context()
@@ -469,19 +504,31 @@ func StreamCrawlProgress(c *gin.Context) {
 
 func GetActiveScoring(c *gin.Context) {
 	ensureScoringProgressBridge()
+	userID, ok := authenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
 	identityID := c.Query("identity_id")
-	c.JSON(http.StatusOK, scoringHub.listSnapshots(identityID))
+	c.JSON(http.StatusOK, scoringHub.listSnapshotsForUser(userID, identityID))
 }
 
 func StreamScoringProgress(c *gin.Context) {
 	ensureScoringProgressBridge()
+
+	userID, ok := authenticatedUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		return
+	}
+	identityID := c.Query("identity_id")
 
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")
 	c.Writer.Header().Set("Connection", "keep-alive")
 	c.Writer.Header().Set("X-Accel-Buffering", "no")
 
-	subscriberID, subscriber := scoringHub.subscribe()
+	subscriberID, subscriber := scoringHub.subscribe(userID, identityID)
 	defer scoringHub.unsubscribe(subscriberID)
 
 	ctx := c.Request.Context()
@@ -574,34 +621,62 @@ func ensureScoringProgressBridge() {
 	})
 }
 
+func crawlSubscriberMatches(subscriber *crawlSubscriber, snapshot *models.CrawlProgress) bool {
+	if subscriber == nil || snapshot == nil {
+		return false
+	}
+	if subscriber.userID == "" || snapshot.UserId == "" || subscriber.userID != snapshot.UserId {
+		return false
+	}
+	if subscriber.identityID != "" && subscriber.identityID != snapshot.IdentityId {
+		return false
+	}
+	return true
+}
+
+func scoringSubscriberMatches(subscriber *scoringSubscriber, snapshot *models.ScoringProgress) bool {
+	if subscriber == nil || snapshot == nil {
+		return false
+	}
+	if subscriber.userID == "" || snapshot.UserId == "" || subscriber.userID != snapshot.UserId {
+		return false
+	}
+	if subscriber.identityID != "" && subscriber.identityID != snapshot.IdentityId {
+		return false
+	}
+	return true
+}
+
 func (h *crawlProgressHub) publish(snapshot *models.CrawlProgress) {
 	normalized := normalizeCrawlProgress(cloneCrawlProgress(snapshot))
 
 	h.mu.Lock()
 	h.snapshots[crawlSnapshotKey(normalized)] = normalized
 	h.updateWorkflowStatsLocked(normalized)
-	subscribers := make([]crawlSubscriber, 0, len(h.subscribers))
+	subscribers := make([]*crawlSubscriber, 0, len(h.subscribers))
 	for _, subscriber := range h.subscribers {
-		subscribers = append(subscribers, subscriber)
+		if crawlSubscriberMatches(subscriber, normalized) {
+			subscribers = append(subscribers, subscriber)
+		}
 	}
 	h.mu.Unlock()
 
 	for _, subscriber := range subscribers {
 		broadcast := cloneCrawlProgress(normalized)
 		select {
-		case subscriber <- broadcast:
+		case subscriber.channel <- broadcast:
 		default:
 		}
 	}
 }
 
-func (h *crawlProgressHub) subscribe() (int, crawlSubscriber) {
+func (h *crawlProgressHub) subscribe(userID, identityID string) (int, chan *models.CrawlProgress) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.nextID++
 	id := h.nextID
-	channel := make(crawlSubscriber, 16)
-	h.subscribers[id] = channel
+	channel := make(chan *models.CrawlProgress, 16)
+	h.subscribers[id] = &crawlSubscriber{channel: channel, userID: userID, identityID: identityID}
 	return id, channel
 }
 
@@ -610,28 +685,30 @@ func (h *scoringProgressHub) publish(snapshot *models.ScoringProgress) {
 
 	h.mu.Lock()
 	h.snapshots[normalized.RunId] = normalized
-	subscribers := make([]scoringSubscriber, 0, len(h.subscribers))
+	subscribers := make([]*scoringSubscriber, 0, len(h.subscribers))
 	for _, subscriber := range h.subscribers {
-		subscribers = append(subscribers, subscriber)
+		if scoringSubscriberMatches(subscriber, normalized) {
+			subscribers = append(subscribers, subscriber)
+		}
 	}
 	h.mu.Unlock()
 
 	for _, subscriber := range subscribers {
 		broadcast := cloneScoringProgress(normalized)
 		select {
-		case subscriber <- broadcast:
+		case subscriber.channel <- broadcast:
 		default:
 		}
 	}
 }
 
-func (h *scoringProgressHub) subscribe() (int, scoringSubscriber) {
+func (h *scoringProgressHub) subscribe(userID, identityID string) (int, chan *models.ScoringProgress) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.nextID++
 	id := h.nextID
-	channel := make(scoringSubscriber, 16)
-	h.subscribers[id] = channel
+	channel := make(chan *models.ScoringProgress, 16)
+	h.subscribers[id] = &scoringSubscriber{channel: channel, userID: userID, identityID: identityID}
 	return id, channel
 }
 
@@ -640,7 +717,7 @@ func (h *scoringProgressHub) unsubscribe(id int) {
 	defer h.mu.Unlock()
 	if subscriber, ok := h.subscribers[id]; ok {
 		delete(h.subscribers, id)
-		close(subscriber)
+		close(subscriber.channel)
 	}
 }
 
@@ -657,12 +734,28 @@ func (h *scoringProgressHub) listSnapshots(identityID string) []*models.ScoringP
 	return result
 }
 
+func (h *scoringProgressHub) listSnapshotsForUser(userID, identityID string) []*models.ScoringProgress {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	result := make([]*models.ScoringProgress, 0)
+	for _, snapshot := range h.snapshots {
+		if userID == "" || snapshot.UserId == "" || snapshot.UserId != userID {
+			continue
+		}
+		if identityID != "" && snapshot.IdentityId != identityID {
+			continue
+		}
+		result = append(result, cloneScoringProgress(snapshot))
+	}
+	return result
+}
+
 func (h *crawlProgressHub) unsubscribe(id int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if subscriber, ok := h.subscribers[id]; ok {
 		delete(h.subscribers, id)
-		close(subscriber)
+		close(subscriber.channel)
 	}
 }
 
@@ -671,6 +764,35 @@ func (h *crawlProgressHub) listSnapshots(identityID string) []*models.CrawlProgr
 	defer h.mu.RUnlock()
 	result := make([]*models.CrawlProgress, 0, len(h.snapshots))
 	for _, snapshot := range h.snapshots {
+		if h.isSupersededQueuedLifecycleSnapshotLocked(snapshot) {
+			continue
+		}
+		if identityID != "" && snapshot.IdentityId != identityID {
+			continue
+		}
+		result = append(result, cloneCrawlProgress(snapshot))
+	}
+
+	sort.Slice(result, func(i, j int) bool {
+		left := timestampSeconds(result[i].UpdatedAt)
+		right := timestampSeconds(result[j].UpdatedAt)
+		if left == right {
+			return result[i].RunId < result[j].RunId
+		}
+		return left > right
+	})
+
+	return result
+}
+
+func (h *crawlProgressHub) listSnapshotsForUser(userID, identityID string) []*models.CrawlProgress {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	result := make([]*models.CrawlProgress, 0)
+	for _, snapshot := range h.snapshots {
+		if userID == "" || snapshot.UserId == "" || snapshot.UserId != userID {
+			continue
+		}
 		if h.isSupersededQueuedLifecycleSnapshotLocked(snapshot) {
 			continue
 		}
@@ -1146,7 +1268,7 @@ func ResetCrawlStateForTests() {
 	crawlHub.latestCompletedAt = nil
 	for id, subscriber := range crawlHub.subscribers {
 		delete(crawlHub.subscribers, id)
-		close(subscriber)
+		close(subscriber.channel)
 	}
 	crawlHub.nextID = 0
 }

@@ -233,6 +233,7 @@ Request body (required):
 
 Behavior:
 - `identity_id` is mandatory and must be a valid MongoDB hex ObjectID string.
+- `identity_id` must exist in the authenticated user's per-user `identities` collection. If it is absent (including another tenant's identity), return `404` with `{ "error": "Identity not found" }` and do not enqueue. If the ownership lookup fails, return `500` and do not enqueue.
 - The validated `identity_id` is always forwarded in the `job_scoring_queue` payload and canonical sorted-set member.
 - The handler enqueues with `ZADD NX`; an already-waiting identical message is idempotent and still returns `200`.
 
@@ -240,6 +241,12 @@ Response `200`:
 
 ```json
 { "message": "Scoring queued successfully" }
+```
+
+Response `404`:
+
+```json
+{ "error": "Identity not found" }
 ```
 
 ### POST /api/job-descriptions/:id/check
@@ -251,6 +258,7 @@ Request body (JSON):
 ```
 
 Required fields: `identity_id` (valid hex ObjectID). Returns `400` if missing or invalid.
+The identity must exist in the authenticated user's per-user `identities` collection; otherwise return `404` with `{ "error": "Identity not found" }` and do not enqueue. Ownership lookup failures return `500` and do not enqueue.
 
 Response `202`:
 

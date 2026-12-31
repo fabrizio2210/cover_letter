@@ -659,6 +659,7 @@ class CrawlProgress(google.protobuf.message.Message):
     REASON_FIELD_NUMBER: builtins.int
     WORKFLOW_RUN_ID_FIELD_NUMBER: builtins.int
     WORKFLOW_ID_FIELD_NUMBER: builtins.int
+    USER_ID_FIELD_NUMBER: builtins.int
     run_id: typing.Text
     identity_id: typing.Text
     status: typing.Text
@@ -676,6 +677,7 @@ class CrawlProgress(google.protobuf.message.Message):
     reason: typing.Text
     workflow_run_id: typing.Text
     workflow_id: typing.Text
+    user_id: typing.Text
     def __init__(self,
         *,
         run_id: typing.Text = ...,
@@ -692,9 +694,10 @@ class CrawlProgress(google.protobuf.message.Message):
         reason: typing.Text = ...,
         workflow_run_id: typing.Text = ...,
         workflow_id: typing.Text = ...,
+        user_id: typing.Text = ...,
         ) -> None: ...
     def HasField(self, field_name: typing_extensions.Literal["finished_at",b"finished_at","started_at",b"started_at","updated_at",b"updated_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["completed",b"completed","estimated_total",b"estimated_total","finished_at",b"finished_at","identity_id",b"identity_id","message",b"message","percent",b"percent","reason",b"reason","run_id",b"run_id","started_at",b"started_at","status",b"status","updated_at",b"updated_at","workflow",b"workflow","workflow_id",b"workflow_id","workflow_run_id",b"workflow_run_id"]) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["completed",b"completed","estimated_total",b"estimated_total","finished_at",b"finished_at","identity_id",b"identity_id","message",b"message","percent",b"percent","reason",b"reason","run_id",b"run_id","started_at",b"started_at","status",b"status","updated_at",b"updated_at","user_id",b"user_id","workflow",b"workflow","workflow_id",b"workflow_id","workflow_run_id",b"workflow_run_id"]) -> None: ...
 global___CrawlProgress = CrawlProgress
 
 class ScoringProgress(google.protobuf.message.Message):
@@ -710,6 +713,7 @@ class ScoringProgress(google.protobuf.message.Message):
     UPDATED_AT_FIELD_NUMBER: builtins.int
     FINISHED_AT_FIELD_NUMBER: builtins.int
     REASON_FIELD_NUMBER: builtins.int
+    USER_ID_FIELD_NUMBER: builtins.int
     run_id: typing.Text
     identity_id: typing.Text
     status: typing.Text
@@ -724,6 +728,7 @@ class ScoringProgress(google.protobuf.message.Message):
     @property
     def finished_at(self) -> google.protobuf.timestamp_pb2.Timestamp: ...
     reason: typing.Text
+    user_id: typing.Text
     def __init__(self,
         *,
         run_id: typing.Text = ...,
@@ -737,9 +742,10 @@ class ScoringProgress(google.protobuf.message.Message):
         updated_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
         finished_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
         reason: typing.Text = ...,
+        user_id: typing.Text = ...,
         ) -> None: ...
     def HasField(self, field_name: typing_extensions.Literal["finished_at",b"finished_at","started_at",b"started_at","updated_at",b"updated_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["completed",b"completed","estimated_total",b"estimated_total","finished_at",b"finished_at","identity_id",b"identity_id","message",b"message","percent",b"percent","reason",b"reason","run_id",b"run_id","started_at",b"started_at","status",b"status","updated_at",b"updated_at"]) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["completed",b"completed","estimated_total",b"estimated_total","finished_at",b"finished_at","identity_id",b"identity_id","message",b"message","percent",b"percent","reason",b"reason","run_id",b"run_id","started_at",b"started_at","status",b"status","updated_at",b"updated_at","user_id",b"user_id"]) -> None: ...
 global___ScoringProgress = ScoringProgress
 
 class JobUpdateEvent(google.protobuf.message.Message):

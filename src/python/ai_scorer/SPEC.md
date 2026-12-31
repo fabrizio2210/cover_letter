@@ -199,6 +199,7 @@ Payload shape:
 {
   "run_id": "<scoring run id>",
   "identity_id": "<identity hex object id>",
+  "user_id": "<jwt sub>",
   "status": "running",
   "message": "Scoring in progress",
   "estimated_total": 24,
@@ -216,6 +217,7 @@ Progress rules:
 - Each scoring run starts from `0%`.
 - `percent` is an integer in range `0..100`.
 - Terminal statuses are `completed` and `failed`; terminal events include `finished_at`.
+- Every progress event must include `user_id` from the scoring queue message; the API uses it to scope scoring state and SSE streams to the owning tenant. Empty `user_id` events are admin-only.
 - Publish failures must be logged but must not terminate scoring-job processing.
 
 ---

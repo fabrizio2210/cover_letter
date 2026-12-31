@@ -627,6 +627,9 @@ class CrawlerLevelsFyiWorkerTests(unittest.TestCase):
         statuses = [call.kwargs.get("status") for call in mock_publish.mock_calls if hasattr(call, "kwargs")]
         self.assertIn("running", statuses)
         self.assertIn("completed", statuses)
+        self.assertTrue(
+            all(call.kwargs.get("user_id") == "test_user" for call in mock_publish.mock_calls if hasattr(call, "kwargs"))
+        )
 
     def test_worker_main_failure_publishes_failed_status(self):
         config = _make_config()

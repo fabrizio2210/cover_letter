@@ -185,6 +185,7 @@ message CrawlProgress {
     string reason = 12;
     string workflow_run_id = 13;
     string workflow_id = 14;
+    string user_id = 15;
 }
 
 message ScoringProgress {
@@ -199,6 +200,7 @@ message ScoringProgress {
     google.protobuf.Timestamp updated_at = 9;
     google.protobuf.Timestamp finished_at = 10;
     string reason = 11;
+    string user_id = 12;
 }
 
 message JobUpdateEvent {

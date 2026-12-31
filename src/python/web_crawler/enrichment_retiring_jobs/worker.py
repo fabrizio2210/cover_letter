@@ -87,6 +87,7 @@ def worker_main(config: CrawlerConfig) -> None:
             run_id = event.run_id
             workflow_run_id = event.workflow_run_id
             identity_id = event.identity_id
+            user_id = event.user_id.strip()
             job_id = event.job_id
 
             if not job_id:
@@ -110,6 +111,7 @@ def worker_main(config: CrawlerConfig) -> None:
                 config,
                 run_id=run_id,
                 identity_id=identity_id,
+                user_id=user_id,
                 status="running",
                 workflow=_WORKFLOW_ID,
                 estimated_total=1,
@@ -128,6 +130,7 @@ def worker_main(config: CrawlerConfig) -> None:
                     config,
                     run_id=run_id,
                     identity_id=identity_id,
+                    user_id=user_id,
                     status="completed",
                     workflow=_WORKFLOW_ID,
                     estimated_total=1,
@@ -153,6 +156,7 @@ def worker_main(config: CrawlerConfig) -> None:
                     config,
                     run_id=run_id,
                     identity_id=identity_id,
+                    user_id=user_id,
                     status="failed",
                     workflow=_WORKFLOW_ID,
                     estimated_total=1,

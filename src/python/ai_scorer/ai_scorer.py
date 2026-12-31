@@ -216,6 +216,7 @@ def publish_scoring_progress(redis_client, channel_name, state, status: str, mes
     progress = common_pb2.ScoringProgress(
         run_id=str(getattr(state, "run_id", "")),
         identity_id=str(getattr(state, "identity_id", "")),
+        user_id=str(getattr(state, "user_id", "") or ""),
         status=status,
         message=message,
         estimated_total=int(getattr(state, "estimated_total", 0)),
@@ -241,12 +242,13 @@ def publish_scoring_progress(redis_client, channel_name, state, status: str, mes
     redis_client.publish(channel_name, json.dumps(payload, ensure_ascii=False))
 
 
-def snapshot_scoring_state(state):
+def snapshot_scoring_state(state, user_id=""):
     if state is None:
         return None
     snapshot = common_pb2.ScoringProgress(
         run_id=str(getattr(state, "run_id", "")),
         identity_id=str(getattr(state, "identity_id", "")),
+        user_id=str(user_id or getattr(state, "user_id", "") or ""),
         estimated_total=int(getattr(state, "estimated_total", 0)),
         completed=int(getattr(state, "completed", 0)),
         percent=progress_percent(
@@ -262,9 +264,10 @@ def snapshot_scoring_state(state):
 
 
 class ScoringRunManager:
-    def __init__(self, job_descriptions_col, job_preference_scores_col):
+    def __init__(self, job_descriptions_col, job_preference_scores_col, user_id=""):
         self._job_descriptions_col = job_descriptions_col
         self._job_preference_scores_col = job_preference_scores_col
+        self._user_id = str(user_id or "")
         self._scoring_runs: dict[str, common_pb2.ScoringProgress] = {}
         self._start_event_published: set[str] = set()
         self._lock = threading.Lock()
@@ -285,7 +288,7 @@ class ScoringRunManager:
             if should_publish_start:
                 self._start_event_published.add(identity_id)
 
-            return snapshot_scoring_state(state), should_publish_start
+            return snapshot_scoring_state(state, self._user_id), should_publish_start
 
     def advance(self, identity_doc):
         identity_id = get_message_id(identity_doc)
@@ -306,7 +309,7 @@ class ScoringRunManager:
             )
             if completed_run:
                 self._start_event_published.discard(identity_id)
-            return snapshot_scoring_state(state), completed_run
+            return snapshot_scoring_state(state, self._user_id), completed_run
 
 
 def start_or_reuse_scoring_run(identity_doc, job_descriptions_col, job_preference_scores_col, scoring_runs):
@@ -1432,6 +1435,7 @@ def scoring_worker_loop(
                     user_managers[user_id] = ScoringRunManager(
                         global_db["job-descriptions"],
                         job_preference_scores_col,
+                        user_id=user_id,
                     )
                 scoring_run_manager = user_managers[user_id]
 

@@ -71,6 +71,7 @@ def crawl_progress_to_dict(payload: common_pb2.CrawlProgress) -> dict[str, Any]:
         "workflow_run_id": payload.workflow_run_id,
         "workflow_id": payload.workflow_id,
         "identity_id": payload.identity_id,
+        "user_id": payload.user_id,
         "status": payload.status,
         "workflow": payload.workflow,
         "message": payload.message,

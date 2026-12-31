@@ -126,11 +126,11 @@ func resetHubs() {
 	crawlHub = &crawlProgressHub{
 		snapshots:             make(map[string]*models.CrawlProgress),
 		latestStatsByWorkflow: make(map[string]lastRunWorkflowStatsItem),
-		subscribers:           make(map[int]crawlSubscriber),
+		subscribers:           make(map[int]*crawlSubscriber),
 	}
 	scoringHub = &scoringProgressHub{
 		snapshots:   make(map[string]*models.ScoringProgress),
-		subscribers: make(map[int]scoringSubscriber),
+		subscribers: make(map[int]*scoringSubscriber),
 	}
 
 	// Disable bridge goroutine startup in unit tests.
@@ -494,9 +494,9 @@ func TestCrawlHubLastRunWorkflowStats(t *testing.T) {
 func TestCrawlHubSubscribeUnsubscribe(t *testing.T) {
 	setTestGlobals(t)
 
-	id, ch := crawlHub.subscribe()
+	id, ch := crawlHub.subscribe("user-1", "")
 
-	crawlHub.publish(&models.CrawlProgress{RunId: "r1", Status: "running"})
+	crawlHub.publish(&models.CrawlProgress{RunId: "r1", UserId: "user-1", Status: "running"})
 	select {
 	case msg := <-ch:
 		if msg == nil || msg.RunId != "r1" {
@@ -725,6 +725,7 @@ func TestTriggerCrawl(t *testing.T) {
 		}
 
 		c, w := testctx.CreateGinTestContext(http.MethodPost, "/api/crawls", makeReq(validReqBody))
+		c.Set("userId", "user-1")
 		TriggerCrawl(c)
 		if w.Code != http.StatusAccepted {
 			t.Fatalf("expected 202, got %d body=%s", w.Code, w.Body.String())
@@ -743,6 +744,10 @@ func TestTriggerCrawl(t *testing.T) {
 		if body["run_id"] == "" {
 			t.Fatal("expected non-empty run_id")
 		}
+		snapshots := crawlHub.listSnapshotsForUser("user-1", identityID)
+		if len(snapshots) != 1 || snapshots[0].UserId != "user-1" {
+			t.Fatalf("expected queued snapshot with user_id=user-1, got %+v", snapshots)
+		}
 	})
 }
 
@@ -750,6 +755,7 @@ func TestGetActiveCrawls(t *testing.T) {
 	setTestGlobals(t)
 
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/active", nil)
+	c.Set("userId", "user-1")
 	GetActiveCrawls(c)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
@@ -763,11 +769,13 @@ func TestGetActiveCrawls(t *testing.T) {
 		t.Fatalf("expected empty list, got %d", len(empty))
 	}
 
-	crawlHub.publish(&models.CrawlProgress{RunId: "r1", IdentityId: "id1", Status: "running"})
-	crawlHub.publish(&models.CrawlProgress{RunId: "r2", IdentityId: "id2", Status: "running"})
+	crawlHub.publish(&models.CrawlProgress{RunId: "r1", IdentityId: "id1", UserId: "user-1", Status: "running"})
+	crawlHub.publish(&models.CrawlProgress{RunId: "r2", IdentityId: "id2", UserId: "user-1", Status: "running"})
+	crawlHub.publish(&models.CrawlProgress{RunId: "r3", IdentityId: "id3", UserId: "user-2", Status: "running"})
 
 	req, _ := http.NewRequest(http.MethodGet, "/api/crawls/active?identity_id=id2", nil)
 	c2, w2 := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/active?identity_id=id2", req)
+	c2.Set("userId", "user-1")
 	GetActiveCrawls(c2)
 	if w2.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w2.Code)
@@ -789,6 +797,7 @@ func TestGetActiveCrawls_OmitsSupersededQueuedLifecycleSnapshots(t *testing.T) {
 	crawlHub.publish(&models.CrawlProgress{
 		RunId:      "r1",
 		IdentityId: "id1",
+		UserId:     "user-1",
 		Status:     "queued",
 		Workflow:   "queued",
 		UpdatedAt:  timestamppb.New(now.Add(-2 * time.Minute)),
@@ -798,6 +807,7 @@ func TestGetActiveCrawls_OmitsSupersededQueuedLifecycleSnapshots(t *testing.T) {
 		WorkflowRunId: "wr1",
 		WorkflowId:    workflowCrawlerYCombinator,
 		IdentityId:    "id1",
+		UserId:        "user-1",
 		Status:        "completed",
 		Workflow:      workflowCrawlerYCombinator,
 		UpdatedAt:     timestamppb.New(now.Add(-1 * time.Minute)),
@@ -805,6 +815,7 @@ func TestGetActiveCrawls_OmitsSupersededQueuedLifecycleSnapshots(t *testing.T) {
 
 	req, _ := http.NewRequest(http.MethodGet, "/api/crawls/active?identity_id=id1", nil)
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/active?identity_id=id1", req)
+	c.Set("userId", "user-1")
 	GetActiveCrawls(c)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
@@ -992,6 +1003,7 @@ func TestStreamCrawlProgress(t *testing.T) {
 	defer cancel()
 	req = req.WithContext(ctx)
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/stream", req)
+	c.Set("userId", "user-1")
 
 	done := make(chan struct{})
 	go func() {
@@ -1000,7 +1012,7 @@ func TestStreamCrawlProgress(t *testing.T) {
 	}()
 
 	waitForCrawlSubscribers(t, 1)
-	crawlHub.publish(&models.CrawlProgress{RunId: "run-1", IdentityId: "id-1", Status: "running", Percent: 10})
+	crawlHub.publish(&models.CrawlProgress{RunId: "run-1", IdentityId: "id-1", UserId: "user-1", Status: "running", Percent: 10})
 
 	time.Sleep(20 * time.Millisecond)
 	cancel()
@@ -1023,11 +1035,13 @@ func TestStreamCrawlProgress(t *testing.T) {
 func TestGetActiveScoring(t *testing.T) {
 	setTestGlobals(t)
 
-	scoringHub.publish(&models.ScoringProgress{RunId: "s1", IdentityId: "id1", Status: "running"})
-	scoringHub.publish(&models.ScoringProgress{RunId: "s2", IdentityId: "id2", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "s1", IdentityId: "id1", UserId: "user-1", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "s2", IdentityId: "id2", UserId: "user-1", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "s3", IdentityId: "id3", UserId: "user-2", Status: "running"})
 
 	req, _ := http.NewRequest(http.MethodGet, "/api/scoring/active?identity_id=id1", nil)
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/scoring/active?identity_id=id1", req)
+	c.Set("userId", "user-1")
 	GetActiveScoring(c)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
@@ -1050,6 +1064,7 @@ func TestStreamScoringProgress(t *testing.T) {
 	defer cancel()
 	req = req.WithContext(ctx)
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/scoring/stream", req)
+	c.Set("userId", "user-1")
 
 	done := make(chan struct{})
 	go func() {
@@ -1058,7 +1073,7 @@ func TestStreamScoringProgress(t *testing.T) {
 	}()
 
 	waitForScoringSubscribers(t, 1)
-	scoringHub.publish(&models.ScoringProgress{RunId: "score-1", IdentityId: "id-1", Status: "running", Percent: 10})
+	scoringHub.publish(&models.ScoringProgress{RunId: "score-1", IdentityId: "id-1", UserId: "user-1", Status: "running", Percent: 10})
 
 	time.Sleep(20 * time.Millisecond)
 	cancel()
@@ -1102,7 +1117,7 @@ func TestCrawlHubLastRunWorkflowStatsFallbackFromSnapshots(t *testing.T) {
 	// Build a hub with snapshots but no pre-computed latestStatsByWorkflow to exercise fallback branch.
 	h := &crawlProgressHub{
 		snapshots:             map[string]*models.CrawlProgress{},
-		subscribers:           map[int]crawlSubscriber{},
+		subscribers:           map[int]*crawlSubscriber{},
 		latestStatsByWorkflow: map[string]lastRunWorkflowStatsItem{},
 	}
 	now := time.Now().UTC()
@@ -1200,6 +1215,7 @@ func TestGetActivitySummary(t *testing.T) {
 
 	// Test with empty state
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/activity-summary", nil)
+	c.Set("userId", "user-1")
 	GetActivitySummary(c)
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d", w.Code)
@@ -1218,6 +1234,7 @@ func TestGetActivitySummary(t *testing.T) {
 	crawlHub.publish(&models.CrawlProgress{
 		RunId:      "r1",
 		IdentityId: "id1",
+		UserId:     "user-1",
 		Status:     "running",
 		WorkflowId: workflowCrawlerYCombinator,
 		Message:    "Processing companies",
@@ -1225,6 +1242,7 @@ func TestGetActivitySummary(t *testing.T) {
 	crawlHub.publish(&models.CrawlProgress{
 		RunId:      "r2",
 		IdentityId: "id1",
+		UserId:     "user-1",
 		Status:     "running",
 		WorkflowId: "enrichment_retiring_jobs",
 		Message:    "Checking stale jobs",
@@ -1239,6 +1257,7 @@ func TestGetActivitySummary(t *testing.T) {
 	// Test with identity filter
 	req, _ := http.NewRequest(http.MethodGet, "/api/crawls/activity-summary?identity_id=id1", nil)
 	c2, w2 := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/activity-summary?identity_id=id1", req)
+	c2.Set("userId", "user-1")
 	GetActivitySummary(c2)
 
 	if w2.Code != http.StatusOK {
@@ -1337,5 +1356,205 @@ func TestApplyQueueDefaults(t *testing.T) {
 
 	if result[queueCrawlerATSExtraction] != defaultCrawlerATSExtractionQueue {
 		t.Fatalf("expected default for ATS extraction queue, got %s", result[queueCrawlerATSExtraction])
+	}
+}
+
+func TestCrawlAndScoringStateAreUserScoped(t *testing.T) {
+	setTestGlobals(t)
+
+	now := time.Now().UTC()
+	crawlHub.publish(&models.CrawlProgress{
+		RunId:      "crawl-a",
+		IdentityId: "identity-a",
+		UserId:     "user-a",
+		Status:     "running",
+		WorkflowId: workflowCrawlerYCombinator,
+		UpdatedAt:  timestamppb.New(now),
+	})
+	crawlHub.publish(&models.CrawlProgress{
+		RunId:      "crawl-b",
+		IdentityId: "identity-b",
+		UserId:     "user-b",
+		Status:     "running",
+		WorkflowId: workflowCrawlerYCombinator,
+		UpdatedAt:  timestamppb.New(now),
+	})
+	crawlHub.publish(&models.CrawlProgress{
+		RunId:      "crawl-legacy",
+		IdentityId: "identity-legacy",
+		Status:     "running",
+		WorkflowId: workflowCrawlerYCombinator,
+		UpdatedAt:  timestamppb.New(now),
+	})
+	scoringHub.publish(&models.ScoringProgress{RunId: "score-a", IdentityId: "identity-a", UserId: "user-a", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "score-b", IdentityId: "identity-b", UserId: "user-b", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "score-legacy", IdentityId: "identity-legacy", Status: "running"})
+
+	getActiveCrawls := func(userID, identityID string) []*models.CrawlProgress {
+		target := "/api/crawls/active"
+		if identityID != "" {
+			target += "?identity_id=" + identityID
+		}
+		c, w := testctx.CreateGinTestContext(http.MethodGet, target, nil)
+		if userID != "" {
+			c.Set("userId", userID)
+		}
+		GetActiveCrawls(c)
+		if userID == "" {
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401 without user, got %d", w.Code)
+			}
+			return nil
+		}
+		if w.Code != http.StatusOK {
+			t.Fatalf("GetActiveCrawls status %d", w.Code)
+		}
+		var items []*models.CrawlProgress
+		if err := json.Unmarshal(w.Body.Bytes(), &items); err != nil {
+			t.Fatalf("decode active crawls: %v", err)
+		}
+		return items
+	}
+
+	items := getActiveCrawls("user-a", "")
+	if len(items) != 1 || items[0].RunId != "crawl-a" {
+		t.Fatalf("expected only user-a crawl, got %+v", items)
+	}
+	if items := getActiveCrawls("user-a", "identity-b"); len(items) != 0 {
+		t.Fatalf("expected empty cross-tenant identity filter, got %+v", items)
+	}
+	if items := getActiveCrawls("user-a", "identity-a"); len(items) != 1 || items[0].RunId != "crawl-a" {
+		t.Fatalf("unexpected filtered own crawl: %+v", items)
+	}
+	_ = getActiveCrawls("", "")
+
+	getActiveScoring := func(userID, identityID string) []*models.ScoringProgress {
+		target := "/api/scoring/active"
+		if identityID != "" {
+			target += "?identity_id=" + identityID
+		}
+		c, w := testctx.CreateGinTestContext(http.MethodGet, target, nil)
+		if userID != "" {
+			c.Set("userId", userID)
+		}
+		GetActiveScoring(c)
+		if userID == "" {
+			if w.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401 without user, got %d", w.Code)
+			}
+			return nil
+		}
+		if w.Code != http.StatusOK {
+			t.Fatalf("GetActiveScoring status %d", w.Code)
+		}
+		var items []*models.ScoringProgress
+		if err := json.Unmarshal(w.Body.Bytes(), &items); err != nil {
+			t.Fatalf("decode active scoring: %v", err)
+		}
+		return items
+	}
+
+	scoringItems := getActiveScoring("user-a", "")
+	if len(scoringItems) != 1 || scoringItems[0].RunId != "score-a" {
+		t.Fatalf("expected only user-a scoring, got %+v", scoringItems)
+	}
+	if items := getActiveScoring("user-a", "identity-b"); len(items) != 0 {
+		t.Fatalf("expected empty cross-tenant scoring filter, got %+v", items)
+	}
+	_ = getActiveScoring("", "")
+
+	// User activity summary is scoped to the caller.
+	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/activity-summary", nil)
+	c.Set("userId", "user-a")
+	GetActivitySummary(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("activity summary status %d", w.Code)
+	}
+	var userSummary activitySummaryResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &userSummary); err != nil {
+		t.Fatalf("decode user summary: %v", err)
+	}
+	if len(userSummary.ActiveWorkflows) != 1 {
+		t.Fatalf("expected 1 active workflow for user-a, got %+v", userSummary.ActiveWorkflows)
+	}
+
+	// Admin telemetry remains global, including legacy snapshots without user_id.
+	cAdmin, wAdmin := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/activity-summary", nil)
+	GetAdminActivitySummary(cAdmin)
+	if wAdmin.Code != http.StatusOK {
+		t.Fatalf("admin activity summary status %d", wAdmin.Code)
+	}
+	var adminSummary activitySummaryResponse
+	if err := json.Unmarshal(wAdmin.Body.Bytes(), &adminSummary); err != nil {
+		t.Fatalf("decode admin summary: %v", err)
+	}
+	if len(adminSummary.ActiveWorkflows) != 3 {
+		t.Fatalf("expected 3 global active workflows, got %+v", adminSummary.ActiveWorkflows)
+	}
+}
+
+func TestStreamsOnlyDeliverCallerEvents(t *testing.T) {
+	setTestGlobals(t)
+
+	startStream := func(handler gin.HandlerFunc, userID string) (context.CancelFunc, *httptest.ResponseRecorder, chan struct{}) {
+		req, _ := http.NewRequest(http.MethodGet, "/stream", nil)
+		ctx, cancel := context.WithCancel(req.Context())
+		req = req.WithContext(ctx)
+		c, w := testctx.CreateGinTestContext(http.MethodGet, "/stream", req)
+		if userID != "" {
+			c.Set("userId", userID)
+		}
+		done := make(chan struct{})
+		go func() {
+			handler(c)
+			close(done)
+		}()
+		return cancel, w, done
+	}
+
+	cancelCrawl, crawlRecorder, crawlDone := startStream(StreamCrawlProgress, "user-a")
+	waitForCrawlSubscribers(t, 1)
+	crawlHub.publish(&models.CrawlProgress{RunId: "foreign-crawl", IdentityId: "id-b", UserId: "user-b", Status: "running"})
+	crawlHub.publish(&models.CrawlProgress{RunId: "own-crawl", IdentityId: "id-a", UserId: "user-a", Status: "running"})
+	crawlHub.publish(&models.CrawlProgress{RunId: "legacy-crawl", IdentityId: "id-legacy", Status: "running"})
+	time.Sleep(20 * time.Millisecond)
+	cancelCrawl()
+	<-crawlDone
+	crawlBody := crawlRecorder.Body.String()
+	if !strings.Contains(crawlBody, "own-crawl") {
+		t.Fatalf("expected own crawl event, got %s", crawlBody)
+	}
+	if strings.Contains(crawlBody, "foreign-crawl") || strings.Contains(crawlBody, "legacy-crawl") {
+		t.Fatalf("leaked foreign or legacy crawl event: %s", crawlBody)
+	}
+
+	cancelScoring, scoringRecorder, scoringDone := startStream(StreamScoringProgress, "user-a")
+	waitForScoringSubscribers(t, 1)
+	scoringHub.publish(&models.ScoringProgress{RunId: "foreign-score", IdentityId: "id-b", UserId: "user-b", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "own-score", IdentityId: "id-a", UserId: "user-a", Status: "running"})
+	scoringHub.publish(&models.ScoringProgress{RunId: "legacy-score", IdentityId: "id-legacy", Status: "running"})
+	time.Sleep(20 * time.Millisecond)
+	cancelScoring()
+	<-scoringDone
+	scoringBody := scoringRecorder.Body.String()
+	if !strings.Contains(scoringBody, "own-score") {
+		t.Fatalf("expected own scoring event, got %s", scoringBody)
+	}
+	if strings.Contains(scoringBody, "foreign-score") || strings.Contains(scoringBody, "legacy-score") {
+		t.Fatalf("leaked foreign or legacy scoring event: %s", scoringBody)
+	}
+
+	// Missing authenticated user ID must fail closed, not open an unfiltered stream.
+	req, _ := http.NewRequest(http.MethodGet, "/api/crawls/stream", nil)
+	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/stream", req)
+	StreamCrawlProgress(c)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 without user for crawl stream, got %d", w.Code)
+	}
+	req, _ = http.NewRequest(http.MethodGet, "/api/scoring/stream", nil)
+	c, w = testctx.CreateGinTestContext(http.MethodGet, "/api/scoring/stream", req)
+	StreamScoringProgress(c)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 without user for scoring stream, got %d", w.Code)
 	}
 }

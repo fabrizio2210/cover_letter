@@ -312,6 +312,26 @@ func jobDescriptionsCollection() (MongoCollectionIface, MongoClientIface, string
 	return jobDescriptions, client, dbName
 }
 
+func identityBelongsToAuthenticatedUser(c *gin.Context, identityOID primitive.ObjectID) (bool, error) {
+	userIDRaw, _ := c.Get("userId")
+	userIDStr, _ := userIDRaw.(string)
+	userIDStr = strings.TrimSpace(userIDStr)
+	if userIDStr == "" {
+		return false, nil
+	}
+	collection := getMongoClient().
+		Database(db.GetDatabaseName("identities", userIDStr)).
+		Collection("identities")
+	var identity bson.M
+	if err := collection.FindOne(context.Background(), bson.M{"_id": identityOID}).Decode(&identity); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
 type jobDescriptionsQueryParams struct {
 	Page              int
 	PageSize          int
@@ -1070,8 +1090,18 @@ func CheckJobDescription(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing required field 'identity_id'"})
 		return
 	}
-	if _, parseErr := primitive.ObjectIDFromHex(identityID); parseErr != nil {
+	identityOID, parseErr := primitive.ObjectIDFromHex(identityID)
+	if parseErr != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid identity_id"})
+		return
+	}
+	owned, ownershipErr := identityBelongsToAuthenticatedUser(c, identityOID)
+	if ownershipErr != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to verify identity"})
+		return
+	}
+	if !owned {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Identity not found"})
 		return
 	}
 
@@ -1131,8 +1161,18 @@ func ScoreJobDescription(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Missing required field 'identity_id'"})
 		return
 	}
-	if _, parseErr := primitive.ObjectIDFromHex(identityID); parseErr != nil {
+	identityOID, parseErr := primitive.ObjectIDFromHex(identityID)
+	if parseErr != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid identity_id"})
+		return
+	}
+	owned, ownershipErr := identityBelongsToAuthenticatedUser(c, identityOID)
+	if ownershipErr != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to verify identity"})
+		return
+	}
+	if !owned {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Identity not found"})
 		return
 	}
 

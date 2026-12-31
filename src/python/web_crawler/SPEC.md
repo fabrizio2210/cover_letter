@@ -630,6 +630,7 @@ Payload:
   "workflow_run_id": "<workflow execution attempt id>",
   "workflow_id": "crawler_ycombinator",
   "identity_id": "<identity hex object id>",
+  "user_id": "<jwt sub>",
   "status": "running",
   "workflow": "crawler_ycombinator",
   "message": "Collecting company candidates",
@@ -656,6 +657,7 @@ Rules:
 - `workflow_run_id` must uniquely identify one workflow execution attempt.
 - `workflow` should equal `workflow_id` for workflow-level events and may be `queued` or `finalizing` for parent-run lifecycle events.
 - `finished_at` is populated only for terminal events.
+- Every progress event must carry `user_id` from the trigger/dispatch or job-retire payload; the API uses it to scope user state and SSE streams to the owning tenant. Empty `user_id` events are admin-only.
 - Terminal `failed` events should include a short machine-readable `reason` and a human-readable `message`.
 - Clients must treat the most recent event per `workflow_run_id` as the authoritative live snapshot for that workflow contribution.
 - Multiple active workflow snapshots may coexist under one parent `run_id` and one `identity_id`.

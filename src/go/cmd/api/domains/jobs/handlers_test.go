@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	apptest "github.com/fabrizio2210/cover_letter/src/go/cmd/api/testing"
 	"github.com/gin-gonic/gin"
@@ -168,6 +170,12 @@ func setMockClient(col map[string]*mockMongoCollection) func() {
 		return &mockMongoClient{collections: col}
 	})
 	return func() { getMongoClient = orig }
+}
+
+func identityOwnershipCollection() *mockMongoCollection {
+	return &mockMongoCollection{
+		findOneResult: &mockMongoSingleResult{doc: bson.M{"_id": primitive.NewObjectID()}},
+	}
 }
 
 func setQueuePushProviderForTest(provider func(ctx context.Context, queueName string, payload []byte) error) func() {
@@ -1568,6 +1576,7 @@ func TestCheckJobDescription_Success_DefaultQueueAndPayload(t *testing.T) {
 	}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
 		"job-descriptions": jobDescriptions,
+		"identities":       identityOwnershipCollection(),
 	})
 	defer cleanup()
 
@@ -1670,6 +1679,7 @@ func TestCheckJobDescription_InvalidIDAndQueueFailure(t *testing.T) {
 	}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
 		"job-descriptions": jobDescriptions,
+		"identities":       identityOwnershipCollection(),
 	})
 	defer cleanup()
 
@@ -1682,6 +1692,7 @@ func TestCheckJobDescription_InvalidIDAndQueueFailure(t *testing.T) {
 	req := newJSONRequest(t, http.MethodPost, "/api/job-descriptions/id/check", map[string]string{"identity_id": identityID})
 	c, w := apptest.CreateGinTestContext(http.MethodPost, "/api/job-descriptions/id/check", req)
 	c.Params = gin.Params{{Key: "id", Value: primitive.NewObjectID().Hex()}}
+	c.Set("userId", "user-42")
 	CheckJobDescription(c)
 
 	if w.Code != http.StatusInternalServerError {
@@ -1698,6 +1709,7 @@ func TestScoreJobDescription_QueueOverrideAndFailure(t *testing.T) {
 	}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
 		"job-descriptions": jobDescriptions,
+		"identities":       identityOwnershipCollection(),
 	})
 	defer cleanup()
 
@@ -1713,6 +1725,7 @@ func TestScoreJobDescription_QueueOverrideAndFailure(t *testing.T) {
 	req := newJSONRequest(t, http.MethodPost, "/api/job-descriptions/id/score", map[string]string{"identity_id": primitive.NewObjectID().Hex()})
 	c, w := apptest.CreateGinTestContext(http.MethodPost, "/api/job-descriptions/id/score", req)
 	c.Params = gin.Params{{Key: "id", Value: primitive.NewObjectID().Hex()}}
+	c.Set("userId", "user-42")
 	ScoreJobDescription(c)
 
 	if gotQueue != "custom_score_queue" {
@@ -1732,6 +1745,7 @@ func TestScoreJobDescription_IncludesIdentityIDInQueuedPayload(t *testing.T) {
 	}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
 		"job-descriptions": jobDescriptions,
+		"identities":       identityOwnershipCollection(),
 	})
 	defer cleanup()
 
@@ -1832,12 +1846,14 @@ func TestScoreJobDescription_InvalidIDAndNotFound(t *testing.T) {
 	}
 	cleanup := setMockClient(map[string]*mockMongoCollection{
 		"job-descriptions": jobDescriptions,
+		"identities":       identityOwnershipCollection(),
 	})
 	defer cleanup()
 
 	reqNotFound := newJSONRequest(t, http.MethodPost, "/api/job-descriptions/id/score", map[string]string{"identity_id": primitive.NewObjectID().Hex()})
 	cNotFound, wNotFound := apptest.CreateGinTestContext(http.MethodPost, "/api/job-descriptions/id/score", reqNotFound)
 	cNotFound.Params = gin.Params{{Key: "id", Value: primitive.NewObjectID().Hex()}}
+	cNotFound.Set("userId", "user-42")
 	ScoreJobDescription(cNotFound)
 
 	if wNotFound.Code != http.StatusNotFound {
@@ -2002,5 +2018,134 @@ func TestResetJobUpdateStateForTests(t *testing.T) {
 	}
 	if jobUpdateHub_.nextID != 0 {
 		t.Fatalf("expected nextID reset to 0, got %d", jobUpdateHub_.nextID)
+	}
+}
+
+type scopedMongoDB struct {
+	collections map[string]MongoCollectionIface
+}
+
+func (m *scopedMongoDB) Collection(name string) MongoCollectionIface {
+	if col, ok := m.collections[name]; ok {
+		return col
+	}
+	return &mockMongoCollection{}
+}
+
+type scopedMongoClient struct {
+	dbs map[string]*scopedMongoDB
+}
+
+func (m *scopedMongoClient) Database(name string) MongoDatabaseIface {
+	if database, ok := m.dbs[name]; ok {
+		return database
+	}
+	return &scopedMongoDB{collections: map[string]MongoCollectionIface{}}
+}
+
+func TestScoreAndCheckRequireOwnedIdentity(t *testing.T) {
+	jobDescriptions := &mockMongoCollection{
+		findOneResult: &mockMongoSingleResult{doc: bson.M{"_id": primitive.NewObjectID()}},
+	}
+	ownedIdentities := &mockMongoCollection{
+		findOneResult: &mockMongoSingleResult{doc: bson.M{"_id": primitive.NewObjectID()}},
+	}
+	missingIdentities := &mockMongoCollection{
+		findOneResult: &mockMongoSingleResult{err: mongo.ErrNoDocuments},
+	}
+	errorIdentities := &mockMongoCollection{
+		findOneResult: &mockMongoSingleResult{err: errors.New("mongo unavailable")},
+	}
+
+	client := &scopedMongoClient{dbs: map[string]*scopedMongoDB{
+		db.GetDatabaseName("job-descriptions", ""): {
+			collections: map[string]MongoCollectionIface{"job-descriptions": jobDescriptions},
+		},
+		db.GetDatabaseName("identities", "user-a"): {
+			collections: map[string]MongoCollectionIface{"identities": ownedIdentities},
+		},
+		db.GetDatabaseName("identities", "user-b"): {
+			collections: map[string]MongoCollectionIface{"identities": missingIdentities},
+		},
+		db.GetDatabaseName("identities", "user-error"): {
+			collections: map[string]MongoCollectionIface{"identities": errorIdentities},
+		},
+	}}
+	origClient := getMongoClient
+	SetMongoClientProvider(func() MongoClientIface { return client })
+	defer func() { getMongoClient = origClient }()
+
+	queueCalls := 0
+	restoreScoring := setScoringQueuePushProviderForTest(func(_ context.Context, _ string, _ []byte) error {
+		queueCalls++
+		return nil
+	})
+	defer restoreScoring()
+	restoreRetiring := setQueuePushProviderForTest(func(_ context.Context, _ string, _ []byte) error {
+		queueCalls++
+		return nil
+	})
+	defer restoreRetiring()
+
+	jobID := primitive.NewObjectID().Hex()
+	identityID := primitive.NewObjectID().Hex()
+
+	callScore := func(userID string) *httptest.ResponseRecorder {
+		req := newJSONRequest(t, http.MethodPost, "/api/job-descriptions/id/score", map[string]string{"identity_id": identityID})
+		c, w := apptest.CreateGinTestContext(http.MethodPost, "/api/job-descriptions/id/score", req)
+		c.Params = gin.Params{{Key: "id", Value: jobID}}
+		if userID != "" {
+			c.Set("userId", userID)
+		}
+		ScoreJobDescription(c)
+		return w
+	}
+	callCheck := func(userID string) *httptest.ResponseRecorder {
+		req := newJSONRequest(t, http.MethodPost, "/api/job-descriptions/id/check", map[string]string{"identity_id": identityID})
+		c, w := apptest.CreateGinTestContext(http.MethodPost, "/api/job-descriptions/id/check", req)
+		c.Params = gin.Params{{Key: "id", Value: jobID}}
+		if userID != "" {
+			c.Set("userId", userID)
+		}
+		CheckJobDescription(c)
+		return w
+	}
+
+	if w := callScore("user-a"); w.Code != http.StatusOK {
+		t.Fatalf("expected owned score request 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if queueCalls != 1 {
+		t.Fatalf("expected 1 queue call after owned score, got %d", queueCalls)
+	}
+	if w := callScore("user-b"); w.Code != http.StatusNotFound {
+		t.Fatalf("expected cross-tenant score request 404, got %d: %s", w.Code, w.Body.String())
+	}
+	if w := callScore(""); w.Code != http.StatusNotFound {
+		t.Fatalf("expected unauthenticated score request 404, got %d", w.Code)
+	}
+	if w := callScore("user-error"); w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected ownership lookup error 500, got %d", w.Code)
+	}
+	if queueCalls != 1 {
+		t.Fatalf("expected denied/error score requests not to enqueue, got %d calls", queueCalls)
+	}
+
+	if w := callCheck("user-a"); w.Code != http.StatusAccepted {
+		t.Fatalf("expected owned check request 202, got %d: %s", w.Code, w.Body.String())
+	}
+	if queueCalls != 2 {
+		t.Fatalf("expected 2 queue calls after owned check, got %d", queueCalls)
+	}
+	if w := callCheck("user-b"); w.Code != http.StatusNotFound {
+		t.Fatalf("expected cross-tenant check request 404, got %d: %s", w.Code, w.Body.String())
+	}
+	if w := callCheck(""); w.Code != http.StatusNotFound {
+		t.Fatalf("expected unauthenticated check request 404, got %d", w.Code)
+	}
+	if w := callCheck("user-error"); w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected ownership lookup error 500, got %d", w.Code)
+	}
+	if queueCalls != 2 {
+		t.Fatalf("expected denied/error check requests not to enqueue, got %d calls", queueCalls)
 	}
 }

@@ -71,7 +71,7 @@ Serialization helpers: `workflow_messages.job_retire_event_to_json` / `parse_job
   - On HTTP 404: write `is_open: false` and `closed_at: { seconds, nanos }`.
   - On any other response or network error: leave the document unchanged.
 - If the job is closed (`is_open: false`) and `closed_at` is older than 60 days: delete the document.
-- Publish `running` → `completed` / `failed` progress snapshots per queue message.
+- Publish `running` → `completed` / `failed` progress snapshots per queue message, carrying `user_id` from the `JobRetireEvent` so the API can scope them to the owning tenant.
 - After a successful run (`completed`), emit a `JobUpdateEvent` to `job_update_channel` **only if** the job was changed (i.e., `updated_count > 0` or `deleted_count > 0`).
 
 ---
