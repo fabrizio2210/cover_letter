@@ -194,7 +194,7 @@ class ProductionMongoReplicaTests(unittest.TestCase):
                 )
 
         frontend = self.services["coverletter-frontend"]
-        self.assertNotIn("coverletter_backend: null", frontend)
+        self.assertIn("coverletter_backend: null", frontend)
         self.assertIn("traefik_backends: null", frontend)
         self.assertIn("traefik.docker.network: traefik_backends", frontend)
 

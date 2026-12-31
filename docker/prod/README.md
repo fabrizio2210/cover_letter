@@ -100,10 +100,11 @@ Backend services use the stack-managed `coverletter_backend` overlay. It is not
 an internal Docker network because crawlers and AI services require outbound
 Internet access.
 
-The API and mongo-express also join the external `traefik_backends` network.
-Their `traefik.docker.network` label explicitly selects that network so Traefik
-does not attempt to route through the private overlay. The frontend joins only
-`traefik_backends`.
+The API, mongo-express, and frontend also join the external `traefik_backends`
+network. Their `traefik.docker.network` label explicitly selects that network so
+Traefik does not attempt to route through the private overlay. The frontend
+joins both `coverletter_backend` (so the Swarm-side Zabbix agent can scrape its
+internal metrics port) and `traefik_backends`.
 
 Mongo-express remains exposed through Traefik without dedicated HTTP
 authentication. Adding that authentication is tracked as separate work.

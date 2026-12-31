@@ -654,6 +654,7 @@ services:
         traefik.http.services.coverletter_frontend-service.loadbalancer.server.port: 80
     restart: unless-stopped
     networks:
+      - coverletter_backend
       - traefik_backends
 
 secrets:
