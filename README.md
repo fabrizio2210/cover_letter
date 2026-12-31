@@ -164,7 +164,7 @@ SERPER_API_KEY=your_serper_dev_api_key
 ADMIN_PASSWORD=admin_secret_password
 AUTH_USERS_JSON={"owner@example.com":"user_password"}
 AUTH_ALLOWED_EMAILS=owner@example.com
-APP_BASE_URL=http://localhost:4200
+APP_BASE_URL=http://localhost
 ADMIN_JWT_SECRET=super_secret_admin_jwt_signing_key_32bytes_long
 JWT_SECRET=super_secret_user_jwt_signing_key_32bytes_long
 ```
@@ -213,7 +213,7 @@ docker compose --env-file ~/.docker/coverletter-dev.env -f docker/lib/stack-dev.
 | Service | URL | Description |
 |---|---|---|
 | **Web UI** | `http://localhost:80/` | Angular Frontend via Traefik |
-| **Direct Frontend Dev** | `http://localhost:4200/` | Angular Dev Server (if running `npm start`) |
+| **Direct Frontend Dev** | `http://localhost/` | Angular Dev Server (if running `npm start`) |
 | **Backend API** | `http://localhost:80/api/` | REST API via Traefik |
 | **Direct API** | `http://localhost:8080/` | Go Gin API Port |
 | **Traefik Dashboard** | `http://localhost:8888/dashboard/` | Proxy and routing monitoring |

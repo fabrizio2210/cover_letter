@@ -86,7 +86,7 @@ services:
       REDIS_PORT: 6379
       EMAILS_TO_SEND_QUEUE: "emails_to_send"
       CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME: "enrichment_retiring_jobs_queue"
-      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:4200}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
       ALERT_POLL_INTERVAL: "5m"
       ALERT_DIGEST_HOUR_UTC: "8"
       ALERT_WEEKLY_DAY_UTC: "1"
@@ -319,7 +319,7 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - AUTH_USERS_JSON=${AUTH_USERS_JSON}
       - AUTH_ALLOWED_EMAILS=${AUTH_ALLOWED_EMAILS:-}
-      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:4200}
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost}
       - ADMIN_JWT_SECRET=${ADMIN_JWT_SECRET}
       - JWT_SECRET=${JWT_SECRET}
       - MONGO_HOST=mongodb://root:develop@mongo:27017/
