@@ -91,6 +91,10 @@ Components use these streams to update progress bars and status indicators in th
 
 ---
 
+## 6. Observability
+
+The production nginx image serves `GET /healthz` and a minimal Prometheus `/metrics` document on the internal container port and writes JSON access logs containing request method, URI, status, timing, and `X-Request-ID`. See `docs/observability/SPEC.md`.
+
 ## 6. Editing Guardrails
 
 - **Type Safety**: Maintain consistency with the Go API models. Update \`models.ts\` when API contracts change.

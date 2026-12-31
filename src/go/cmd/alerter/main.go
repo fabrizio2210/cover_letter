@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/fabrizio2210/cover_letter/src/go/internal/emailqueue"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/observability"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -55,6 +56,31 @@ func run() int {
 		logger.Error("failed to ping redis", "error", err.Error())
 		return 1
 	}
+
+	readiness := func() map[string]bool {
+		checkCtx, cancelCheck := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancelCheck()
+		return map[string]bool{
+			"mongo": mongoClient.Ping(checkCtx, nil) == nil,
+			"redis": redisClient.Ping(checkCtx).Err() == nil,
+		}
+	}
+	if err := observability.StartServer(observability.ServerOptions{Service: "alerter", Readiness: readiness}); err != nil {
+		logger.Warn("failed to start observability server", "error", err.Error())
+	}
+	queueDepth := observability.NewGauge("coverletter_queue_depth", "Number of pending messages in a Redis queue.")
+	observability.AddCollector(func() {
+		checkCtx, cancelCheck := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancelCheck()
+		for label, key := range map[string]string{
+			"emails_to_send":           cfg.EmailQueueName,
+			"enrichment_retiring_jobs": cfg.RetirementQueueName,
+		} {
+			if depth, err := redisClient.LLen(checkCtx, key).Result(); err == nil {
+				queueDepth.Set(map[string]string{"queue": label}, float64(depth))
+			}
+		}
+	})
 
 	repo := NewMongoRepository(mongoClient)
 	emailQueue := emailqueue.NewRedisQueue(redisClient, cfg.EmailQueueName)

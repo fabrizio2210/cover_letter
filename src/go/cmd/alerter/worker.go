@@ -11,9 +11,19 @@ import (
 	"github.com/fabrizio2210/cover_letter/src/go/internal/alerttime"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/emailqueue"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/jobfilter"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/observability"
 	common "github.com/fabrizio2210/cover_letter/src/go/internal/proto/common"
 	"go.mongodb.org/mongo-driver/bson"
 	"google.golang.org/protobuf/types/known/timestamppb"
+)
+
+var (
+	alertTicks               = observability.NewCounter("coverletter_alerter_ticks_total", "Alert evaluation ticks by outcome.")
+	alertTickDuration        = observability.NewHistogram("coverletter_alerter_tick_duration_seconds", "Duration of an alert evaluation tick in seconds.")
+	alertsEvaluated          = observability.NewCounter("coverletter_alerter_alerts_evaluated_total", "Due alerts evaluated by the alerter.")
+	alertDigestsEnqueued     = observability.NewCounter("coverletter_alerter_digests_enqueued_total", "Alert digest emails enqueued for delivery.")
+	alertLastSuccess         = observability.NewGauge("coverletter_alerter_last_success_timestamp_seconds", "Unix timestamp of the last successful alert evaluation tick.")
+	retirementChecksEnqueued = observability.NewCounter("coverletter_alerter_retirement_checks_enqueued_total", "Retirement-check messages enqueued by the alerter.")
 )
 
 type RetirementPublisher interface {
@@ -67,7 +77,18 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 }
 
-func (w *Worker) RunOnce(ctx context.Context) error {
+func (w *Worker) RunOnce(ctx context.Context) (err error) {
+	started := time.Now()
+	defer func() {
+		outcome := "success"
+		if err != nil {
+			outcome = "error"
+		} else {
+			alertLastSuccess.Set(nil, float64(time.Now().Unix()))
+		}
+		alertTicks.Inc(map[string]string{"outcome": outcome})
+		alertTickDuration.Observe(nil, time.Since(started).Seconds())
+	}()
 	now := w.now().UTC()
 	databases, err := w.repo.ListUserDatabases(ctx)
 	if err != nil {
@@ -126,6 +147,7 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 				w.log.Warn("failed to enqueue retirement check", "job_id", jobID, "error", err.Error())
 				tickErrors = append(tickErrors, fmt.Errorf("enqueue retirement check for %s: %w", jobID, err))
 			}
+			retirementChecksEnqueued.Inc(nil)
 		}
 	}
 	return errors.Join(tickErrors...)
@@ -142,6 +164,7 @@ func (w *Worker) processAlert(
 	now time.Time,
 	retirementChecks map[string]*common.JobRetireEvent,
 ) error {
+	alertsEvaluated.Inc(nil)
 	snapshot, err := w.repo.LoadSnapshot(ctx, database.Name, alert.GetId())
 	if err != nil {
 		return fmt.Errorf("load snapshot: %w", err)
@@ -223,6 +246,7 @@ func (w *Worker) processAlert(
 		if err := w.emails.Enqueue(ctx, envelope); err != nil {
 			return fmt.Errorf("enqueue digest: %w", err)
 		}
+		alertDigestsEnqueued.Inc(nil)
 		sets["last_notified_at"] = nowTimestamp
 	}
 	nextSnapshot := &common.JobAlertSnapshot{

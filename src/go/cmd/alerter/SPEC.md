@@ -27,6 +27,10 @@ On each tick the worker:
 
 Redis and per-database errors are logged. A `--once` run returns a non-zero exit code when a tick reports an error. Long-lived mode continues polling after errors. SIGINT/SIGTERM triggers graceful shutdown.
 
+## Observability
+
+The alerter exposes `/metrics`, `/healthz`, and `/readyz` (Mongo/Redis) on `METRICS_ADDR` (default `:9090`). It exports tick outcome/duration counters, alerts evaluated, digests enqueued, retirement checks enqueued, last-success timestamp, and email/retirement queue depths. See `docs/observability/SPEC.md`.
+
 ## Configuration
 
 | Variable | Default | Notes |

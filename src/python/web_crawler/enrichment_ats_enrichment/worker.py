@@ -12,6 +12,7 @@ from bson import ObjectId
 
 from src.python.common import common_pb2
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.metrics_helpers import start_worker_metrics
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.models import WorkflowResult
@@ -252,6 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     build_parser().parse_args()
     config = CrawlerConfig.from_env()
+    start_worker_metrics("enrichment-ats-enrichment", config, [config.crawler_enrichment_ats_enrichment_queue_name])
     worker_main(config)
 
 

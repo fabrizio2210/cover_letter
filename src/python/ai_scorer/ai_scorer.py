@@ -14,6 +14,13 @@ from google.protobuf.timestamp_pb2 import Timestamp
 from pymongo import ASCENDING, MongoClient
 
 from src.python.common import common_pb2
+from src.python.common.observability import (
+    counter,
+    gauge,
+    histogram,
+    make_redis_queue_collector,
+    start_metrics_server,
+)
 from .decision_api.parsing import parse_decisions_response, validate_na_threshold
 from .decision_api.providers import (
     DEFAULT_DECISIONS_PATH,
@@ -53,6 +60,29 @@ DEFAULT_GEMINI_DECISION_MAX_RETRIES = 3
 DEFAULT_AI_SCORER_NA_THRESHOLD = 0.5
 MAX_QUESTIONS_PER_REQUEST = 1000
 MAX_PREFERENCES_PER_REQUEST = 500
+
+scorerJobs = counter("coverletter_scorer_jobs_total", "Scoring jobs processed by outcome.")
+scorerDuration = histogram("coverletter_scorer_job_duration_seconds", "Scoring job duration in seconds.")
+scorerLastSuccess = gauge("coverletter_scorer_last_success_timestamp_seconds", "Unix timestamp of the last successfully scored job.")
+scorerLastFailure = gauge("coverletter_scorer_last_failure_timestamp_seconds", "Unix timestamp of the last failed scoring job.")
+scorerActiveGauge = gauge("coverletter_scorer_active_jobs", "Scoring jobs currently being processed.")
+scorerInvalidMessages = counter("coverletter_scorer_invalid_messages_total", "Scoring queue messages rejected as invalid.")
+geminiRequests = counter("coverletter_gemini_requests_total", "Gemini Decisions API requests by outcome.")
+geminiDuration = histogram("coverletter_gemini_request_duration_seconds", "Gemini Decisions API request duration in seconds.")
+geminiTokens = counter("coverletter_gemini_tokens_total", "Gemini Decisions token usage by kind.")
+
+
+def record_scorer_job(outcome: str, started: float) -> None:
+    try:
+        scorerJobs.inc({"outcome": outcome})
+        scorerDuration.observe(max(0.0, time.perf_counter() - started), {"outcome": outcome})
+        now_ts = time.time()
+        if outcome == "scored":
+            scorerLastSuccess.set({}, now_ts)
+        elif outcome == "failed":
+            scorerLastFailure.set({}, now_ts)
+    except Exception:
+        pass
 
 
 def scoring_status_to_bson(status: int) -> str:
@@ -530,7 +560,21 @@ def score_preferences_batch(
             input_basis=FULL_DOCUMENT_BASIS,
             preferences=cases,
         )
-        response = decision_provider.score_batch(batch)
+        gemini_started = time.perf_counter()
+        try:
+            response = decision_provider.score_batch(batch)
+        except Exception:
+            geminiRequests.inc({"outcome": "error"})
+            geminiDuration.observe(time.perf_counter() - gemini_started, {"outcome": "error"})
+            raise
+        geminiRequests.inc({"outcome": "success"})
+        geminiDuration.observe(time.perf_counter() - gemini_started, {"outcome": "success"})
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            for kind, attr in (("input", "input_tokens"), ("output", "output_tokens"), ("total", "total_tokens")):
+                value = getattr(usage, attr, None)
+                if value:
+                    geminiTokens.inc({"kind": kind}, float(value))
         parsed = parse_decisions_response(
             response.payload,
             response.question_map,
@@ -866,6 +910,7 @@ def process_scoring_job(
     if kwargs:
         raise TypeError(f"Unexpected keyword arguments: {sorted(kwargs)}")
 
+    metric_started = time.perf_counter()
     context, error = resolve_scoring_context(
         job_descriptions_col,
         companies_col,
@@ -876,14 +921,17 @@ def process_scoring_job(
 
     if error == "invalid_job_id":
         print(f"error: Invalid job_id '{job_id}'.")
+        record_scorer_job("skipped", metric_started)
         return
 
     if error == "job_not_found":
         print(f"error: job_id '{job_id}' not found.")
+        record_scorer_job("skipped", metric_started)
         return
 
     if context is None:
         print(f"error: Empty scoring context for job_id '{job_id}'.")
+        record_scorer_job("skipped", metric_started)
         return
 
     job_doc, company_doc, identity_doc, enabled_preferences = context
@@ -950,6 +998,7 @@ def process_scoring_job(
             job_id_str,
             limit=top_jobs_limit,
         )
+        record_scorer_job("skipped", metric_started)
         return
 
     if error in {"company_not_found", "identity_not_found", "no_enabled_preferences"}:
@@ -996,6 +1045,7 @@ def process_scoring_job(
             get_message_id(job_doc) if job_doc else str(job_id or ""),
             limit=top_jobs_limit,
         )
+        record_scorer_job("skipped", metric_started)
         return
 
     job_proto = job_proto_from_doc(job_doc)
@@ -1027,6 +1077,7 @@ def process_scoring_job(
             get_message_id(job_proto),
             limit=top_jobs_limit,
         )
+        record_scorer_job("skipped", metric_started)
         return
 
     job_id_str = get_message_id(job_proto)
@@ -1060,6 +1111,7 @@ def process_scoring_job(
             job_id_str,
             limit=top_jobs_limit,
         )
+        record_scorer_job("skipped", metric_started)
         return
 
     existing_pref_map = {}
@@ -1211,9 +1263,11 @@ def process_scoring_job(
             scoring_state,
         )
 
+        record_scorer_job("scored", metric_started)
         print(f"info: Successfully scored job '{job_id}'.")
 
     except Exception as exc:
+        record_scorer_job("failed", metric_started)
         upsert_identity_score_doc(
             job_preference_scores_col,
             get_message_id(job_proto),
@@ -1382,6 +1436,7 @@ def scoring_worker_loop(
                 scoring_run_manager = user_managers[user_id]
 
             print(f"info: Worker {worker_id} processing job '{job_id}' for user '{user_id}'")
+            scorerActiveGauge.add({}, 1)
             try:
                 process_scoring_job(
                     str(job_id),
@@ -1405,6 +1460,7 @@ def scoring_worker_loop(
                     f"{type(exc).__name__}: {exc}"
                 )
             finally:
+                scorerActiveGauge.add({}, -1)
                 work_queue.task_done()
     finally:
         if http_client is not None:
@@ -1485,6 +1541,12 @@ def main():
     user_managers: dict[str, ScoringRunManager] = {}
     user_managers_lock = threading.Lock()
 
+    queue_collector = make_redis_queue_collector(
+        lambda: redis_client,
+        [queue_name],
+        zset_queues=[queue_name],
+    )
+    start_metrics_server("ai-scorer", collectors=[queue_collector])
     work_queue: queue.Queue[dict | None] = queue.Queue(maxsize=max(1, worker_pool_size * 4))
     worker_threads = []
     for worker_id in range(worker_pool_size):
@@ -1526,6 +1588,7 @@ def main():
                     raw_payload = data.decode("utf-8") if isinstance(data, (bytes, bytearray)) else str(data)
                     payload = json.loads(raw_payload)
                 except Exception as exc:
+                    scorerInvalidMessages.inc({"reason": "invalid_json"})
                     print(f"error: Invalid JSON in queue message: {exc}")
                     continue
 
@@ -1533,12 +1596,15 @@ def main():
                 user_id = str(payload.get("user_id") or "").strip()
                 identity_id = str(payload.get("identity_id") or "").strip()
                 if not job_id:
+                    scorerInvalidMessages.inc({"reason": "missing_job_id"})
                     print("error: Missing required field 'job_id'.")
                     continue
                 if not user_id:
+                    scorerInvalidMessages.inc({"reason": "missing_user_id"})
                     print("error: Missing required field 'user_id'.")
                     continue
                 if not identity_id:
+                    scorerInvalidMessages.inc({"reason": "missing_identity_id"})
                     print("error: Missing required field 'identity_id'.")
                     continue
 

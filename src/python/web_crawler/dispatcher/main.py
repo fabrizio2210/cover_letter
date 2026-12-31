@@ -15,7 +15,9 @@ from src.python.web_crawler.active_runs import (
     register_active_run,
     release_identity,
 )
+from src.python.common.observability import counter, gauge
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.metrics_helpers import start_worker_metrics
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.scoring_queue import enqueue_scoring_job
 from src.python.web_crawler.db import get_database, get_user_database
@@ -31,6 +33,10 @@ logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(messa
 logger = logging.getLogger(__name__)
 
 _SCORE_ELIGIBLE_STATUSES = {"failed", "skipped"}
+
+dispatcherTriggers = counter("coverletter_dispatcher_triggers_total", "Crawl triggers processed by the dispatcher.")
+dispatcherLastSuccess = gauge("coverletter_dispatcher_last_success_timestamp_seconds", "Unix timestamp of the last dispatched crawl trigger.")
+activeCrawlsGauge = gauge("coverletter_active_crawls", "Number of active crawl runs tracked in Redis.")
 
 
 def _new_workflow_run_id() -> str:
@@ -216,6 +222,7 @@ def process_one_trigger(redis_client: redis.Redis, config: CrawlerConfig) -> boo
     run_id = payload.run_id.strip()
     user_id = payload.user_id.strip()
     if not identity_id or not run_id or not user_id:
+        dispatcherTriggers.inc({"outcome": "invalid"})
         logger.warning(
             "crawler trigger payload missing required keys: %s",
             crawl_trigger_to_dict(payload),
@@ -228,6 +235,7 @@ def process_one_trigger(redis_client: redis.Redis, config: CrawlerConfig) -> boo
         run_id,
         config.crawler_active_run_ttl_seconds,
     ):
+        dispatcherTriggers.inc({"outcome": "rejected_already_running"})
         logger.info(
             "rejecting crawl run_id=%s identity_id=%s: identity already has an active crawl",
             run_id,
@@ -331,6 +339,8 @@ def process_one_trigger(redis_client: redis.Redis, config: CrawlerConfig) -> boo
         identity_id=identity_id,
         user_id=user_id,
     )
+    dispatcherTriggers.inc({"outcome": "dispatched"})
+    dispatcherLastSuccess.set({}, time.time())
     return True
 
 
@@ -367,6 +377,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     build_parser().parse_args()
     config = CrawlerConfig.from_env()
+
+    def collect_active_crawls(client) -> None:
+        try:
+            activeCrawlsGauge.set({}, float(client.hlen("coverletter:crawler:active_runs") or 0))
+        except Exception:
+            pass
+
+    start_worker_metrics(
+        "web-crawler",
+        config,
+        [config.crawler_trigger_queue_name],
+        zset_queues=[config.crawler_trigger_queue_name],
+        extra_collector=collect_active_crawls,
+    )
     worker_main(config)
 
 

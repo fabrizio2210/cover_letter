@@ -3,6 +3,10 @@ version: '3.4'
 x-portainer-access-labels: &portainer-access-labels
   io.portainer.accesscontrol.users: coverletter-mcp
 
+x-observability-env: &observability-env
+  METRICS_ADDR: ":9090"
+  APP_VERSION: "${DEPLOY_TAG:-x86_64}"
+
 x-mongo-uri: &mongo-uri mongodb://mongo5:27017,mongo6:27017,mongo7:27017/?replicaSet=coverletter-rs&w=majority&retryWrites=true
 
 x-mongo-service: &mongo-service
@@ -193,6 +197,7 @@ services:
       - export GEMINI_TOKEN="$$(cat /run/secrets/COVERLETTER_GEMINI_TOKEN)" && exec python -m src.python.ai_scorer.ai_scorer
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -221,6 +226,7 @@ services:
       - export SERPER_API_KEY="$$(cat /run/secrets/COVERLETTER_SERPER_API_KEY)" && exec python -m src.python.web_crawler.dispatcher.main --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -249,6 +255,7 @@ services:
       - exec python -m src.python.web_crawler.scheduler.main --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -271,6 +278,7 @@ services:
       - export SERPER_API_KEY="$$(cat /run/secrets/COVERLETTER_SERPER_API_KEY)" && exec python -m src.python.web_crawler.crawler_ycombinator.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -293,6 +301,7 @@ services:
       - exec python -m src.python.web_crawler.crawler_hackernews.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -313,6 +322,7 @@ services:
       - export SERPER_API_KEY="$$(cat /run/secrets/COVERLETTER_SERPER_API_KEY)" && exec python -m src.python.web_crawler.crawler_ats_job_extraction.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -336,6 +346,7 @@ services:
       - exec python -m src.python.web_crawler.crawler_levelsfyi.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -358,6 +369,7 @@ services:
       - exec python -m src.python.web_crawler.crawler_4dayweek.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -381,6 +393,7 @@ services:
       - export SERPER_API_KEY="$$(cat /run/secrets/COVERLETTER_SERPER_API_KEY)" && exec python -m src.python.web_crawler.enrichment_ats_enrichment.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -404,6 +417,7 @@ services:
       - exec python -m src.python.web_crawler.enrichment_retiring_jobs.worker --worker
     restart: always
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -506,6 +520,7 @@ services:
       - -c
       - export ADMIN_PASSWORD="$$(cat /run/secrets/COVERLETTER_ADMIN_PASSWORD)" && export AUTH_USERS_JSON="$$(cat /run/secrets/COVERLETTER_AUTH_USERS_JSON)" && export AUTH_ALLOWED_EMAILS="$$(cat /run/secrets/COVERLETTER_AUTH_ALLOWED_EMAILS)" && export APP_BASE_URL="$$(cat /run/secrets/COVERLETTER_APP_BASE_URL)" && export ADMIN_JWT_SECRET="$$(cat /run/secrets/COVERLETTER_ADMIN_JWT_SECRET)" && export JWT_SECRET="$$(cat /run/secrets/COVERLETTER_JWT_SECRET)" && exec ./api
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -560,6 +575,7 @@ services:
     restart: always
     stop_grace_period: 45s
     environment:
+      <<: *observability-env
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       EMAILS_TO_SEND_QUEUE: "emails_to_send"
@@ -587,6 +603,7 @@ services:
     command:
       - export APP_BASE_URL="$$(cat /run/secrets/COVERLETTER_APP_BASE_URL)" && exec ./alerter
     environment:
+      <<: *observability-env
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
@@ -601,6 +618,24 @@ services:
       - COVERLETTER_APP_BASE_URL
     deploy:
       replicas: 1
+      labels:
+        <<: *portainer-access-labels
+    networks:
+      - coverletter_backend
+
+  zabbix-agent:
+    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-zabbix-agent:${DEPLOY_TAG:-x86_64}
+    restart: always
+    environment:
+      ZBX_HOSTNAME: "${ZBX_HOSTNAME:-coverletter-app}"
+      CURATOR_SCRAPE_TIMEOUT_SECONDS: "3"
+    secrets:
+      - COVERLETTER_ZBX_SERVER_ACTIVE
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
       labels:
         <<: *portainer-access-labels
     networks:
@@ -639,6 +674,8 @@ secrets:
   COVERLETTER_SMTP_USERNAME:
     external: true
   COVERLETTER_SMTP_PASSWORD:
+    external: true
+  COVERLETTER_ZBX_SERVER_ACTIVE:
     external: true
 
 networks:

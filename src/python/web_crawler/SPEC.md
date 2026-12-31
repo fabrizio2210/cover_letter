@@ -131,6 +131,10 @@ Rules:
 
 ---
 
+## 3.1 Observability
+
+Every crawler, enrichment, dispatcher, and scheduler process starts the internal metrics/health server on `METRICS_ADDR` (default `:9090`) via the shared observability helper. Services expose queue depth/age, workflow terminal outcomes, duration, completed items, last success/failure timestamps, dispatcher trigger outcomes, scheduler tick/heartbeat/trigger counters, and active crawl count. Worker endpoints are scraped by the Swarm-side Zabbix Agent 2; no port is published externally. See `docs/observability/SPEC.md`.
+
 ## 4. Responsibilities
 
 The crawler is responsible for:

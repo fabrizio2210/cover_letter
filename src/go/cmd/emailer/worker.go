@@ -4,12 +4,20 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/fabrizio2210/cover_letter/src/go/internal/observability"
 )
 
 var (
-	retryBackoff         = []time.Duration{time.Second, 5 * time.Second}
-	defaultPollInterval  = 250 * time.Millisecond
-	defaultSweepInterval = time.Minute
+	emailSentCounter       = observability.NewCounter("coverletter_emails_sent_total", "Emails successfully delivered via SMTP.")
+	emailFailedCounter     = observability.NewCounter("coverletter_emails_failed_total", "Emails that exhausted delivery attempts.")
+	emailRejectedCounter   = observability.NewCounter("coverletter_emails_rejected_total", "Queue messages rejected as invalid envelopes.")
+	emailRetryCounter      = observability.NewCounter("coverletter_emails_retry_total", "Email delivery attempts that failed and were retried.")
+	emailDurationHistogram = observability.NewHistogram("coverletter_email_delivery_duration_seconds", "SMTP delivery attempt duration in seconds.")
+	emailLastSuccessGauge  = observability.NewGauge("coverletter_emailer_last_success_timestamp_seconds", "Unix timestamp of the last successful email delivery.")
+	retryBackoff           = []time.Duration{time.Second, 5 * time.Second}
+	defaultPollInterval    = 250 * time.Millisecond
+	defaultSweepInterval   = time.Minute
 )
 
 type Worker struct {
@@ -115,6 +123,7 @@ func (w *Worker) process(shutdownCtx context.Context, claim Claim) {
 			"outcome", "rejected",
 			"error", err.Error(),
 		)
+		emailRejectedCounter.Inc(map[string]string{"reason": "invalid_envelope"})
 		if ackErr := w.queue.Ack(context.Background(), claim); ackErr != nil {
 			w.log.Warn("failed to acknowledge rejected envelope", "error", ackErr.Error())
 		}
@@ -124,8 +133,12 @@ func (w *Worker) process(shutdownCtx context.Context, claim Claim) {
 	for attempt := 1; attempt <= w.maxAttempts; attempt++ {
 		// The delivery attempt is not cancelled by shutdown; it is bounded by the
 		// configured per-message SMTP deadline inside the sender.
+		attemptStarted := time.Now()
 		sendErr := w.sender.Send(context.Background(), env)
+		emailDurationHistogram.Observe(map[string]string{"type": env.Type}, time.Since(attemptStarted).Seconds())
 		if sendErr == nil {
+			emailSentCounter.Inc(map[string]string{"type": env.Type})
+			emailLastSuccessGauge.Set(nil, float64(time.Now().Unix()))
 			if ackErr := w.queue.Ack(context.Background(), claim); ackErr != nil {
 				w.log.Warn("sent email but failed to acknowledge",
 					"id", env.ID,
@@ -148,6 +161,7 @@ func (w *Worker) process(shutdownCtx context.Context, claim Claim) {
 		}
 
 		if attempt == w.maxAttempts {
+			emailFailedCounter.Inc(map[string]string{"type": env.Type})
 			w.log.Error("email delivery failed after all attempts",
 				"id", env.ID,
 				"type", env.Type,
@@ -168,6 +182,7 @@ func (w *Worker) process(shutdownCtx context.Context, claim Claim) {
 			return
 		}
 
+		emailRetryCounter.Inc(map[string]string{"type": env.Type})
 		w.log.Warn("email delivery attempt failed; retrying",
 			"id", env.ID,
 			"type", env.Type,

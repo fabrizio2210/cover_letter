@@ -124,6 +124,7 @@ build_candidate_image "coverletter-crawler-levelsfyi" "docker/x86_64/Dockerfile-
 build_candidate_image "coverletter-crawler-ycombinator" "docker/x86_64/Dockerfile-crawler-ycombinator"
 build_candidate_image "coverletter-enrichment-ats-enrichment" "docker/x86_64/Dockerfile-enrichment-ats-enrichment"
 build_candidate_image "coverletter-enrichment-retiring-jobs" "docker/x86_64/Dockerfile-enrichment-retiring-jobs"
+build_candidate_image "coverletter-zabbix-agent" "docker/x86_64/Dockerfile-zabbix-agent"
 
 # Export E2E image digests for harness services
 export E2E_IMAGE_API="$DOCKER_ORG/coverletter-api@${CANDIDATE_DIGESTS[coverletter-api]}"
@@ -171,6 +172,7 @@ promote_candidate_image "coverletter-crawler-levelsfyi" "${CANDIDATE_DIGESTS[cov
 promote_candidate_image "coverletter-crawler-ycombinator" "${CANDIDATE_DIGESTS[coverletter-crawler-ycombinator]}"
 promote_candidate_image "coverletter-enrichment-ats-enrichment" "${CANDIDATE_DIGESTS[coverletter-enrichment-ats-enrichment]}"
 promote_candidate_image "coverletter-enrichment-retiring-jobs" "${CANDIDATE_DIGESTS[coverletter-enrichment-retiring-jobs]}"
+promote_candidate_image "coverletter-zabbix-agent" "${CANDIDATE_DIGESTS[coverletter-zabbix-agent]}"
 
 ######################
 # SWARM STACK DEPLOY
@@ -186,7 +188,7 @@ if [ "${DEPLOY:-0}" == "1" ]; then
     exit 2
   fi
 
-  for required_secret in COVERLETTER_GEMINI_TOKEN COVERLETTER_ADMIN_PASSWORD COVERLETTER_AUTH_USERS_JSON COVERLETTER_AUTH_ALLOWED_EMAILS COVERLETTER_APP_BASE_URL COVERLETTER_ADMIN_JWT_SECRET COVERLETTER_JWT_SECRET COVERLETTER_SERPER_API_KEY COVERLETTER_SMTP_USERNAME COVERLETTER_SMTP_PASSWORD; do
+  for required_secret in COVERLETTER_GEMINI_TOKEN COVERLETTER_ADMIN_PASSWORD COVERLETTER_AUTH_USERS_JSON COVERLETTER_AUTH_ALLOWED_EMAILS COVERLETTER_APP_BASE_URL COVERLETTER_ADMIN_JWT_SECRET COVERLETTER_JWT_SECRET COVERLETTER_SERPER_API_KEY COVERLETTER_SMTP_USERNAME COVERLETTER_SMTP_PASSWORD COVERLETTER_ZBX_SERVER_ACTIVE; do
     assert_swarm_secret_exists "$required_secret"
   done
 

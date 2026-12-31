@@ -18,7 +18,9 @@ from google.protobuf.timestamp_pb2 import Timestamp
 
 from src.python.common import common_pb2
 from src.python.web_crawler.active_runs import active_identity_key
+from src.python.common.observability import counter, gauge
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.metrics_helpers import start_worker_metrics
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.trigger_queue import (
     canonical_queue_member,
@@ -34,6 +36,15 @@ GLOBAL_SETTINGS_COLLECTION = "global_settings"
 GLOBAL_SETTINGS_ID = "crawler_scheduler"
 USER_DATABASE_PREFIX = "cover_letter_"
 SCHEDULED_RUN_RETRIES = 3
+
+schedulerTicks = counter("coverletter_scheduler_ticks_total", "Crawler scheduler ticks by status.")
+schedulerEnqueued = counter("coverletter_scheduler_triggers_enqueued_total", "Crawl triggers enqueued by the scheduler.")
+schedulerSkipped = counter("coverletter_scheduler_triggers_skipped_total", "Crawler candidates skipped by reason.")
+schedulerErrors = counter("coverletter_scheduler_tick_errors_total", "Crawler scheduler tick errors.")
+schedulerHeartbeatGauge = gauge("coverletter_scheduler_heartbeat_timestamp_seconds", "Unix timestamp of the last crawler scheduler heartbeat.")
+schedulerLastTickGauge = gauge("coverletter_scheduler_last_tick_timestamp_seconds", "Unix timestamp of the last crawler scheduler tick.")
+schedulerLastEnqueuedGauge = gauge("coverletter_scheduler_last_tick_enqueued", "Triggers enqueued in the last scheduler tick.")
+schedulerLastErrorsGauge = gauge("coverletter_scheduler_last_tick_errors", "Errors recorded in the last scheduler tick.")
 
 SUMMARY_FIELDS = (
     "scanned_databases",
@@ -127,6 +138,7 @@ def status_ttl(config: CrawlerConfig) -> int:
 def publish_status(redis_client: redis.Redis, config: CrawlerConfig, status_obj: SchedulerStatus) -> None:
     try:
         status_obj.heartbeat_at = utc_now()
+        schedulerHeartbeatGauge.set({}, float(status_obj.heartbeat_at.timestamp()))
         redis_client.set(
             config.crawler_scheduler_status_key,
             json.dumps(status_obj.to_dict(), separators=(",", ":")),
@@ -134,6 +146,31 @@ def publish_status(redis_client: redis.Redis, config: CrawlerConfig, status_obj:
         )
     except Exception as exc:
         logger.warning("failed to publish crawler scheduler status: %s", exc)
+
+
+def record_scheduler_tick(result: dict[str, Any]) -> None:
+    try:
+        status = str(result.get("status") or "unknown")
+        schedulerTicks.inc({"status": status})
+        schedulerEnqueued.inc({}, float(result.get("enqueued", 0) or 0))
+        errors = float(result.get("errors", 0) or 0)
+        schedulerErrors.inc({}, errors)
+        for field_name in (
+            "skipped_disabled",
+            "skipped_no_roles",
+            "skipped_already_running",
+            "skipped_already_queued",
+            "skipped_invalid",
+        ):
+            value = float(result.get(field_name, 0) or 0)
+            if value:
+                schedulerSkipped.inc({"reason": field_name.removeprefix("skipped_")}, value)
+        now = utc_now().timestamp()
+        schedulerLastTickGauge.set({}, now)
+        schedulerLastEnqueuedGauge.set({}, float(result.get("enqueued", 0) or 0))
+        schedulerLastErrorsGauge.set({}, errors)
+    except Exception:
+        pass
 
 
 def load_global_admin_enabled(mongo_client, config: CrawlerConfig) -> bool:
@@ -381,6 +418,7 @@ def _run_once(config: CrawlerConfig, mongo_client, redis_client: redis.Redis) ->
         next_tick_at=compute_next_tick(config.crawler_scheduler_cron, now),
     )
     result = run_tick(config, mongo_client, redis_client, status_obj, now=now)
+    record_scheduler_tick(result)
     publish_status(redis_client, config, status_obj)
     return 1 if result["status"] == "failed" or int(result.get("errors", 0)) > 0 else 0
 
@@ -425,7 +463,7 @@ def _run_worker(config: CrawlerConfig, mongo_client, redis_client: redis.Redis) 
                 status_obj.running = True
                 publish_status(redis_client, config, status_obj)
                 try:
-                    run_tick(
+                    tick_result = run_tick(
                         config,
                         mongo_client,
                         redis_client,
@@ -435,7 +473,9 @@ def _run_worker(config: CrawlerConfig, mongo_client, redis_client: redis.Redis) 
                 except Exception as exc:
                     logger.exception("crawler scheduler tick failed: %s", exc)
                     status_obj.running = False
-                    status_obj.last_tick_summary = summary("failed", errors=1)
+                    tick_result = summary("failed", errors=1)
+                    status_obj.last_tick_summary = tick_result
+                record_scheduler_tick(tick_result)
                 now_after = utc_now()
                 status_obj.running = False
                 status_obj.next_tick_at = compute_next_tick(
@@ -486,6 +526,12 @@ def main(argv: list[str] | None = None) -> int:
             redis_client.ping()
         except Exception as exc:
             logger.warning("crawler scheduler redis connection check failed: %s", exc)
+        start_worker_metrics(
+            "crawler-scheduler",
+            config,
+            [config.crawler_trigger_queue_name],
+            zset_queues=[config.crawler_trigger_queue_name],
+        )
         if args.once:
             return _run_once(config, mongo_client, redis_client)
         return _run_worker(config, mongo_client, redis_client)

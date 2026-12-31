@@ -55,6 +55,10 @@ High-level flow:
 5. On failure, retry up to 3 total attempts, then drop and log.
 6. Repeat until shutdown is requested.
 
+## 2.1 Observability
+
+The emailer exposes the internal `/metrics` server (`METRICS_ADDR`, default `:9090`) with `/healthz` and `/readyz` (Redis connectivity). It exports queue depth for the source and processing list, sent/failed/rejected/retry counters by email type, SMTP delivery duration, and `coverletter_emailer_last_success_timestamp_seconds`. Logs remain structured JSON and must not include message bodies or full recipient addresses. See `docs/observability/SPEC.md`.
+
 ---
 
 ## 3. Redis Queue Contract

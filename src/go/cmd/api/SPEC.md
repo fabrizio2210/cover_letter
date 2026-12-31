@@ -31,6 +31,7 @@ Ownership rule:
 | Cache and Queue | Redis (go-redis) |
 | Auth | JWT HS256 (golang-jwt) |
 | Server port | `:8080` |
+| Metrics/health port | `METRICS_ADDR` (default `:9090`) |
 | Entry point | `main.go` |
 
 Database layout contract:
@@ -78,6 +79,20 @@ Per-user collections:
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Auth and Settings domains outbound email queue (consumed by the SMTP emailer) |
 | `ALERT_DIGEST_HOUR_UTC` | `8` | No | Alerts domain `next_run_at` calculation |
 | `ALERT_WEEKLY_DAY_UTC` | `1` | No | Alerts domain weekly `next_run_at` calculation (Monday=1) |
+| `METRICS_ADDR` | `:9090` | No | Internal `/metrics`, `/healthz`, `/readyz` server bind address |
+| `APP_VERSION` | `dev` | No | Value exported in `coverletter_build_info` |
+| `SERVICE_NAME` | `api` | No | Default service label |
+
+### Metrics and health endpoint
+
+The API exposes an internal observability server (not routed through Traefik):
+
+- `GET /metrics` — Prometheus text exposition with HTTP RED metrics, readiness/dependency gauges, queue depths/ages, active crawls, and scheduler heartbeat/status gauges.
+- `GET /healthz` — process liveness.
+- `GET /readyz` — Mongo/Redis dependency check returning 200 or 503.
+- `X-Request-ID` is accepted or generated per request and echoed in the response.
+- Route labels use normalized Gin route templates; status is grouped by class. Auth failures are counted without user identifiers.
+- Metric details and naming rules are owned by `docs/observability/SPEC.md`.
 
 ---
 

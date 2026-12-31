@@ -25,6 +25,7 @@ func main() {
 		emailQueueName = facade.DefaultEmailQueueName
 	}
 	redisClient := redisutil.NewClient()
+	startAPIObservability(redisClient)
 	verificationHandlers := facade.NewEmailVerificationHandlers(
 		facade.NewRedisVerificationStore(redisClient),
 		facade.NewRedisEmailQueue(redisClient, emailQueueName),
@@ -41,6 +42,7 @@ func main() {
 	identities.SetAlertCleanup(alertsdomain.RemoveAlertsForIdentity)
 
 	r := gin.Default()
+	r.Use(middleware.RequestID(), middleware.Metrics())
 
 	r.GET("/api/auth/config", facade.AuthConfig)
 	r.POST("/api/auth/otp/request", otpHandlers.Request)

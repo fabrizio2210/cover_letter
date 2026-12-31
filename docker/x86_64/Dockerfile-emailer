@@ -4,9 +4,10 @@ FROM golang:1.25-alpine AS builder
 WORKDIR /src/go/cmd/emailer
 
 COPY src/go/cmd/emailer/go.mod src/go/cmd/emailer/go.sum ./
+COPY src/go/go.mod src/go/go.sum /src/go/
 RUN go mod download
 
-COPY src/go/cmd/emailer/ ./
+COPY src/go /src/go
 
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-w -s" -o /out/emailer .
 

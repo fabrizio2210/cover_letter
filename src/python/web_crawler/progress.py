@@ -8,11 +8,18 @@ from google.protobuf.timestamp_pb2 import Timestamp
 import redis
 
 from src.python.common import common_pb2
+from src.python.common.observability import counter, gauge, histogram
 from src.python.web_crawler.active_runs import complete_active_workflow, refresh_active_run
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.workflow_messages import crawl_progress_to_dict
 
 logger = logging.getLogger(__name__)
+
+workflowRuns = counter("coverletter_workflow_runs_total", "Workflow terminal outcomes.")
+workflowDuration = histogram("coverletter_workflow_duration_seconds", "Workflow execution duration in seconds.")
+workflowLastSuccess = gauge("coverletter_workflow_last_success_timestamp_seconds", "Unix timestamp of the last successful workflow completion.")
+workflowCompletedItems = counter("coverletter_workflow_completed_items_total", "Items reported completed by workflows.")
+workflowLastFailure = gauge("coverletter_workflow_last_failure_timestamp_seconds", "Unix timestamp of the last failed workflow.")
 
 _WORKFLOW_MESSAGES = {
     "queued": "Waiting for worker pickup",
@@ -100,3 +107,24 @@ def publish_progress(
         )
     except Exception as exc:
         logger.warning("failed to publish crawl progress for run %s: %s", run_id, exc)
+
+    try:
+        if status in {"completed", "failed", "rejected"}:
+            workflow_name = workflow_id or workflow or "unknown"
+            workflowRuns.inc({"workflow": workflow_name, "outcome": status})
+            now_ts = payload.updated_at.seconds + payload.updated_at.nanos / 1e9
+            if status == "completed":
+                workflowLastSuccess.set({"workflow": workflow_name}, now_ts)
+                if completed and completed > 0:
+                    workflowCompletedItems.inc(
+                        {"workflow": workflow_name}, float(completed)
+                    )
+            else:
+                workflowLastFailure.set({"workflow": workflow_name}, now_ts)
+            if started_at is not None:
+                started_ts = started_at.seconds + started_at.nanos / 1e9
+                duration = now_ts - started_ts
+                if duration >= 0:
+                    workflowDuration.observe(duration, {"workflow": workflow_name})
+    except Exception:
+        pass

@@ -107,3 +107,32 @@ does not attempt to route through the private overlay. The frontend joins only
 
 Mongo-express remains exposed through Traefik without dedicated HTTP
 authentication. Adding that authentication is tracked as separate work.
+
+
+## Observability agent
+
+Application services expose Prometheus-format `/metrics` on internal port
+`9090` (including the frontend nginx container, which serves `/metrics` and
+`/healthz` on its internal port `9090`; port `80` stays application-only). A
+single-replica `zabbix-agent` Swarm service attached to `coverletter_backend`
+uses Zabbix **active checks** to scrape those endpoints and send results
+outbound to the Zabbix server.
+
+Required Swarm secret (value is managed outside the repository and never
+committed):
+
+```sh
+printf '%s' '<zabbix-server-or-proxy:10051>' | docker secret create COVERLETTER_ZBX_SERVER_ACTIVE -
+```
+
+Plain agent hostname configuration:
+
+- `ZBX_HOSTNAME` defaults to `coverletter-app` and must match the active-agent host name configured in Zabbix.
+- `COVERLETTER_ZBX_SERVER_ACTIVE` is mounted only into the `zabbix-agent` service; the entrypoint generates the runtime agent configuration and does not log the secret.
+- Optional TLS PSK secrets, if used, should follow the same Swarm-secret pattern.
+
+The agent exposes the UserParameter `curator.metrics[<service>]` backed by
+`curator-metrics.py`, which resolves Swarm tasks, fetches `/metrics` with a
+short timeout, merges scaled replicas, and always emits
+`coverletter_target_up{service="..."}`. Zabbix host/template/dashboard setup is
+managed separately. See `docs/observability/SPEC.md`.

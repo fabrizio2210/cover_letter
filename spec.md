@@ -11,6 +11,7 @@ Implementation contracts are defined in:
 - [Web Crawler Specification](src/python/web_crawler/SPEC.md)
 - [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md)
 - [Job Alert Alerter Specification](src/go/cmd/alerter/SPEC.md)
+- [Observability Specification](docs/observability/SPEC.md)
 
 ## Structure of the application
 
@@ -97,6 +98,16 @@ Re-crawled jobs are always re-enqueued for scoring when scoring enqueue is enabl
 The scoring flow is handled by a dedicated `ai_scorer` worker service. `ai_scorer` consumes job-scoring queue messages and evaluates job/preference fit via the Gemini Decisions API (`gemini-decision-2` by default), sending each job's normalized title, location, and description once per request with all stale or missing enabled preferences batched as structured decision questions. `ai_scorer` authenticates using the `COVERLETTER_GEMINI_TOKEN` secret (`GEMINI_TOKEN`) and bounds concurrent job executions through `AI_SCORER_PARALLELISM`. No local Ollama service or embedding model is required in the stack.
 
 When crawl progress or scoring progress reaches a terminal state, the Job Discovery view refreshes the job list automatically so newly discovered jobs and updated scoring fields are visible without a manual page reload.
+
+## Observability
+
+Application-level observability is standardized in [Observability Specification](docs/observability/SPEC.md):
+
+- every long-running service exposes internal Prometheus-format `/metrics` plus `/healthz` and HTTP services expose `/readyz` on the private overlay network;
+- metrics and structured logs follow low-cardinality/no-PII rules and include service, workflow, queue, and failure-outcome telemetry;
+- a single-replica Zabbix Agent 2 service in the production stack uses active checks to scrape application metrics outbound to the existing Zabbix server;
+- the Zabbix server address is supplied via the `COVERLETTER_ZBX_SERVER_ACTIVE` Swarm secret, while the internal agent hostname is plain configuration;
+- the existing Admin Settings crawler telemetry remains an operator UI; Zabbix uses the machine-readable metrics contract for alerting and dashboards.
 
 ## Structure of the data
 

@@ -8,6 +8,7 @@ from typing import cast
 import redis
 
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.metrics_helpers import start_worker_metrics
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.crawler_ycombinator.workflow import (
     _WORKFLOW_ID,
@@ -144,6 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     build_parser().parse_args()
     config = CrawlerConfig.from_env()
+    start_worker_metrics("crawler-ycombinator", config, [config.crawler_ycombinator_queue_name])
     worker_main(config)
 
 

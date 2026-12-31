@@ -98,6 +98,10 @@ Rules:
 
 ---
 
+## 3.1 Observability
+
+The scorer exposes `/metrics`, `/healthz`, and `/readyz` on `METRICS_ADDR` (default `:9090`). It exports scoring job outcomes/duration, active jobs, last success/failure timestamps, invalid queue messages, Gemini request outcomes/duration/token usage, and scoring queue depth/age. Prompt text, job descriptions, and job/identity identifiers are never metric labels. See `docs/observability/SPEC.md`.
+
 ## 4. Responsibilities
 
 The worker is responsible for:
