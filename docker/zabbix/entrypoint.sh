@@ -26,7 +26,6 @@ ServerActive=${SERVER_ACTIVE}
 Server=127.0.0.1
 ListenPort=10050
 Timeout=10
-AllowRoot=1
 PidFile=/tmp/zabbix_agent2.pid
 UserParameter=curator.metrics[*],/usr/local/bin/curator-metrics.py "\$1"
 EOF
