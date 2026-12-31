@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 
+	alertsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/alerts"
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/identities"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/facade"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
@@ -28,6 +30,8 @@ func main() {
 		facade.NewRedisEmailQueue(redisClient, emailQueueName),
 		jwtSecret,
 	)
+
+	identities.SetAlertCleanup(alertsdomain.RemoveAlertsForIdentity)
 
 	r := gin.Default()
 
@@ -65,6 +69,11 @@ func main() {
 		auth.DELETE("/job-descriptions/:id", facade.DeleteJobDescription)
 		auth.POST("/job-descriptions/:id/score", facade.ScoreJobDescription)
 		auth.POST("/job-descriptions/:id/check", facade.CheckJobDescription)
+
+		auth.GET("/job-alerts", facade.GetJobAlerts)
+		auth.POST("/job-alerts", facade.CreateJobAlert)
+		auth.PUT("/job-alerts/:id", facade.UpdateJobAlert)
+		auth.DELETE("/job-alerts/:id", facade.DeleteJobAlert)
 
 		auth.POST("/crawls", facade.TriggerCrawl)
 		auth.GET("/crawls/active", facade.GetActiveCrawls)

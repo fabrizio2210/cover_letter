@@ -227,3 +227,56 @@ message EmailVerificationCodeResponse {
     int32 expires_in_seconds = 2;
     bool verification_pending = 3;
 }
+
+message JobAlertFilter {
+    string identity_id = 1; // @gotags: bson:"identity_id,omitempty"
+    string company_id = 2; // @gotags: bson:"company_id,omitempty"
+    string search = 3; // @gotags: bson:"search,omitempty"
+    double score_threshold = 4; // @gotags: bson:"score_threshold,omitempty"
+    int32 min_preferences_met = 5; // @gotags: bson:"min_preferences_met,omitempty"
+    bool remote_only = 6; // @gotags: bson:"remote_only,omitempty"
+    bool hide_closed = 7; // @gotags: bson:"hide_closed,omitempty"
+}
+
+message JobAlert {
+    string id = 1; // @gotags: bson:"_id,omitempty"
+    string name = 2; // @gotags: bson:"name"
+    JobAlertFilter filter = 3; // @gotags: bson:"filter"
+    string cadence = 4; // @gotags: bson:"cadence"
+    bool enabled = 5; // @gotags: bson:"enabled"
+    int32 tracked_job_count = 6; // @gotags: bson:"tracked_job_count,omitempty"
+    google.protobuf.Timestamp last_checked_at = 7; // @gotags: bson:"last_checked_at,omitempty"
+    google.protobuf.Timestamp last_notified_at = 8; // @gotags: bson:"last_notified_at,omitempty"
+    google.protobuf.Timestamp next_run_at = 9; // @gotags: bson:"next_run_at,omitempty"
+    google.protobuf.Timestamp created_at = 10; // @gotags: bson:"created_at,omitempty"
+    google.protobuf.Timestamp updated_at = 11; // @gotags: bson:"updated_at,omitempty"
+}
+
+message JobAlertTrackedJob {
+    string job_id = 1; // @gotags: bson:"job_id"
+    string title = 2; // @gotags: bson:"title,omitempty"
+    string company_name = 3; // @gotags: bson:"company_name,omitempty"
+    string location = 4; // @gotags: bson:"location,omitempty"
+    string source_url = 5; // @gotags: bson:"source_url,omitempty"
+    double weighted_score = 6; // @gotags: bson:"weighted_score,omitempty"
+    bool is_open = 7; // @gotags: bson:"is_open"`
+}
+
+message JobAlertSnapshot {
+    string alert_id = 1; // @gotags: bson:"alert_id"
+    repeated JobAlertTrackedJob tracked_jobs = 2; // @gotags: bson:"tracked_jobs,omitempty"
+    google.protobuf.Timestamp updated_at = 3; // @gotags: bson:"updated_at,omitempty"
+}
+
+message CreateJobAlertRequest {
+    string name = 1;
+    JobAlertFilter filter = 2;
+    string cadence = 3;
+}
+
+message UpdateJobAlertRequest {
+    optional string name = 1;
+    optional string cadence = 2;
+    optional bool enabled = 3;
+    optional JobAlertFilter filter = 4;
+}

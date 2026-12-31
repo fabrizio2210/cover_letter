@@ -1554,3 +1554,28 @@ func TestRefreshIdentityTopJobList_UpdatesExistingWithVersion(t *testing.T) {
 		t.Fatalf("expected legacy job_ids unset, got %#v", updateDoc["$unset"])
 	}
 }
+
+func TestDeleteIdentityInvokesAlertCleanupHook(t *testing.T) {
+	id := primitive.NewObjectID().Hex()
+	col := &fakeMongoCollection{deleteResult: &mongo.DeleteResult{DeletedCount: 1}}
+	withFakeMongo(t, col)
+	prev := deleteAlertsForIdentity
+	var gotUserID, gotIdentityID string
+	SetAlertCleanup(func(_ context.Context, userID string, identityID string) error {
+		gotUserID, gotIdentityID = userID, identityID
+		return nil
+	})
+	t.Cleanup(func() { deleteAlertsForIdentity = prev })
+
+	ctx, rec := apitesting.CreateGinTestContext(http.MethodDelete, "/api/identities/"+id, nil)
+	ctx.Set("userId", "user-a")
+	ctx.Params = gin.Params{{Key: "id", Value: id}}
+	DeleteIdentity(ctx)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if gotUserID != "user-a" || gotIdentityID != id {
+		t.Fatalf("cleanup hook got user=%q identity=%q", gotUserID, gotIdentityID)
+	}
+}

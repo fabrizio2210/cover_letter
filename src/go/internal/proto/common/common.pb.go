@@ -84,11 +84,11 @@ type CompanyDiscoverySource struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Source     string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty" bson:"source"`                                          // @gotags: bson:"source"
-	Role       string `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty" bson:"role"`                                                // @gotags: bson:"role"
-	SourceUrl  string `protobuf:"bytes,3,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url,omitempty"`     // @gotags: bson:"source_url,omitempty"
+	Source     string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty" bson:"source"`                           // @gotags: bson:"source"
+	Role       string `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty" bson:"role"`                               // @gotags: bson:"role"
+	SourceUrl  string `protobuf:"bytes,3,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url,omitempty"`    // @gotags: bson:"source_url,omitempty"
 	CareersUrl string `protobuf:"bytes,4,opt,name=careers_url,json=careersUrl,proto3" json:"careers_url,omitempty" bson:"careers_url,omitempty"` // @gotags: bson:"careers_url,omitempty"
-	Domain     string `protobuf:"bytes,5,opt,name=domain,proto3" json:"domain,omitempty" bson:"domain,omitempty"`                                // @gotags: bson:"domain,omitempty"
+	Domain     string `protobuf:"bytes,5,opt,name=domain,proto3" json:"domain,omitempty" bson:"domain,omitempty"`                           // @gotags: bson:"domain,omitempty"
 }
 
 func (x *CompanyDiscoverySource) Reset() {
@@ -163,12 +163,12 @@ type DiscoveredCompany struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty" bson:"name"`                                                // @gotags: bson:"name"
-	Source      string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty" bson:"source"`                                          // @gotags: bson:"source"
-	Role        string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty" bson:"role"`                                                // @gotags: bson:"role"
-	SourceUrl   string `protobuf:"bytes,4,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url,omitempty"`     // @gotags: bson:"source_url,omitempty"
+	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty" bson:"name"`                               // @gotags: bson:"name"
+	Source      string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty" bson:"source"`                           // @gotags: bson:"source"
+	Role        string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty" bson:"role"`                               // @gotags: bson:"role"
+	SourceUrl   string `protobuf:"bytes,4,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url,omitempty"`    // @gotags: bson:"source_url,omitempty"
 	CareersUrl  string `protobuf:"bytes,5,opt,name=careers_url,json=careersUrl,proto3" json:"careers_url,omitempty" bson:"careers_url,omitempty"` // @gotags: bson:"careers_url,omitempty"
-	Domain      string `protobuf:"bytes,6,opt,name=domain,proto3" json:"domain,omitempty" bson:"domain,omitempty"`                                // @gotags: bson:"domain,omitempty"
+	Domain      string `protobuf:"bytes,6,opt,name=domain,proto3" json:"domain,omitempty" bson:"domain,omitempty"`                           // @gotags: bson:"domain,omitempty"
 	Description string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty" bson:"description,omitempty"`                 // @gotags: bson:"description,omitempty"
 }
 
@@ -259,8 +259,8 @@ type CompanySlugSearchAttempt struct {
 	unknownFields protoimpl.UnknownFields
 
 	AttemptedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=attempted_at,json=attemptedAt,proto3" json:"attempted_at,omitempty" bson:"attempted_at,omitempty"` // @gotags: bson:"attempted_at,omitempty"
-	Attempts    int32                  `protobuf:"varint,2,opt,name=attempts,proto3" json:"attempts,omitempty" bson:"attempts,omitempty"`                             // @gotags: bson:"attempts,omitempty"
-	Outcome     string                 `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty" bson:"outcome,omitempty"`                                 // @gotags: bson:"outcome,omitempty"
+	Attempts    int32                  `protobuf:"varint,2,opt,name=attempts,proto3" json:"attempts,omitempty" bson:"attempts,omitempty"`                         // @gotags: bson:"attempts,omitempty"
+	Outcome     string                 `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty" bson:"outcome,omitempty"`                            // @gotags: bson:"outcome,omitempty"
 }
 
 func (x *CompanySlugSearchAttempt) Reset() {
@@ -322,9 +322,9 @@ type EnrichmentAtsEnrichmentTerminalFailure struct {
 	unknownFields protoimpl.UnknownFields
 
 	FailureType string                 `protobuf:"bytes,1,opt,name=failure_type,json=failureType,proto3" json:"failure_type,omitempty" bson:"failure_type,omitempty"` // @gotags: bson:"failure_type,omitempty"
-	FailedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=failed_at,json=failedAt,proto3" json:"failed_at,omitempty" bson:"failed_at,omitempty"`             // @gotags: bson:"failed_at,omitempty"
-	LastUrl     string                 `protobuf:"bytes,3,opt,name=last_url,json=lastUrl,proto3" json:"last_url,omitempty" bson:"last_url,omitempty"`                 // @gotags: bson:"last_url,omitempty"
-	Message     string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty" bson:"message,omitempty"`                                 // @gotags: bson:"message,omitempty"
+	FailedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=failed_at,json=failedAt,proto3" json:"failed_at,omitempty" bson:"failed_at,omitempty"`          // @gotags: bson:"failed_at,omitempty"
+	LastUrl     string                 `protobuf:"bytes,3,opt,name=last_url,json=lastUrl,proto3" json:"last_url,omitempty" bson:"last_url,omitempty"`             // @gotags: bson:"last_url,omitempty"
+	Message     string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty" bson:"message,omitempty"`                            // @gotags: bson:"message,omitempty"
 }
 
 func (x *EnrichmentAtsEnrichmentTerminalFailure) Reset() {
@@ -392,15 +392,15 @@ type Company struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Id                                     string                                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                                                                                                                                                                      // @gotags: bson:"_id,omitempty"
-	Name                                   string                                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty" bson:"name"`                                                                                                                                                                                           // @gotags: bson:"name"
-	Description                            string                                  `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty" bson:"description,omitempty"`                                                                                                                                                            // @gotags: bson:"description,omitempty"
-	CanonicalName                          string                                  `protobuf:"bytes,6,opt,name=canonical_name,json=canonicalName,proto3" json:"canonical_name,omitempty" bson:"canonical_name,omitempty"`                                                                                                                                // @gotags: bson:"canonical_name,omitempty"
-	DiscoverySources                       []*CompanyDiscoverySource               `protobuf:"bytes,7,rep,name=discovery_sources,json=discoverySources,proto3" json:"discovery_sources,omitempty" bson:"discovery_sources,omitempty"`                                                                                                                    // @gotags: bson:"discovery_sources,omitempty"
-	AtsProvider                            string                                  `protobuf:"bytes,8,opt,name=ats_provider,json=atsProvider,proto3" json:"ats_provider,omitempty" bson:"ats_provider,omitempty"`                                                                                                                                        // @gotags: bson:"ats_provider,omitempty"
-	AtsSlug                                string                                  `protobuf:"bytes,9,opt,name=ats_slug,json=atsSlug,proto3" json:"ats_slug,omitempty" bson:"ats_slug,omitempty"`                                                                                                                                                        // @gotags: bson:"ats_slug,omitempty"
+	Id                                     string                                  `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                                                                                                                                                 // @gotags: bson:"_id,omitempty"
+	Name                                   string                                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty" bson:"name"`                                                                                                                                                             // @gotags: bson:"name"
+	Description                            string                                  `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty" bson:"description,omitempty"`                                                                                                                                               // @gotags: bson:"description,omitempty"
+	CanonicalName                          string                                  `protobuf:"bytes,6,opt,name=canonical_name,json=canonicalName,proto3" json:"canonical_name,omitempty" bson:"canonical_name,omitempty"`                                                                                                                      // @gotags: bson:"canonical_name,omitempty"
+	DiscoverySources                       []*CompanyDiscoverySource               `protobuf:"bytes,7,rep,name=discovery_sources,json=discoverySources,proto3" json:"discovery_sources,omitempty" bson:"discovery_sources,omitempty"`                                                                                                             // @gotags: bson:"discovery_sources,omitempty"
+	AtsProvider                            string                                  `protobuf:"bytes,8,opt,name=ats_provider,json=atsProvider,proto3" json:"ats_provider,omitempty" bson:"ats_provider,omitempty"`                                                                                                                            // @gotags: bson:"ats_provider,omitempty"
+	AtsSlug                                string                                  `protobuf:"bytes,9,opt,name=ats_slug,json=atsSlug,proto3" json:"ats_slug,omitempty" bson:"ats_slug,omitempty"`                                                                                                                                        // @gotags: bson:"ats_slug,omitempty"
 	AtsSlugSearchAttempts                  map[string]*CompanySlugSearchAttempt    `protobuf:"bytes,10,rep,name=ats_slug_search_attempts,json=atsSlugSearchAttempts,proto3" json:"ats_slug_search_attempts,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3" bson:"ats_slug_search_attempts,omitempty"` // @gotags: bson:"ats_slug_search_attempts,omitempty"
-	EnrichmentAtsEnrichmentTerminalFailure *EnrichmentAtsEnrichmentTerminalFailure `protobuf:"bytes,11,opt,name=enrichment_ats_enrichment_terminal_failure,json=enrichmentAtsEnrichmentTerminalFailure,proto3" json:"enrichment_ats_enrichment_terminal_failure,omitempty" bson:"enrichment_ats_enrichment_terminal_failure,omitempty"`                  // @gotags: bson:"enrichment_ats_enrichment_terminal_failure,omitempty"
+	EnrichmentAtsEnrichmentTerminalFailure *EnrichmentAtsEnrichmentTerminalFailure `protobuf:"bytes,11,opt,name=enrichment_ats_enrichment_terminal_failure,json=enrichmentAtsEnrichmentTerminalFailure,proto3" json:"enrichment_ats_enrichment_terminal_failure,omitempty" bson:"enrichment_ats_enrichment_terminal_failure,omitempty"`                                    // @gotags: bson:"enrichment_ats_enrichment_terminal_failure,omitempty"
 }
 
 func (x *Company) Reset() {
@@ -503,11 +503,11 @@ type Identity struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Id          string                `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                           // @gotags: bson:"_id,omitempty"
-	Identity    string                `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty" bson:"identity"`                    // @gotags: bson:"identity"
-	Name        string                `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty" bson:"name"`                                // @gotags: bson:"name"
-	Description string                `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty" bson:"description"`           // @gotags: bson:"description"
-	Roles       []string              `protobuf:"bytes,6,rep,name=roles,proto3" json:"roles,omitempty" bson:"roles,omitempty"`                   // @gotags: bson:"roles,omitempty"
+	Id          string                `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                   // @gotags: bson:"_id,omitempty"
+	Identity    string                `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty" bson:"identity"`       // @gotags: bson:"identity"
+	Name        string                `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty" bson:"name"`               // @gotags: bson:"name"
+	Description string                `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty" bson:"description"` // @gotags: bson:"description"
+	Roles       []string              `protobuf:"bytes,6,rep,name=roles,proto3" json:"roles,omitempty" bson:"roles,omitempty"`             // @gotags: bson:"roles,omitempty"
 	Preferences []*IdentityPreference `protobuf:"bytes,9,rep,name=preferences,proto3" json:"preferences,omitempty" bson:"preferences,omitempty"` // @gotags: bson:"preferences,omitempty"
 }
 
@@ -590,10 +590,10 @@ type IdentityPreference struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Key      string  `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty" bson:"key"`                          // @gotags: bson:"key"
+	Key      string  `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty" bson:"key"`           // @gotags: bson:"key"
 	Guidance string  `protobuf:"bytes,2,opt,name=guidance,proto3" json:"guidance,omitempty" bson:"guidance,omitempty"` // @gotags: bson:"guidance,omitempty"
-	Weight   float64 `protobuf:"fixed64,3,opt,name=weight,proto3" json:"weight,omitempty" bson:"weight"`               // @gotags: bson:"weight"
-	Enabled  bool    `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty" bson:"enabled"`             // @gotags: bson:"enabled"
+	Weight   float64 `protobuf:"fixed64,3,opt,name=weight,proto3" json:"weight,omitempty" bson:"weight"`   // @gotags: bson:"weight"
+	Enabled  bool    `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty" bson:"enabled"`  // @gotags: bson:"enabled"
 }
 
 func (x *IdentityPreference) Reset() {
@@ -661,12 +661,12 @@ type PreferenceScore struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	PreferenceKey      string                 `protobuf:"bytes,1,opt,name=preference_key,json=preferenceKey,proto3" json:"preference_key,omitempty" bson:"preference_key"`                               // @gotags: bson:"preference_key"
+	PreferenceKey      string                 `protobuf:"bytes,1,opt,name=preference_key,json=preferenceKey,proto3" json:"preference_key,omitempty" bson:"preference_key"`                // @gotags: bson:"preference_key"
 	PreferenceGuidance string                 `protobuf:"bytes,2,opt,name=preference_guidance,json=preferenceGuidance,proto3" json:"preference_guidance,omitempty" bson:"preference_guidance,omitempty"` // @gotags: bson:"preference_guidance,omitempty"
-	PreferenceWeight   float64                `protobuf:"fixed64,3,opt,name=preference_weight,json=preferenceWeight,proto3" json:"preference_weight,omitempty" bson:"preference_weight,omitempty"`       // @gotags: bson:"preference_weight,omitempty"
-	Score              int32                  `protobuf:"varint,4,opt,name=score,proto3" json:"score,omitempty" bson:"score"`                                                                            // @gotags: bson:"score"
-	ScoredAt           *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=scored_at,json=scoredAt,proto3" json:"scored_at,omitempty" bson:"scored_at,omitempty"`                                         // @gotags: bson:"scored_at,omitempty"
-	ScoreAvailable     bool                   `protobuf:"varint,7,opt,name=score_available,json=scoreAvailable,proto3" json:"score_available,omitempty" bson:"score_available,omitempty"`                // @gotags: bson:"score_available,omitempty"
+	PreferenceWeight   float64                `protobuf:"fixed64,3,opt,name=preference_weight,json=preferenceWeight,proto3" json:"preference_weight,omitempty" bson:"preference_weight,omitempty"`     // @gotags: bson:"preference_weight,omitempty"
+	Score              int32                  `protobuf:"varint,4,opt,name=score,proto3" json:"score,omitempty" bson:"score"`                                                    // @gotags: bson:"score"
+	ScoredAt           *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=scored_at,json=scoredAt,proto3" json:"scored_at,omitempty" bson:"scored_at,omitempty"`                               // @gotags: bson:"scored_at,omitempty"
+	ScoreAvailable     bool                   `protobuf:"varint,7,opt,name=score_available,json=scoreAvailable,proto3" json:"score_available,omitempty" bson:"score_available,omitempty"`            // @gotags: bson:"score_available,omitempty"
 }
 
 func (x *PreferenceScore) Reset() {
@@ -748,12 +748,12 @@ type JobPreferenceScore struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Id                     string             `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                                                                               // @gotags: bson:"_id,omitempty"
-	JobId                  string             `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty" bson:"job_id"`                                                                                   // @gotags: bson:"job_id"
-	IdentityId             string             `protobuf:"bytes,3,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty" bson:"identity_id"`                                                               // @gotags: bson:"identity_id"
-	PreferenceScores       []*PreferenceScore `protobuf:"bytes,4,rep,name=preference_scores,json=preferenceScores,proto3" json:"preference_scores,omitempty" bson:"preference_scores,omitempty"`                             // @gotags: bson:"preference_scores,omitempty"
-	ScoringStatus          ScoringStatus      `protobuf:"varint,5,opt,name=scoring_status,json=scoringStatus,proto3,enum=common.ScoringStatus" json:"scoring_status,omitempty" bson:"scoring_status"`                        // @gotags: bson:"scoring_status"
-	WeightedScore          float64            `protobuf:"fixed64,6,opt,name=weighted_score,json=weightedScore,proto3" json:"weighted_score,omitempty" bson:"weighted_score"`                                                 // @gotags: bson:"weighted_score"
+	Id                     string             `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                                                          // @gotags: bson:"_id,omitempty"
+	JobId                  string             `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty" bson:"job_id"`                                                       // @gotags: bson:"job_id"
+	IdentityId             string             `protobuf:"bytes,3,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty" bson:"identity_id"`                                        // @gotags: bson:"identity_id"
+	PreferenceScores       []*PreferenceScore `protobuf:"bytes,4,rep,name=preference_scores,json=preferenceScores,proto3" json:"preference_scores,omitempty" bson:"preference_scores,omitempty"`                      // @gotags: bson:"preference_scores,omitempty"
+	ScoringStatus          ScoringStatus      `protobuf:"varint,5,opt,name=scoring_status,json=scoringStatus,proto3,enum=common.ScoringStatus" json:"scoring_status,omitempty" bson:"scoring_status"`    // @gotags: bson:"scoring_status"
+	WeightedScore          float64            `protobuf:"fixed64,6,opt,name=weighted_score,json=weightedScore,proto3" json:"weighted_score,omitempty" bson:"weighted_score"`                             // @gotags: bson:"weighted_score"
 	WeightedScoreAvailable bool               `protobuf:"varint,7,opt,name=weighted_score_available,json=weightedScoreAvailable,proto3" json:"weighted_score_available,omitempty" bson:"weighted_score_available,omitempty"` // @gotags: bson:"weighted_score_available,omitempty"
 }
 
@@ -843,17 +843,17 @@ type Job struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                                // @gotags: bson:"_id,omitempty"
-	CompanyId     string                 `protobuf:"bytes,2,opt,name=company_id,json=companyId,proto3" json:"company_id,omitempty" bson:"company_id"`                    // @gotags: bson:"company_id"
-	CompanyInfo   *Company               `protobuf:"bytes,3,opt,name=company_info,json=companyInfo,proto3" json:"company_info,omitempty" bson:"companyInfo,omitempty"`   // @gotags: bson:"companyInfo,omitempty"
-	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty" bson:"title"`                                                  // @gotags: bson:"title"
-	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty" bson:"description"`                                // @gotags: bson:"description"
-	Location      string                 `protobuf:"bytes,6,opt,name=location,proto3" json:"location,omitempty" bson:"location"`                                         // @gotags: bson:"location"
-	Platform      string                 `protobuf:"bytes,7,opt,name=platform,proto3" json:"platform,omitempty" bson:"platform"`                                         // @gotags: bson:"platform"
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                              // @gotags: bson:"_id,omitempty"
+	CompanyId     string                 `protobuf:"bytes,2,opt,name=company_id,json=companyId,proto3" json:"company_id,omitempty" bson:"company_id"`               // @gotags: bson:"company_id"
+	CompanyInfo   *Company               `protobuf:"bytes,3,opt,name=company_info,json=companyInfo,proto3" json:"company_info,omitempty" bson:"companyInfo,omitempty"`         // @gotags: bson:"companyInfo,omitempty"
+	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty" bson:"title"`                                        // @gotags: bson:"title"
+	Description   string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty" bson:"description"`                            // @gotags: bson:"description"
+	Location      string                 `protobuf:"bytes,6,opt,name=location,proto3" json:"location,omitempty" bson:"location"`                                  // @gotags: bson:"location"
+	Platform      string                 `protobuf:"bytes,7,opt,name=platform,proto3" json:"platform,omitempty" bson:"platform"`                                  // @gotags: bson:"platform"
 	ExternalJobId string                 `protobuf:"bytes,8,opt,name=external_job_id,json=externalJobId,proto3" json:"external_job_id,omitempty" bson:"external_job_id"` // @gotags: bson:"external_job_id"
-	SourceUrl     string                 `protobuf:"bytes,9,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url"`                    // @gotags: bson:"source_url"
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty" bson:"created_at"`                   // @gotags: bson:"created_at"
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty" bson:"updated_at"`                   // @gotags: bson:"updated_at"
+	SourceUrl     string                 `protobuf:"bytes,9,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url"`               // @gotags: bson:"source_url"
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty" bson:"created_at"`              // @gotags: bson:"created_at"
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty" bson:"updated_at"`              // @gotags: bson:"updated_at"
 }
 
 func (x *Job) Reset() {
@@ -1865,11 +1865,11 @@ type UserSettings struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Email           string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty" bson:"email"`                                                                    // @gotags: bson:"email"
-	EmailVerified   bool                   `protobuf:"varint,2,opt,name=email_verified,json=emailVerified,proto3" json:"email_verified,omitempty" bson:"email_verified"`                     // @gotags: bson:"email_verified"
+	Email           string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty" bson:"email"`                                              // @gotags: bson:"email"
+	EmailVerified   bool                   `protobuf:"varint,2,opt,name=email_verified,json=emailVerified,proto3" json:"email_verified,omitempty" bson:"email_verified"`        // @gotags: bson:"email_verified"
 	EmailVerifiedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=email_verified_at,json=emailVerifiedAt,proto3" json:"email_verified_at,omitempty" bson:"email_verified_at,omitempty"` // @gotags: bson:"email_verified_at,omitempty"
-	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty" bson:"created_at,omitempty"`                            // @gotags: bson:"created_at,omitempty"
-	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty" bson:"updated_at,omitempty"`                            // @gotags: bson:"updated_at,omitempty"
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty" bson:"created_at,omitempty"`                     // @gotags: bson:"created_at,omitempty"
+	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty" bson:"updated_at,omitempty"`                     // @gotags: bson:"updated_at,omitempty"
 }
 
 func (x *UserSettings) Reset() {
@@ -2094,6 +2094,520 @@ func (x *EmailVerificationCodeResponse) GetVerificationPending() bool {
 		return x.VerificationPending
 	}
 	return false
+}
+
+type JobAlertFilter struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	IdentityId        string  `protobuf:"bytes,1,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty" bson:"identity_id,omitempty"`                         // @gotags: bson:"identity_id,omitempty"
+	CompanyId         string  `protobuf:"bytes,2,opt,name=company_id,json=companyId,proto3" json:"company_id,omitempty" bson:"company_id,omitempty"`                            // @gotags: bson:"company_id,omitempty"
+	Search            string  `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty" bson:"search,omitempty"`                                                   // @gotags: bson:"search,omitempty"
+	ScoreThreshold    float64 `protobuf:"fixed64,4,opt,name=score_threshold,json=scoreThreshold,proto3" json:"score_threshold,omitempty" bson:"score_threshold,omitempty"`           // @gotags: bson:"score_threshold,omitempty"
+	MinPreferencesMet int32   `protobuf:"varint,5,opt,name=min_preferences_met,json=minPreferencesMet,proto3" json:"min_preferences_met,omitempty" bson:"min_preferences_met,omitempty"` // @gotags: bson:"min_preferences_met,omitempty"
+	RemoteOnly        bool    `protobuf:"varint,6,opt,name=remote_only,json=remoteOnly,proto3" json:"remote_only,omitempty" bson:"remote_only,omitempty"`                        // @gotags: bson:"remote_only,omitempty"
+	HideClosed        bool    `protobuf:"varint,7,opt,name=hide_closed,json=hideClosed,proto3" json:"hide_closed,omitempty" bson:"hide_closed,omitempty"`                        // @gotags: bson:"hide_closed,omitempty"
+}
+
+func (x *JobAlertFilter) Reset() {
+	*x = JobAlertFilter{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_src_go_internal_proto_common_common_proto_msgTypes[23]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *JobAlertFilter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JobAlertFilter) ProtoMessage() {}
+
+func (x *JobAlertFilter) ProtoReflect() protoreflect.Message {
+	mi := &file_src_go_internal_proto_common_common_proto_msgTypes[23]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JobAlertFilter.ProtoReflect.Descriptor instead.
+func (*JobAlertFilter) Descriptor() ([]byte, []int) {
+	return file_src_go_internal_proto_common_common_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *JobAlertFilter) GetIdentityId() string {
+	if x != nil {
+		return x.IdentityId
+	}
+	return ""
+}
+
+func (x *JobAlertFilter) GetCompanyId() string {
+	if x != nil {
+		return x.CompanyId
+	}
+	return ""
+}
+
+func (x *JobAlertFilter) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *JobAlertFilter) GetScoreThreshold() float64 {
+	if x != nil {
+		return x.ScoreThreshold
+	}
+	return 0
+}
+
+func (x *JobAlertFilter) GetMinPreferencesMet() int32 {
+	if x != nil {
+		return x.MinPreferencesMet
+	}
+	return 0
+}
+
+func (x *JobAlertFilter) GetRemoteOnly() bool {
+	if x != nil {
+		return x.RemoteOnly
+	}
+	return false
+}
+
+func (x *JobAlertFilter) GetHideClosed() bool {
+	if x != nil {
+		return x.HideClosed
+	}
+	return false
+}
+
+type JobAlert struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty" bson:"_id,omitempty"`                                                     // @gotags: bson:"_id,omitempty"
+	Name            string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty" bson:"name"`                                                 // @gotags: bson:"name"
+	Filter          *JobAlertFilter        `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty" bson:"filter"`                                             // @gotags: bson:"filter"
+	Cadence         string                 `protobuf:"bytes,4,opt,name=cadence,proto3" json:"cadence,omitempty" bson:"cadence"`                                           // @gotags: bson:"cadence"
+	Enabled         bool                   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty" bson:"enabled"`                                          // @gotags: bson:"enabled"
+	TrackedJobCount int32                  `protobuf:"varint,6,opt,name=tracked_job_count,json=trackedJobCount,proto3" json:"tracked_job_count,omitempty" bson:"tracked_job_count,omitempty"` // @gotags: bson:"tracked_job_count,omitempty"
+	LastCheckedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_checked_at,json=lastCheckedAt,proto3" json:"last_checked_at,omitempty" bson:"last_checked_at,omitempty"`        // @gotags: bson:"last_checked_at,omitempty"
+	LastNotifiedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_notified_at,json=lastNotifiedAt,proto3" json:"last_notified_at,omitempty" bson:"last_notified_at,omitempty"`     // @gotags: bson:"last_notified_at,omitempty"
+	NextRunAt       *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=next_run_at,json=nextRunAt,proto3" json:"next_run_at,omitempty" bson:"next_run_at,omitempty"`                    // @gotags: bson:"next_run_at,omitempty"
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty" bson:"created_at,omitempty"`                     // @gotags: bson:"created_at,omitempty"
+	UpdatedAt       *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty" bson:"updated_at,omitempty"`                     // @gotags: bson:"updated_at,omitempty"
+}
+
+func (x *JobAlert) Reset() {
+	*x = JobAlert{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_src_go_internal_proto_common_common_proto_msgTypes[24]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *JobAlert) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JobAlert) ProtoMessage() {}
+
+func (x *JobAlert) ProtoReflect() protoreflect.Message {
+	mi := &file_src_go_internal_proto_common_common_proto_msgTypes[24]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JobAlert.ProtoReflect.Descriptor instead.
+func (*JobAlert) Descriptor() ([]byte, []int) {
+	return file_src_go_internal_proto_common_common_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *JobAlert) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *JobAlert) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *JobAlert) GetFilter() *JobAlertFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+func (x *JobAlert) GetCadence() string {
+	if x != nil {
+		return x.Cadence
+	}
+	return ""
+}
+
+func (x *JobAlert) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *JobAlert) GetTrackedJobCount() int32 {
+	if x != nil {
+		return x.TrackedJobCount
+	}
+	return 0
+}
+
+func (x *JobAlert) GetLastCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastCheckedAt
+	}
+	return nil
+}
+
+func (x *JobAlert) GetLastNotifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastNotifiedAt
+	}
+	return nil
+}
+
+func (x *JobAlert) GetNextRunAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextRunAt
+	}
+	return nil
+}
+
+func (x *JobAlert) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *JobAlert) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type JobAlertTrackedJob struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	JobId         string  `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty" bson:"job_id"`                           // @gotags: bson:"job_id"
+	Title         string  `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty" bson:"title,omitempty"`                                        // @gotags: bson:"title,omitempty"
+	CompanyName   string  `protobuf:"bytes,3,opt,name=company_name,json=companyName,proto3" json:"company_name,omitempty" bson:"company_name,omitempty"`         // @gotags: bson:"company_name,omitempty"
+	Location      string  `protobuf:"bytes,4,opt,name=location,proto3" json:"location,omitempty" bson:"location,omitempty"`                                  // @gotags: bson:"location,omitempty"
+	SourceUrl     string  `protobuf:"bytes,5,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty" bson:"source_url,omitempty"`               // @gotags: bson:"source_url,omitempty"
+	WeightedScore float64 `protobuf:"fixed64,6,opt,name=weighted_score,json=weightedScore,proto3" json:"weighted_score,omitempty" bson:"weighted_score,omitempty"` // @gotags: bson:"weighted_score,omitempty"
+	IsOpen        bool    `protobuf:"varint,7,opt,name=is_open,json=isOpen,proto3" json:"is_open,omitempty" bson:"is_open"`                       // @gotags: bson:"is_open"`
+}
+
+func (x *JobAlertTrackedJob) Reset() {
+	*x = JobAlertTrackedJob{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_src_go_internal_proto_common_common_proto_msgTypes[25]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *JobAlertTrackedJob) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JobAlertTrackedJob) ProtoMessage() {}
+
+func (x *JobAlertTrackedJob) ProtoReflect() protoreflect.Message {
+	mi := &file_src_go_internal_proto_common_common_proto_msgTypes[25]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JobAlertTrackedJob.ProtoReflect.Descriptor instead.
+func (*JobAlertTrackedJob) Descriptor() ([]byte, []int) {
+	return file_src_go_internal_proto_common_common_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *JobAlertTrackedJob) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *JobAlertTrackedJob) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *JobAlertTrackedJob) GetCompanyName() string {
+	if x != nil {
+		return x.CompanyName
+	}
+	return ""
+}
+
+func (x *JobAlertTrackedJob) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *JobAlertTrackedJob) GetSourceUrl() string {
+	if x != nil {
+		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *JobAlertTrackedJob) GetWeightedScore() float64 {
+	if x != nil {
+		return x.WeightedScore
+	}
+	return 0
+}
+
+func (x *JobAlertTrackedJob) GetIsOpen() bool {
+	if x != nil {
+		return x.IsOpen
+	}
+	return false
+}
+
+type JobAlertSnapshot struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	AlertId     string                 `protobuf:"bytes,1,opt,name=alert_id,json=alertId,proto3" json:"alert_id,omitempty" bson:"alert_id"`             // @gotags: bson:"alert_id"
+	TrackedJobs []*JobAlertTrackedJob  `protobuf:"bytes,2,rep,name=tracked_jobs,json=trackedJobs,proto3" json:"tracked_jobs,omitempty" bson:"tracked_jobs,omitempty"` // @gotags: bson:"tracked_jobs,omitempty"
+	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty" bson:"updated_at,omitempty"`       // @gotags: bson:"updated_at,omitempty"
+}
+
+func (x *JobAlertSnapshot) Reset() {
+	*x = JobAlertSnapshot{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_src_go_internal_proto_common_common_proto_msgTypes[26]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *JobAlertSnapshot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JobAlertSnapshot) ProtoMessage() {}
+
+func (x *JobAlertSnapshot) ProtoReflect() protoreflect.Message {
+	mi := &file_src_go_internal_proto_common_common_proto_msgTypes[26]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JobAlertSnapshot.ProtoReflect.Descriptor instead.
+func (*JobAlertSnapshot) Descriptor() ([]byte, []int) {
+	return file_src_go_internal_proto_common_common_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *JobAlertSnapshot) GetAlertId() string {
+	if x != nil {
+		return x.AlertId
+	}
+	return ""
+}
+
+func (x *JobAlertSnapshot) GetTrackedJobs() []*JobAlertTrackedJob {
+	if x != nil {
+		return x.TrackedJobs
+	}
+	return nil
+}
+
+func (x *JobAlertSnapshot) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type CreateJobAlertRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Name    string          `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Filter  *JobAlertFilter `protobuf:"bytes,2,opt,name=filter,proto3" json:"filter,omitempty"`
+	Cadence string          `protobuf:"bytes,3,opt,name=cadence,proto3" json:"cadence,omitempty"`
+}
+
+func (x *CreateJobAlertRequest) Reset() {
+	*x = CreateJobAlertRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_src_go_internal_proto_common_common_proto_msgTypes[27]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *CreateJobAlertRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateJobAlertRequest) ProtoMessage() {}
+
+func (x *CreateJobAlertRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_src_go_internal_proto_common_common_proto_msgTypes[27]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateJobAlertRequest.ProtoReflect.Descriptor instead.
+func (*CreateJobAlertRequest) Descriptor() ([]byte, []int) {
+	return file_src_go_internal_proto_common_common_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CreateJobAlertRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateJobAlertRequest) GetFilter() *JobAlertFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+func (x *CreateJobAlertRequest) GetCadence() string {
+	if x != nil {
+		return x.Cadence
+	}
+	return ""
+}
+
+type UpdateJobAlertRequest struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	Name    *string         `protobuf:"bytes,1,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	Cadence *string         `protobuf:"bytes,2,opt,name=cadence,proto3,oneof" json:"cadence,omitempty"`
+	Enabled *bool           `protobuf:"varint,3,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Filter  *JobAlertFilter `protobuf:"bytes,4,opt,name=filter,proto3,oneof" json:"filter,omitempty"`
+}
+
+func (x *UpdateJobAlertRequest) Reset() {
+	*x = UpdateJobAlertRequest{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_src_go_internal_proto_common_common_proto_msgTypes[28]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *UpdateJobAlertRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateJobAlertRequest) ProtoMessage() {}
+
+func (x *UpdateJobAlertRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_src_go_internal_proto_common_common_proto_msgTypes[28]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateJobAlertRequest.ProtoReflect.Descriptor instead.
+func (*UpdateJobAlertRequest) Descriptor() ([]byte, []int) {
+	return file_src_go_internal_proto_common_common_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UpdateJobAlertRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateJobAlertRequest) GetCadence() string {
+	if x != nil && x.Cadence != nil {
+		return *x.Cadence
+	}
+	return ""
+}
+
+func (x *UpdateJobAlertRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *UpdateJobAlertRequest) GetFilter() *JobAlertFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
 }
 
 var File_src_go_internal_proto_common_common_proto protoreflect.FileDescriptor
@@ -2471,24 +2985,117 @@ var file_src_go_internal_proto_common_common_proto_rawDesc = []byte{
 	0x53, 0x65, 0x63, 0x6f, 0x6e, 0x64, 0x73, 0x12, 0x31, 0x0a, 0x14, 0x76, 0x65, 0x72, 0x69, 0x66,
 	0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x5f, 0x70, 0x65, 0x6e, 0x64, 0x69, 0x6e, 0x67, 0x18,
 	0x03, 0x20, 0x01, 0x28, 0x08, 0x52, 0x13, 0x76, 0x65, 0x72, 0x69, 0x66, 0x69, 0x63, 0x61, 0x74,
-	0x69, 0x6f, 0x6e, 0x50, 0x65, 0x6e, 0x64, 0x69, 0x6e, 0x67, 0x2a, 0xb9, 0x01, 0x0a, 0x0d, 0x53,
-	0x63, 0x6f, 0x72, 0x69, 0x6e, 0x67, 0x53, 0x74, 0x61, 0x74, 0x75, 0x73, 0x12, 0x1e, 0x0a, 0x1a,
-	0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x55,
-	0x4e, 0x53, 0x50, 0x45, 0x43, 0x49, 0x46, 0x49, 0x45, 0x44, 0x10, 0x00, 0x12, 0x1b, 0x0a, 0x17,
-	0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x55,
-	0x4e, 0x53, 0x43, 0x4f, 0x52, 0x45, 0x44, 0x10, 0x01, 0x12, 0x19, 0x0a, 0x15, 0x53, 0x43, 0x4f,
-	0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x51, 0x55, 0x45, 0x55,
-	0x45, 0x44, 0x10, 0x02, 0x12, 0x19, 0x0a, 0x15, 0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f,
-	0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x53, 0x43, 0x4f, 0x52, 0x45, 0x44, 0x10, 0x03, 0x12,
-	0x19, 0x0a, 0x15, 0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55,
-	0x53, 0x5f, 0x46, 0x41, 0x49, 0x4c, 0x45, 0x44, 0x10, 0x04, 0x12, 0x1a, 0x0a, 0x16, 0x53, 0x43,
-	0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x53, 0x4b, 0x49,
-	0x50, 0x50, 0x45, 0x44, 0x10, 0x05, 0x42, 0x43, 0x5a, 0x41, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62,
-	0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x66, 0x61, 0x62, 0x72, 0x69, 0x7a, 0x69, 0x6f, 0x32, 0x32, 0x31,
-	0x30, 0x2f, 0x63, 0x6f, 0x76, 0x65, 0x72, 0x5f, 0x6c, 0x65, 0x74, 0x74, 0x65, 0x72, 0x2f, 0x73,
-	0x72, 0x63, 0x2f, 0x67, 0x6f, 0x2f, 0x69, 0x6e, 0x74, 0x65, 0x72, 0x6e, 0x61, 0x6c, 0x2f, 0x70,
-	0x72, 0x6f, 0x74, 0x6f, 0x2f, 0x63, 0x6f, 0x6d, 0x6d, 0x6f, 0x6e, 0x62, 0x06, 0x70, 0x72, 0x6f,
-	0x74, 0x6f, 0x33,
+	0x69, 0x6f, 0x6e, 0x50, 0x65, 0x6e, 0x64, 0x69, 0x6e, 0x67, 0x22, 0x83, 0x02, 0x0a, 0x0e, 0x4a,
+	0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x12, 0x1f, 0x0a,
+	0x0b, 0x69, 0x64, 0x65, 0x6e, 0x74, 0x69, 0x74, 0x79, 0x5f, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x0a, 0x69, 0x64, 0x65, 0x6e, 0x74, 0x69, 0x74, 0x79, 0x49, 0x64, 0x12, 0x1d,
+	0x0a, 0x0a, 0x63, 0x6f, 0x6d, 0x70, 0x61, 0x6e, 0x79, 0x5f, 0x69, 0x64, 0x18, 0x02, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x09, 0x63, 0x6f, 0x6d, 0x70, 0x61, 0x6e, 0x79, 0x49, 0x64, 0x12, 0x16, 0x0a,
+	0x06, 0x73, 0x65, 0x61, 0x72, 0x63, 0x68, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x06, 0x73,
+	0x65, 0x61, 0x72, 0x63, 0x68, 0x12, 0x27, 0x0a, 0x0f, 0x73, 0x63, 0x6f, 0x72, 0x65, 0x5f, 0x74,
+	0x68, 0x72, 0x65, 0x73, 0x68, 0x6f, 0x6c, 0x64, 0x18, 0x04, 0x20, 0x01, 0x28, 0x01, 0x52, 0x0e,
+	0x73, 0x63, 0x6f, 0x72, 0x65, 0x54, 0x68, 0x72, 0x65, 0x73, 0x68, 0x6f, 0x6c, 0x64, 0x12, 0x2e,
+	0x0a, 0x13, 0x6d, 0x69, 0x6e, 0x5f, 0x70, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65,
+	0x73, 0x5f, 0x6d, 0x65, 0x74, 0x18, 0x05, 0x20, 0x01, 0x28, 0x05, 0x52, 0x11, 0x6d, 0x69, 0x6e,
+	0x50, 0x72, 0x65, 0x66, 0x65, 0x72, 0x65, 0x6e, 0x63, 0x65, 0x73, 0x4d, 0x65, 0x74, 0x12, 0x1f,
+	0x0a, 0x0b, 0x72, 0x65, 0x6d, 0x6f, 0x74, 0x65, 0x5f, 0x6f, 0x6e, 0x6c, 0x79, 0x18, 0x06, 0x20,
+	0x01, 0x28, 0x08, 0x52, 0x0a, 0x72, 0x65, 0x6d, 0x6f, 0x74, 0x65, 0x4f, 0x6e, 0x6c, 0x79, 0x12,
+	0x1f, 0x0a, 0x0b, 0x68, 0x69, 0x64, 0x65, 0x5f, 0x63, 0x6c, 0x6f, 0x73, 0x65, 0x64, 0x18, 0x07,
+	0x20, 0x01, 0x28, 0x08, 0x52, 0x0a, 0x68, 0x69, 0x64, 0x65, 0x43, 0x6c, 0x6f, 0x73, 0x65, 0x64,
+	0x22, 0xfa, 0x03, 0x0a, 0x08, 0x4a, 0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x12, 0x0e, 0x0a,
+	0x02, 0x69, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x02, 0x69, 0x64, 0x12, 0x12, 0x0a,
+	0x04, 0x6e, 0x61, 0x6d, 0x65, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x04, 0x6e, 0x61, 0x6d,
+	0x65, 0x12, 0x2e, 0x0a, 0x06, 0x66, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x18, 0x03, 0x20, 0x01, 0x28,
+	0x0b, 0x32, 0x16, 0x2e, 0x63, 0x6f, 0x6d, 0x6d, 0x6f, 0x6e, 0x2e, 0x4a, 0x6f, 0x62, 0x41, 0x6c,
+	0x65, 0x72, 0x74, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x06, 0x66, 0x69, 0x6c, 0x74, 0x65,
+	0x72, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63, 0x65, 0x18, 0x04, 0x20, 0x01,
+	0x28, 0x09, 0x52, 0x07, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63, 0x65, 0x12, 0x18, 0x0a, 0x07, 0x65,
+	0x6e, 0x61, 0x62, 0x6c, 0x65, 0x64, 0x18, 0x05, 0x20, 0x01, 0x28, 0x08, 0x52, 0x07, 0x65, 0x6e,
+	0x61, 0x62, 0x6c, 0x65, 0x64, 0x12, 0x2a, 0x0a, 0x11, 0x74, 0x72, 0x61, 0x63, 0x6b, 0x65, 0x64,
+	0x5f, 0x6a, 0x6f, 0x62, 0x5f, 0x63, 0x6f, 0x75, 0x6e, 0x74, 0x18, 0x06, 0x20, 0x01, 0x28, 0x05,
+	0x52, 0x0f, 0x74, 0x72, 0x61, 0x63, 0x6b, 0x65, 0x64, 0x4a, 0x6f, 0x62, 0x43, 0x6f, 0x75, 0x6e,
+	0x74, 0x12, 0x42, 0x0a, 0x0f, 0x6c, 0x61, 0x73, 0x74, 0x5f, 0x63, 0x68, 0x65, 0x63, 0x6b, 0x65,
+	0x64, 0x5f, 0x61, 0x74, 0x18, 0x07, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f,
+	0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d,
+	0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x0d, 0x6c, 0x61, 0x73, 0x74, 0x43, 0x68, 0x65, 0x63,
+	0x6b, 0x65, 0x64, 0x41, 0x74, 0x12, 0x44, 0x0a, 0x10, 0x6c, 0x61, 0x73, 0x74, 0x5f, 0x6e, 0x6f,
+	0x74, 0x69, 0x66, 0x69, 0x65, 0x64, 0x5f, 0x61, 0x74, 0x18, 0x08, 0x20, 0x01, 0x28, 0x0b, 0x32,
+	0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75,
+	0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x0e, 0x6c, 0x61, 0x73,
+	0x74, 0x4e, 0x6f, 0x74, 0x69, 0x66, 0x69, 0x65, 0x64, 0x41, 0x74, 0x12, 0x3a, 0x0a, 0x0b, 0x6e,
+	0x65, 0x78, 0x74, 0x5f, 0x72, 0x75, 0x6e, 0x5f, 0x61, 0x74, 0x18, 0x09, 0x20, 0x01, 0x28, 0x0b,
+	0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62,
+	0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x09, 0x6e, 0x65,
+	0x78, 0x74, 0x52, 0x75, 0x6e, 0x41, 0x74, 0x12, 0x39, 0x0a, 0x0a, 0x63, 0x72, 0x65, 0x61, 0x74,
+	0x65, 0x64, 0x5f, 0x61, 0x74, 0x18, 0x0a, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f,
+	0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69,
+	0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x09, 0x63, 0x72, 0x65, 0x61, 0x74, 0x65, 0x64,
+	0x41, 0x74, 0x12, 0x39, 0x0a, 0x0a, 0x75, 0x70, 0x64, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x61, 0x74,
+	0x18, 0x0b, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e,
+	0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61,
+	0x6d, 0x70, 0x52, 0x09, 0x75, 0x70, 0x64, 0x61, 0x74, 0x65, 0x64, 0x41, 0x74, 0x22, 0xdf, 0x01,
+	0x0a, 0x12, 0x4a, 0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x54, 0x72, 0x61, 0x63, 0x6b, 0x65,
+	0x64, 0x4a, 0x6f, 0x62, 0x12, 0x15, 0x0a, 0x06, 0x6a, 0x6f, 0x62, 0x5f, 0x69, 0x64, 0x18, 0x01,
+	0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x6a, 0x6f, 0x62, 0x49, 0x64, 0x12, 0x14, 0x0a, 0x05, 0x74,
+	0x69, 0x74, 0x6c, 0x65, 0x18, 0x02, 0x20, 0x01, 0x28, 0x09, 0x52, 0x05, 0x74, 0x69, 0x74, 0x6c,
+	0x65, 0x12, 0x21, 0x0a, 0x0c, 0x63, 0x6f, 0x6d, 0x70, 0x61, 0x6e, 0x79, 0x5f, 0x6e, 0x61, 0x6d,
+	0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x0b, 0x63, 0x6f, 0x6d, 0x70, 0x61, 0x6e, 0x79,
+	0x4e, 0x61, 0x6d, 0x65, 0x12, 0x1a, 0x0a, 0x08, 0x6c, 0x6f, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+	0x18, 0x04, 0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x6c, 0x6f, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+	0x12, 0x1d, 0x0a, 0x0a, 0x73, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x5f, 0x75, 0x72, 0x6c, 0x18, 0x05,
+	0x20, 0x01, 0x28, 0x09, 0x52, 0x09, 0x73, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x55, 0x72, 0x6c, 0x12,
+	0x25, 0x0a, 0x0e, 0x77, 0x65, 0x69, 0x67, 0x68, 0x74, 0x65, 0x64, 0x5f, 0x73, 0x63, 0x6f, 0x72,
+	0x65, 0x18, 0x06, 0x20, 0x01, 0x28, 0x01, 0x52, 0x0d, 0x77, 0x65, 0x69, 0x67, 0x68, 0x74, 0x65,
+	0x64, 0x53, 0x63, 0x6f, 0x72, 0x65, 0x12, 0x17, 0x0a, 0x07, 0x69, 0x73, 0x5f, 0x6f, 0x70, 0x65,
+	0x6e, 0x18, 0x07, 0x20, 0x01, 0x28, 0x08, 0x52, 0x06, 0x69, 0x73, 0x4f, 0x70, 0x65, 0x6e, 0x22,
+	0xa7, 0x01, 0x0a, 0x10, 0x4a, 0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x53, 0x6e, 0x61, 0x70,
+	0x73, 0x68, 0x6f, 0x74, 0x12, 0x19, 0x0a, 0x08, 0x61, 0x6c, 0x65, 0x72, 0x74, 0x5f, 0x69, 0x64,
+	0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x61, 0x6c, 0x65, 0x72, 0x74, 0x49, 0x64, 0x12,
+	0x3d, 0x0a, 0x0c, 0x74, 0x72, 0x61, 0x63, 0x6b, 0x65, 0x64, 0x5f, 0x6a, 0x6f, 0x62, 0x73, 0x18,
+	0x02, 0x20, 0x03, 0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x63, 0x6f, 0x6d, 0x6d, 0x6f, 0x6e, 0x2e, 0x4a,
+	0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x54, 0x72, 0x61, 0x63, 0x6b, 0x65, 0x64, 0x4a, 0x6f,
+	0x62, 0x52, 0x0b, 0x74, 0x72, 0x61, 0x63, 0x6b, 0x65, 0x64, 0x4a, 0x6f, 0x62, 0x73, 0x12, 0x39,
+	0x0a, 0x0a, 0x75, 0x70, 0x64, 0x61, 0x74, 0x65, 0x64, 0x5f, 0x61, 0x74, 0x18, 0x03, 0x20, 0x01,
+	0x28, 0x0b, 0x32, 0x1a, 0x2e, 0x67, 0x6f, 0x6f, 0x67, 0x6c, 0x65, 0x2e, 0x70, 0x72, 0x6f, 0x74,
+	0x6f, 0x62, 0x75, 0x66, 0x2e, 0x54, 0x69, 0x6d, 0x65, 0x73, 0x74, 0x61, 0x6d, 0x70, 0x52, 0x09,
+	0x75, 0x70, 0x64, 0x61, 0x74, 0x65, 0x64, 0x41, 0x74, 0x22, 0x75, 0x0a, 0x15, 0x43, 0x72, 0x65,
+	0x61, 0x74, 0x65, 0x4a, 0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65,
+	0x73, 0x74, 0x12, 0x12, 0x0a, 0x04, 0x6e, 0x61, 0x6d, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09,
+	0x52, 0x04, 0x6e, 0x61, 0x6d, 0x65, 0x12, 0x2e, 0x0a, 0x06, 0x66, 0x69, 0x6c, 0x74, 0x65, 0x72,
+	0x18, 0x02, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x16, 0x2e, 0x63, 0x6f, 0x6d, 0x6d, 0x6f, 0x6e, 0x2e,
+	0x4a, 0x6f, 0x62, 0x41, 0x6c, 0x65, 0x72, 0x74, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x52, 0x06,
+	0x66, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63,
+	0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x09, 0x52, 0x07, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63, 0x65,
+	0x22, 0xcf, 0x01, 0x0a, 0x15, 0x55, 0x70, 0x64, 0x61, 0x74, 0x65, 0x4a, 0x6f, 0x62, 0x41, 0x6c,
+	0x65, 0x72, 0x74, 0x52, 0x65, 0x71, 0x75, 0x65, 0x73, 0x74, 0x12, 0x17, 0x0a, 0x04, 0x6e, 0x61,
+	0x6d, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x09, 0x48, 0x00, 0x52, 0x04, 0x6e, 0x61, 0x6d, 0x65,
+	0x88, 0x01, 0x01, 0x12, 0x1d, 0x0a, 0x07, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63, 0x65, 0x18, 0x02,
+	0x20, 0x01, 0x28, 0x09, 0x48, 0x01, 0x52, 0x07, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63, 0x65, 0x88,
+	0x01, 0x01, 0x12, 0x1d, 0x0a, 0x07, 0x65, 0x6e, 0x61, 0x62, 0x6c, 0x65, 0x64, 0x18, 0x03, 0x20,
+	0x01, 0x28, 0x08, 0x48, 0x02, 0x52, 0x07, 0x65, 0x6e, 0x61, 0x62, 0x6c, 0x65, 0x64, 0x88, 0x01,
+	0x01, 0x12, 0x33, 0x0a, 0x06, 0x66, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x18, 0x04, 0x20, 0x01, 0x28,
+	0x0b, 0x32, 0x16, 0x2e, 0x63, 0x6f, 0x6d, 0x6d, 0x6f, 0x6e, 0x2e, 0x4a, 0x6f, 0x62, 0x41, 0x6c,
+	0x65, 0x72, 0x74, 0x46, 0x69, 0x6c, 0x74, 0x65, 0x72, 0x48, 0x03, 0x52, 0x06, 0x66, 0x69, 0x6c,
+	0x74, 0x65, 0x72, 0x88, 0x01, 0x01, 0x42, 0x07, 0x0a, 0x05, 0x5f, 0x6e, 0x61, 0x6d, 0x65, 0x42,
+	0x0a, 0x0a, 0x08, 0x5f, 0x63, 0x61, 0x64, 0x65, 0x6e, 0x63, 0x65, 0x42, 0x0a, 0x0a, 0x08, 0x5f,
+	0x65, 0x6e, 0x61, 0x62, 0x6c, 0x65, 0x64, 0x42, 0x09, 0x0a, 0x07, 0x5f, 0x66, 0x69, 0x6c, 0x74,
+	0x65, 0x72, 0x2a, 0xb9, 0x01, 0x0a, 0x0d, 0x53, 0x63, 0x6f, 0x72, 0x69, 0x6e, 0x67, 0x53, 0x74,
+	0x61, 0x74, 0x75, 0x73, 0x12, 0x1e, 0x0a, 0x1a, 0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f,
+	0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x55, 0x4e, 0x53, 0x50, 0x45, 0x43, 0x49, 0x46, 0x49,
+	0x45, 0x44, 0x10, 0x00, 0x12, 0x1b, 0x0a, 0x17, 0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f,
+	0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x55, 0x4e, 0x53, 0x43, 0x4f, 0x52, 0x45, 0x44, 0x10,
+	0x01, 0x12, 0x19, 0x0a, 0x15, 0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41,
+	0x54, 0x55, 0x53, 0x5f, 0x51, 0x55, 0x45, 0x55, 0x45, 0x44, 0x10, 0x02, 0x12, 0x19, 0x0a, 0x15,
+	0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x53,
+	0x43, 0x4f, 0x52, 0x45, 0x44, 0x10, 0x03, 0x12, 0x19, 0x0a, 0x15, 0x53, 0x43, 0x4f, 0x52, 0x49,
+	0x4e, 0x47, 0x5f, 0x53, 0x54, 0x41, 0x54, 0x55, 0x53, 0x5f, 0x46, 0x41, 0x49, 0x4c, 0x45, 0x44,
+	0x10, 0x04, 0x12, 0x1a, 0x0a, 0x16, 0x53, 0x43, 0x4f, 0x52, 0x49, 0x4e, 0x47, 0x5f, 0x53, 0x54,
+	0x41, 0x54, 0x55, 0x53, 0x5f, 0x53, 0x4b, 0x49, 0x50, 0x50, 0x45, 0x44, 0x10, 0x05, 0x42, 0x43,
+	0x5a, 0x41, 0x67, 0x69, 0x74, 0x68, 0x75, 0x62, 0x2e, 0x63, 0x6f, 0x6d, 0x2f, 0x66, 0x61, 0x62,
+	0x72, 0x69, 0x7a, 0x69, 0x6f, 0x32, 0x32, 0x31, 0x30, 0x2f, 0x63, 0x6f, 0x76, 0x65, 0x72, 0x5f,
+	0x6c, 0x65, 0x74, 0x74, 0x65, 0x72, 0x2f, 0x73, 0x72, 0x63, 0x2f, 0x67, 0x6f, 0x2f, 0x69, 0x6e,
+	0x74, 0x65, 0x72, 0x6e, 0x61, 0x6c, 0x2f, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x2f, 0x63, 0x6f, 0x6d,
+	0x6d, 0x6f, 0x6e, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (
@@ -2504,7 +3111,7 @@ func file_src_go_internal_proto_common_common_proto_rawDescGZIP() []byte {
 }
 
 var file_src_go_internal_proto_common_common_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_src_go_internal_proto_common_common_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_src_go_internal_proto_common_common_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_src_go_internal_proto_common_common_proto_goTypes = []interface{}{
 	(ScoringStatus)(0),                             // 0: common.ScoringStatus
 	(*CompanyDiscoverySource)(nil),                 // 1: common.CompanyDiscoverySource
@@ -2530,43 +3137,59 @@ var file_src_go_internal_proto_common_common_proto_goTypes = []interface{}{
 	(*UpdateUserSettingsEmailRequest)(nil),         // 21: common.UpdateUserSettingsEmailRequest
 	(*VerifyEmailCodeRequest)(nil),                 // 22: common.VerifyEmailCodeRequest
 	(*EmailVerificationCodeResponse)(nil),          // 23: common.EmailVerificationCodeResponse
-	nil,                                            // 24: common.Company.AtsSlugSearchAttemptsEntry
-	(*timestamppb.Timestamp)(nil),                  // 25: google.protobuf.Timestamp
+	(*JobAlertFilter)(nil),                         // 24: common.JobAlertFilter
+	(*JobAlert)(nil),                               // 25: common.JobAlert
+	(*JobAlertTrackedJob)(nil),                     // 26: common.JobAlertTrackedJob
+	(*JobAlertSnapshot)(nil),                       // 27: common.JobAlertSnapshot
+	(*CreateJobAlertRequest)(nil),                  // 28: common.CreateJobAlertRequest
+	(*UpdateJobAlertRequest)(nil),                  // 29: common.UpdateJobAlertRequest
+	nil,                                            // 30: common.Company.AtsSlugSearchAttemptsEntry
+	(*timestamppb.Timestamp)(nil),                  // 31: google.protobuf.Timestamp
 }
 var file_src_go_internal_proto_common_common_proto_depIdxs = []int32{
-	25, // 0: common.CompanySlugSearchAttempt.attempted_at:type_name -> google.protobuf.Timestamp
-	25, // 1: common.EnrichmentAtsEnrichmentTerminalFailure.failed_at:type_name -> google.protobuf.Timestamp
+	31, // 0: common.CompanySlugSearchAttempt.attempted_at:type_name -> google.protobuf.Timestamp
+	31, // 1: common.EnrichmentAtsEnrichmentTerminalFailure.failed_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: common.Company.discovery_sources:type_name -> common.CompanyDiscoverySource
-	24, // 3: common.Company.ats_slug_search_attempts:type_name -> common.Company.AtsSlugSearchAttemptsEntry
+	30, // 3: common.Company.ats_slug_search_attempts:type_name -> common.Company.AtsSlugSearchAttemptsEntry
 	4,  // 4: common.Company.enrichment_ats_enrichment_terminal_failure:type_name -> common.EnrichmentAtsEnrichmentTerminalFailure
 	7,  // 5: common.Identity.preferences:type_name -> common.IdentityPreference
-	25, // 6: common.PreferenceScore.scored_at:type_name -> google.protobuf.Timestamp
+	31, // 6: common.PreferenceScore.scored_at:type_name -> google.protobuf.Timestamp
 	8,  // 7: common.JobPreferenceScore.preference_scores:type_name -> common.PreferenceScore
 	0,  // 8: common.JobPreferenceScore.scoring_status:type_name -> common.ScoringStatus
 	5,  // 9: common.Job.company_info:type_name -> common.Company
-	25, // 10: common.Job.created_at:type_name -> google.protobuf.Timestamp
-	25, // 11: common.Job.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 12: common.CrawlTriggerQueuePayload.requested_at:type_name -> google.protobuf.Timestamp
-	25, // 13: common.WorkflowDispatchMessage.dispatched_at:type_name -> google.protobuf.Timestamp
-	25, // 14: common.CompanyDiscoveryEvent.emitted_at:type_name -> google.protobuf.Timestamp
-	25, // 15: common.AtsJobTriggerEvent.emitted_at:type_name -> google.protobuf.Timestamp
-	25, // 16: common.JobRetireEvent.emitted_at:type_name -> google.protobuf.Timestamp
-	25, // 17: common.CrawlProgress.started_at:type_name -> google.protobuf.Timestamp
-	25, // 18: common.CrawlProgress.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 19: common.CrawlProgress.finished_at:type_name -> google.protobuf.Timestamp
-	25, // 20: common.ScoringProgress.started_at:type_name -> google.protobuf.Timestamp
-	25, // 21: common.ScoringProgress.updated_at:type_name -> google.protobuf.Timestamp
-	25, // 22: common.ScoringProgress.finished_at:type_name -> google.protobuf.Timestamp
-	25, // 23: common.JobUpdateEvent.emitted_at:type_name -> google.protobuf.Timestamp
-	25, // 24: common.UserSettings.email_verified_at:type_name -> google.protobuf.Timestamp
-	25, // 25: common.UserSettings.created_at:type_name -> google.protobuf.Timestamp
-	25, // 26: common.UserSettings.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 27: common.Company.AtsSlugSearchAttemptsEntry.value:type_name -> common.CompanySlugSearchAttempt
-	28, // [28:28] is the sub-list for method output_type
-	28, // [28:28] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	31, // 10: common.Job.created_at:type_name -> google.protobuf.Timestamp
+	31, // 11: common.Job.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 12: common.CrawlTriggerQueuePayload.requested_at:type_name -> google.protobuf.Timestamp
+	31, // 13: common.WorkflowDispatchMessage.dispatched_at:type_name -> google.protobuf.Timestamp
+	31, // 14: common.CompanyDiscoveryEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	31, // 15: common.AtsJobTriggerEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	31, // 16: common.JobRetireEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	31, // 17: common.CrawlProgress.started_at:type_name -> google.protobuf.Timestamp
+	31, // 18: common.CrawlProgress.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 19: common.CrawlProgress.finished_at:type_name -> google.protobuf.Timestamp
+	31, // 20: common.ScoringProgress.started_at:type_name -> google.protobuf.Timestamp
+	31, // 21: common.ScoringProgress.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 22: common.ScoringProgress.finished_at:type_name -> google.protobuf.Timestamp
+	31, // 23: common.JobUpdateEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	31, // 24: common.UserSettings.email_verified_at:type_name -> google.protobuf.Timestamp
+	31, // 25: common.UserSettings.created_at:type_name -> google.protobuf.Timestamp
+	31, // 26: common.UserSettings.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 27: common.JobAlert.filter:type_name -> common.JobAlertFilter
+	31, // 28: common.JobAlert.last_checked_at:type_name -> google.protobuf.Timestamp
+	31, // 29: common.JobAlert.last_notified_at:type_name -> google.protobuf.Timestamp
+	31, // 30: common.JobAlert.next_run_at:type_name -> google.protobuf.Timestamp
+	31, // 31: common.JobAlert.created_at:type_name -> google.protobuf.Timestamp
+	31, // 32: common.JobAlert.updated_at:type_name -> google.protobuf.Timestamp
+	26, // 33: common.JobAlertSnapshot.tracked_jobs:type_name -> common.JobAlertTrackedJob
+	31, // 34: common.JobAlertSnapshot.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 35: common.CreateJobAlertRequest.filter:type_name -> common.JobAlertFilter
+	24, // 36: common.UpdateJobAlertRequest.filter:type_name -> common.JobAlertFilter
+	3,  // 37: common.Company.AtsSlugSearchAttemptsEntry.value:type_name -> common.CompanySlugSearchAttempt
+	38, // [38:38] is the sub-list for method output_type
+	38, // [38:38] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_src_go_internal_proto_common_common_proto_init() }
@@ -2851,14 +3474,87 @@ func file_src_go_internal_proto_common_common_proto_init() {
 				return nil
 			}
 		}
+		file_src_go_internal_proto_common_common_proto_msgTypes[23].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*JobAlertFilter); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_src_go_internal_proto_common_common_proto_msgTypes[24].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*JobAlert); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_src_go_internal_proto_common_common_proto_msgTypes[25].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*JobAlertTrackedJob); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_src_go_internal_proto_common_common_proto_msgTypes[26].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*JobAlertSnapshot); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_src_go_internal_proto_common_common_proto_msgTypes[27].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*CreateJobAlertRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_src_go_internal_proto_common_common_proto_msgTypes[28].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*UpdateJobAlertRequest); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
 	}
+	file_src_go_internal_proto_common_common_proto_msgTypes[28].OneofWrappers = []interface{}{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_src_go_internal_proto_common_common_proto_rawDesc,
 			NumEnums:      1,
-			NumMessages:   24,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

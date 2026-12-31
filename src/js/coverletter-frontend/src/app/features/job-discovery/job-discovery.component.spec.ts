@@ -5,6 +5,8 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 
 import { ApiService } from '../../core/services/api.service';
+import { JobAlertsService } from '../../core/services/job-alerts.service';
+import { UserSettingsService } from '../../core/services/user-settings.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { IdentityContextService } from '../../core/services/identity-context.service';
 import { Identity, ScoredJobDescription } from '../../shared/models/models';
@@ -45,6 +47,19 @@ describe('JobDiscoveryComponent identity filtering', () => {
       imports: [JobDiscoveryComponent],
       providers: [
         { provide: ApiService, useValue: apiServiceSpy },
+        {
+          provide: JobAlertsService,
+          useValue: {
+            listAlerts: () => of([]),
+            createAlert: () => of({} as any),
+            updateAlert: () => of({} as any),
+            deleteAlert: () => of({ message: 'ok' }),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: { getSettings: () => of({ email: 'owner@example.com', email_verified: true }) },
+        },
         { provide: FeedbackService, useValue: feedbackServiceSpy },
         { provide: IdentityContextService, useValue: identityContextStub },
         { provide: Router, useValue: routerStub },
@@ -295,6 +310,19 @@ describe('JobDiscoveryComponent refreshJobsOnTerminalProgress', () => {
       imports: [JobDiscoveryComponent],
       providers: [
         { provide: ApiService, useValue: apiServiceSpy },
+        {
+          provide: JobAlertsService,
+          useValue: {
+            listAlerts: () => of([]),
+            createAlert: () => of({} as any),
+            updateAlert: () => of({} as any),
+            deleteAlert: () => of({ message: 'ok' }),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: { getSettings: () => of({ email: 'owner@example.com', email_verified: true }) },
+        },
         { provide: FeedbackService, useValue: feedbackServiceSpy },
         { provide: IdentityContextService, useValue: identityContextStub },
         { provide: Router, useValue: routerStub },
@@ -474,6 +502,19 @@ describe('JobDiscoveryComponent preferences met filter', () => {
       imports: [JobDiscoveryComponent],
       providers: [
         { provide: ApiService, useValue: apiServiceSpy },
+        {
+          provide: JobAlertsService,
+          useValue: {
+            listAlerts: () => of([]),
+            createAlert: () => of({} as any),
+            updateAlert: () => of({} as any),
+            deleteAlert: () => of({ message: 'ok' }),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: { getSettings: () => of({ email: 'owner@example.com', email_verified: true }) },
+        },
         { provide: FeedbackService, useValue: feedbackServiceSpy },
         { provide: IdentityContextService, useValue: identityContextStub },
         { provide: Router, useValue: routerSpy },
@@ -714,6 +755,19 @@ describe('JobDiscoveryComponent source URL display', () => {
       imports: [JobDiscoveryComponent],
       providers: [
         { provide: ApiService, useValue: apiServiceSpy },
+        {
+          provide: JobAlertsService,
+          useValue: {
+            listAlerts: () => of([]),
+            createAlert: () => of({} as any),
+            updateAlert: () => of({} as any),
+            deleteAlert: () => of({ message: 'ok' }),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: { getSettings: () => of({ email: 'owner@example.com', email_verified: true }) },
+        },
         { provide: FeedbackService, useValue: feedbackServiceSpy },
         { provide: IdentityContextService, useValue: identityContextStub },
         { provide: Router, useValue: routerStub },

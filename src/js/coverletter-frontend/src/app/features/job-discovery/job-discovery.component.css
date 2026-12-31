@@ -656,3 +656,241 @@
     overflow: auto;
   }
 }
+
+.alert-modal-backdrop,
+.alert-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(20, 34, 58, 0.45);
+  display: flex;
+}
+
+.alert-modal-backdrop {
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.alert-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  box-shadow: 0 20px 55px rgba(15, 32, 66, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.alert-modal-header,
+.alert-drawer-header,
+.alert-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.alert-modal-header h2,
+.alert-drawer-header h2,
+.alert-card-header h3 {
+  margin: 0;
+}
+
+.alert-modal-header p,
+.alert-drawer-header p {
+  margin: 0.25rem 0 0;
+  color: #5b6f91;
+  font-size: 0.85rem;
+}
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  color: #566b8f;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.1rem 0.35rem;
+}
+
+.alert-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #304466;
+}
+
+.alert-field input,
+.alert-field select {
+  border: 1px solid #d5dff5;
+  border-radius: 0.65rem;
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  font-weight: 400;
+  background: #ffffff;
+}
+
+.alert-filter-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.alert-section-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #53698d;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.alert-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.alert-chip,
+.alert-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.22rem 0.55rem;
+  background: #edf3ff;
+  color: #3157a6;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.alert-badge-paused {
+  background: #fff1dc;
+  color: #8a5a12;
+}
+
+.alert-replace-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: #2f4263;
+}
+
+.alert-snapshot-warning,
+.alert-snapshot-note,
+.alert-verification-notice,
+.alert-drawer-notice {
+  margin: 0;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.alert-snapshot-warning,
+.alert-verification-notice,
+.alert-drawer-notice {
+  background: #fff7e4;
+  border: 1px solid #f1d59c;
+  color: #7a5110;
+}
+
+.alert-snapshot-note {
+  background: #f1f6ff;
+  border: 1px solid #d6e3fb;
+  color: #3d5d91;
+}
+
+.alert-verification-notice a,
+.alert-drawer-notice a {
+  color: #1f53c7;
+  font-weight: 700;
+}
+
+.alert-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.alert-drawer-backdrop {
+  justify-content: flex-end;
+}
+
+.alert-drawer {
+  width: min(540px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  background: #f7faff;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  box-shadow: -16px 0 40px rgba(17, 34, 68, 0.18);
+}
+
+.alert-card {
+  background: #ffffff;
+  border: 1px solid #dbe6f8;
+  border-radius: 0.9rem;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.alert-badges {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+
+.alert-tracked-count {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #53698d;
+}
+
+.alert-meta-line {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #5b6f91;
+}
+
+.alert-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.danger-btn {
+  color: #a32424;
+  border-color: #f1cccc;
+}
+
+.alert-empty-state {
+  padding: 1.2rem;
+  border: 1px dashed #cddcf5;
+  border-radius: 0.9rem;
+  color: #5b6f91;
+  background: #ffffff;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .alert-modal {
+    padding: 1rem;
+  }
+
+  .alert-drawer {
+    width: 100%;
+  }
+}

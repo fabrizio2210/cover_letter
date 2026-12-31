@@ -496,6 +496,8 @@ services:
       JOB_SCORING_QUEUE_NAME: job_scoring_queue
       EMAILS_TO_SEND_QUEUE: emails_to_send
       CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME: enrichment_retiring_jobs_queue
+      ALERT_DIGEST_HOUR_UTC: "8"
+      ALERT_WEEKLY_DAY_UTC: "1"
       TOP_JOBS_LIMIT: "100"
       JOB_UPDATE_CHANNEL_NAME: job_update_channel
     secrets:
@@ -545,6 +547,29 @@ services:
     secrets:
       - COVERLETTER_SMTP_USERNAME
       - COVERLETTER_SMTP_PASSWORD
+    deploy:
+      replicas: 1
+      labels:
+        <<: *portainer-access-labels
+    networks:
+      - coverletter_backend
+
+  coverletter-alerter:
+    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-alerter:${DEPLOY_TAG:-x86_64}
+    restart: always
+    stop_grace_period: 30s
+    environment:
+      MONGO_HOST: *mongo-uri
+      REDIS_SENTINELS: *redis-sentinels
+      REDIS_MASTER_NAME: *redis-master
+      EMAILS_TO_SEND_QUEUE: "emails_to_send"
+      CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME: "enrichment_retiring_jobs_queue"
+      APP_BASE_URL: "${APP_BASE_URL:-https://coverletter.no-ip.dynu.net}"
+      ALERT_POLL_INTERVAL: "5m"
+      ALERT_DIGEST_HOUR_UTC: "8"
+      ALERT_WEEKLY_DAY_UTC: "1"
+      ALERT_MAX_EMAIL_ITEMS: "25"
+      ALERT_ENQUEUE_RETIREMENT_CHECKS: "1"
     deploy:
       replicas: 1
       labels:

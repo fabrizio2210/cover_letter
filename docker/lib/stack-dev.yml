@@ -74,6 +74,27 @@ services:
     networks:
       - backends
 
+  alerter:
+    image: fabrizio2210/coverletter-alerter-dev
+    build:
+      context: ../..
+      dockerfile: docker/x86_64/Dockerfile-alerter
+    restart: always
+    environment:
+      MONGO_HOST: "mongodb://root:develop@mongo:27017/"
+      REDIS_HOST: redis_cover_letter
+      REDIS_PORT: 6379
+      EMAILS_TO_SEND_QUEUE: "emails_to_send"
+      CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME: "enrichment_retiring_jobs_queue"
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:4200}
+      ALERT_POLL_INTERVAL: "5m"
+      ALERT_DIGEST_HOUR_UTC: "8"
+      ALERT_WEEKLY_DAY_UTC: "1"
+      ALERT_MAX_EMAIL_ITEMS: "25"
+      ALERT_ENQUEUE_RETIREMENT_CHECKS: "1"
+    networks:
+      - backends
+
   web-crawler:
     image: fabrizio2210/coverletter-web-crawler-dev
     build:

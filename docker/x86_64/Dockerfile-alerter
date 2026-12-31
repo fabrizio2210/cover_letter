@@ -1,0 +1,29 @@
+# Stage 1: Build the Go binary
+FROM golang:1.25-alpine AS builder
+
+WORKDIR /src/go/cmd/alerter
+
+# Copy module files first to leverage Docker layer caching.
+COPY src/go/cmd/alerter/go.mod src/go/cmd/alerter/go.sum ./
+COPY src/go/go.mod src/go/go.sum /src/go/
+
+# Download dependencies
+RUN go mod download
+
+# Copy the Go source tree needed by local module imports
+COPY src/go /src/go
+
+# Build a static binary for Linux
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-w -s" -o /out/alerter .
+
+# Stage 2: Minimal runtime image
+FROM alpine:3.21
+
+# TLS verification uses the system CA bundle.
+RUN apk add --no-cache ca-certificates
+
+WORKDIR /app
+
+COPY --from=builder /out/alerter ./alerter
+
+ENTRYPOINT ["./alerter"]

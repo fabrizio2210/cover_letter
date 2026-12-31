@@ -62,6 +62,19 @@ func SetMongoClientProvider(provider func() MongoClientIface) {
 	getMongoClient = provider
 }
 
+// deleteAlertsForIdentity is wired by main to the alerts domain. Keeping it as
+// a hook avoids coupling identities tests to the alerts persistence layer.
+var deleteAlertsForIdentity = func(ctx context.Context, userID string, identityID string) error {
+	return nil
+}
+
+// SetAlertCleanup registers the hook invoked when an identity is deleted.
+func SetAlertCleanup(fn func(ctx context.Context, userID string, identityID string) error) {
+	if fn != nil {
+		deleteAlertsForIdentity = fn
+	}
+}
+
 var scoringQueuePush = func(ctx context.Context, queueName string, payload []byte) error {
 	_, err := redisutil.EnqueueScoringMessage(ctx, defaultRedisClient(), queueName, payload)
 	return err
@@ -227,6 +240,9 @@ func DeleteIdentity(c *gin.Context) {
 	topLists := client.Database(db.GetDatabaseName("top-job-lists", userIDStr)).Collection("top-job-lists")
 	if _, err := topLists.DeleteOne(context.Background(), bson.M{"identity_id": id}); err != nil {
 		log.Printf("DeleteIdentity: failed to delete top job list for identity %s: %v", id, err)
+	}
+	if err := deleteAlertsForIdentity(context.Background(), userIDStr, id); err != nil {
+		log.Printf("DeleteIdentity: failed to delete job alerts for identity %s: %v", id, err)
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Identity deleted successfully"})
 }

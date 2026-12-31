@@ -829,3 +829,234 @@ class EmailVerificationCodeResponse(google.protobuf.message.Message):
         ) -> None: ...
     def ClearField(self, field_name: typing_extensions.Literal["expires_in_seconds",b"expires_in_seconds","resend_after_seconds",b"resend_after_seconds","verification_pending",b"verification_pending"]) -> None: ...
 global___EmailVerificationCodeResponse = EmailVerificationCodeResponse
+
+class JobAlertFilter(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    IDENTITY_ID_FIELD_NUMBER: builtins.int
+    COMPANY_ID_FIELD_NUMBER: builtins.int
+    SEARCH_FIELD_NUMBER: builtins.int
+    SCORE_THRESHOLD_FIELD_NUMBER: builtins.int
+    MIN_PREFERENCES_MET_FIELD_NUMBER: builtins.int
+    REMOTE_ONLY_FIELD_NUMBER: builtins.int
+    HIDE_CLOSED_FIELD_NUMBER: builtins.int
+    identity_id: typing.Text
+    """@gotags: bson:"identity_id,omitempty" """
+
+    company_id: typing.Text
+    """@gotags: bson:"company_id,omitempty" """
+
+    search: typing.Text
+    """@gotags: bson:"search,omitempty" """
+
+    score_threshold: builtins.float
+    """@gotags: bson:"score_threshold,omitempty" """
+
+    min_preferences_met: builtins.int
+    """@gotags: bson:"min_preferences_met,omitempty" """
+
+    remote_only: builtins.bool
+    """@gotags: bson:"remote_only,omitempty" """
+
+    hide_closed: builtins.bool
+    """@gotags: bson:"hide_closed,omitempty" """
+
+    def __init__(self,
+        *,
+        identity_id: typing.Text = ...,
+        company_id: typing.Text = ...,
+        search: typing.Text = ...,
+        score_threshold: builtins.float = ...,
+        min_preferences_met: builtins.int = ...,
+        remote_only: builtins.bool = ...,
+        hide_closed: builtins.bool = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["company_id",b"company_id","hide_closed",b"hide_closed","identity_id",b"identity_id","min_preferences_met",b"min_preferences_met","remote_only",b"remote_only","score_threshold",b"score_threshold","search",b"search"]) -> None: ...
+global___JobAlertFilter = JobAlertFilter
+
+class JobAlert(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    ID_FIELD_NUMBER: builtins.int
+    NAME_FIELD_NUMBER: builtins.int
+    FILTER_FIELD_NUMBER: builtins.int
+    CADENCE_FIELD_NUMBER: builtins.int
+    ENABLED_FIELD_NUMBER: builtins.int
+    TRACKED_JOB_COUNT_FIELD_NUMBER: builtins.int
+    LAST_CHECKED_AT_FIELD_NUMBER: builtins.int
+    LAST_NOTIFIED_AT_FIELD_NUMBER: builtins.int
+    NEXT_RUN_AT_FIELD_NUMBER: builtins.int
+    CREATED_AT_FIELD_NUMBER: builtins.int
+    UPDATED_AT_FIELD_NUMBER: builtins.int
+    id: typing.Text
+    """@gotags: bson:"_id,omitempty" """
+
+    name: typing.Text
+    """@gotags: bson:"name" """
+
+    @property
+    def filter(self) -> global___JobAlertFilter:
+        """@gotags: bson:"filter" """
+        pass
+    cadence: typing.Text
+    """@gotags: bson:"cadence" """
+
+    enabled: builtins.bool
+    """@gotags: bson:"enabled" """
+
+    tracked_job_count: builtins.int
+    """@gotags: bson:"tracked_job_count,omitempty" """
+
+    @property
+    def last_checked_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"last_checked_at,omitempty" """
+        pass
+    @property
+    def last_notified_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"last_notified_at,omitempty" """
+        pass
+    @property
+    def next_run_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"next_run_at,omitempty" """
+        pass
+    @property
+    def created_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"created_at,omitempty" """
+        pass
+    @property
+    def updated_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"updated_at,omitempty" """
+        pass
+    def __init__(self,
+        *,
+        id: typing.Text = ...,
+        name: typing.Text = ...,
+        filter: typing.Optional[global___JobAlertFilter] = ...,
+        cadence: typing.Text = ...,
+        enabled: builtins.bool = ...,
+        tracked_job_count: builtins.int = ...,
+        last_checked_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        last_notified_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        next_run_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        created_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        updated_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["created_at",b"created_at","filter",b"filter","last_checked_at",b"last_checked_at","last_notified_at",b"last_notified_at","next_run_at",b"next_run_at","updated_at",b"updated_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["cadence",b"cadence","created_at",b"created_at","enabled",b"enabled","filter",b"filter","id",b"id","last_checked_at",b"last_checked_at","last_notified_at",b"last_notified_at","name",b"name","next_run_at",b"next_run_at","tracked_job_count",b"tracked_job_count","updated_at",b"updated_at"]) -> None: ...
+global___JobAlert = JobAlert
+
+class JobAlertTrackedJob(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    JOB_ID_FIELD_NUMBER: builtins.int
+    TITLE_FIELD_NUMBER: builtins.int
+    COMPANY_NAME_FIELD_NUMBER: builtins.int
+    LOCATION_FIELD_NUMBER: builtins.int
+    SOURCE_URL_FIELD_NUMBER: builtins.int
+    WEIGHTED_SCORE_FIELD_NUMBER: builtins.int
+    IS_OPEN_FIELD_NUMBER: builtins.int
+    job_id: typing.Text
+    """@gotags: bson:"job_id" """
+
+    title: typing.Text
+    """@gotags: bson:"title,omitempty" """
+
+    company_name: typing.Text
+    """@gotags: bson:"company_name,omitempty" """
+
+    location: typing.Text
+    """@gotags: bson:"location,omitempty" """
+
+    source_url: typing.Text
+    """@gotags: bson:"source_url,omitempty" """
+
+    weighted_score: builtins.float
+    """@gotags: bson:"weighted_score,omitempty" """
+
+    is_open: builtins.bool
+    """@gotags: bson:"is_open"`"""
+
+    def __init__(self,
+        *,
+        job_id: typing.Text = ...,
+        title: typing.Text = ...,
+        company_name: typing.Text = ...,
+        location: typing.Text = ...,
+        source_url: typing.Text = ...,
+        weighted_score: builtins.float = ...,
+        is_open: builtins.bool = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["company_name",b"company_name","is_open",b"is_open","job_id",b"job_id","location",b"location","source_url",b"source_url","title",b"title","weighted_score",b"weighted_score"]) -> None: ...
+global___JobAlertTrackedJob = JobAlertTrackedJob
+
+class JobAlertSnapshot(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    ALERT_ID_FIELD_NUMBER: builtins.int
+    TRACKED_JOBS_FIELD_NUMBER: builtins.int
+    UPDATED_AT_FIELD_NUMBER: builtins.int
+    alert_id: typing.Text
+    """@gotags: bson:"alert_id" """
+
+    @property
+    def tracked_jobs(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___JobAlertTrackedJob]:
+        """@gotags: bson:"tracked_jobs,omitempty" """
+        pass
+    @property
+    def updated_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"updated_at,omitempty" """
+        pass
+    def __init__(self,
+        *,
+        alert_id: typing.Text = ...,
+        tracked_jobs: typing.Optional[typing.Iterable[global___JobAlertTrackedJob]] = ...,
+        updated_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["updated_at",b"updated_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["alert_id",b"alert_id","tracked_jobs",b"tracked_jobs","updated_at",b"updated_at"]) -> None: ...
+global___JobAlertSnapshot = JobAlertSnapshot
+
+class CreateJobAlertRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    NAME_FIELD_NUMBER: builtins.int
+    FILTER_FIELD_NUMBER: builtins.int
+    CADENCE_FIELD_NUMBER: builtins.int
+    name: typing.Text
+    @property
+    def filter(self) -> global___JobAlertFilter: ...
+    cadence: typing.Text
+    def __init__(self,
+        *,
+        name: typing.Text = ...,
+        filter: typing.Optional[global___JobAlertFilter] = ...,
+        cadence: typing.Text = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["filter",b"filter"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["cadence",b"cadence","filter",b"filter","name",b"name"]) -> None: ...
+global___CreateJobAlertRequest = CreateJobAlertRequest
+
+class UpdateJobAlertRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    NAME_FIELD_NUMBER: builtins.int
+    CADENCE_FIELD_NUMBER: builtins.int
+    ENABLED_FIELD_NUMBER: builtins.int
+    FILTER_FIELD_NUMBER: builtins.int
+    name: typing.Text
+    cadence: typing.Text
+    enabled: builtins.bool
+    @property
+    def filter(self) -> global___JobAlertFilter: ...
+    def __init__(self,
+        *,
+        name: typing.Optional[typing.Text] = ...,
+        cadence: typing.Optional[typing.Text] = ...,
+        enabled: typing.Optional[builtins.bool] = ...,
+        filter: typing.Optional[global___JobAlertFilter] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["_cadence",b"_cadence","_enabled",b"_enabled","_filter",b"_filter","_name",b"_name","cadence",b"cadence","enabled",b"enabled","filter",b"filter","name",b"name"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["_cadence",b"_cadence","_enabled",b"_enabled","_filter",b"_filter","_name",b"_name","cadence",b"cadence","enabled",b"enabled","filter",b"filter","name",b"name"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_cadence",b"_cadence"]) -> typing.Optional[typing_extensions.Literal["cadence"]]: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_enabled",b"_enabled"]) -> typing.Optional[typing_extensions.Literal["enabled"]]: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_filter",b"_filter"]) -> typing.Optional[typing_extensions.Literal["filter"]]: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_name",b"_name"]) -> typing.Optional[typing_extensions.Literal["name"]]: ...
+global___UpdateJobAlertRequest = UpdateJobAlertRequest

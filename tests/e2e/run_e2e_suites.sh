@@ -12,6 +12,7 @@
 #   ai_scorer_crawler  – tests/e2e/test_ai_scorer_crawler_e2e.sh
 #   workflow1          – tests/e2e/test_workflow1_integration.sh
 #   post_crawl_scoring – tests/e2e/test_post_crawl_scoring_e2e.sh
+#   job_alerts         – tests/e2e/test_job_alerts_e2e.sh
 
 set -xeuo pipefail
 
@@ -34,6 +35,7 @@ SUITES=(
   "ai_scorer_crawler:tests/e2e/test_ai_scorer_crawler_e2e.sh"
   "workflow1:tests/e2e/test_workflow1_integration.sh"
   "post_crawl_scoring:tests/e2e/test_post_crawl_scoring_e2e.sh"
+  "job_alerts:tests/e2e/test_job_alerts_e2e.sh"
 )
 
 # ---------------------------------------------------------------------------

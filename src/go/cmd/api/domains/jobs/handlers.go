@@ -9,7 +9,6 @@ import (
 	"math"
 	"net/http"
 	"os"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/jobfilter"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
 	"go.mongodb.org/mongo-driver/bson"
@@ -192,86 +192,19 @@ func nowTimestampObject() timestampObject {
 }
 
 func normalizeObjectIDValue(value interface{}) (string, bool) {
-	switch v := value.(type) {
-	case primitive.ObjectID:
-		return v.Hex(), true
-	case string:
-		return v, true
-	default:
-		return "", false
-	}
+	return jobfilter.NormalizeObjectIDValue(value)
 }
 
 func normalizeCompanyInfoMap(raw interface{}) (bson.M, bool) {
-	companyInfo, ok := raw.(bson.M)
-	if !ok {
-		return nil, false
-	}
-
-	if id, ok := normalizeObjectIDValue(companyInfo["_id"]); ok {
-		companyInfo["id"] = id
-		delete(companyInfo, "_id")
-	}
-	delete(companyInfo, "field_id")
-	delete(companyInfo, "field")
-	delete(companyInfo, "fieldInfo")
-	delete(companyInfo, "field_info")
-	return companyInfo, true
+	return jobfilter.NormalizeCompanyInfoMap(raw)
 }
 
 func normalizeScoreDoc(score bson.M) {
-	if id, ok := normalizeObjectIDValue(score["_id"]); ok {
-		score["id"] = id
-		delete(score, "_id")
-	}
-	if jobID, ok := normalizeObjectIDValue(score["job_id"]); ok {
-		score["job_id"] = jobID
-	}
-	if identityID, ok := normalizeObjectIDValue(score["identity_id"]); ok {
-		score["identity_id"] = identityID
-	}
-
-	var rawPreferenceScores []interface{}
-	switch v := score["preference_scores"].(type) {
-	case bson.A:
-		rawPreferenceScores = v
-	case []interface{}:
-		rawPreferenceScores = v
-	default:
-		return
-	}
-
-	preferenceScores := make([]bson.M, 0, len(rawPreferenceScores))
-	for _, raw := range rawPreferenceScores {
-		pref, ok := raw.(bson.M)
-		if !ok {
-			continue
-		}
-		preferenceScores = append(preferenceScores, pref)
-	}
-
-	score["preference_scores"] = preferenceScores
+	jobfilter.NormalizeScoreDoc(score)
 }
 
 func normalizeJobDoc(doc bson.M) bson.M {
-	if id, ok := normalizeObjectIDValue(doc["_id"]); ok {
-		doc["id"] = id
-		delete(doc, "_id")
-	}
-
-	if companyID, ok := normalizeObjectIDValue(doc["company"]); ok {
-		doc["company_id"] = companyID
-	}
-
-	if companyInfo, ok := normalizeCompanyInfoMap(doc["companyInfo"]); ok {
-		doc["company_info"] = companyInfo
-		delete(doc, "companyInfo")
-	}
-	if companyInfo, ok := normalizeCompanyInfoMap(doc["company_info"]); ok {
-		doc["company_info"] = companyInfo
-	}
-
-	return doc
+	return jobfilter.NormalizeJobDoc(doc)
 }
 
 func jobPreferenceScoresCollection(c *gin.Context) (MongoCollectionIface, string) {
@@ -515,267 +448,60 @@ func loadScoreByJobID(client MongoClientIface, c *gin.Context, identityID string
 	}
 	defer cursor.Close(context.Background())
 
-	scoreByJobID := make(map[string]bson.M)
+	scores := []bson.M{}
 	for cursor.Next(context.Background()) {
 		var scoreDoc bson.M
 		if err := cursor.Decode(&scoreDoc); err != nil {
 			return nil, err
 		}
-		normalizeScoreDoc(scoreDoc)
-
-		jobID, _ := scoreDoc["job_id"].(string)
-		if jobID == "" {
-			continue
-		}
-
-		if identityID != "" {
-			scoreByJobID[jobID] = scoreDoc
-			continue
-		}
-
-		existing, hasExisting := scoreByJobID[jobID]
-		candidateScore := scoreWeightedValue(scoreDoc)
-		existingScore := scoreWeightedValue(existing)
-		if !hasExisting ||
-			candidateScore > existingScore ||
-			(candidateScore == existingScore && scorePreferencesMetCount(scoreDoc) > scorePreferencesMetCount(existing)) {
-			scoreByJobID[jobID] = scoreDoc
-		}
+		scores = append(scores, scoreDoc)
 	}
 
-	return scoreByJobID, nil
+	return jobfilter.BestScoresByJobID(scores, identityID), nil
 }
 
 func scoreWeightedValue(scoreDoc bson.M) float64 {
-	if scoreDoc == nil {
-		return 0
-	}
-	return numericValue(scoreDoc["weighted_score"])
+	return jobfilter.ScoreWeightedValue(scoreDoc)
 }
 
-// scorePreferencesMetCount returns the number of preferences that are not N/A
-// (score_available != false) on a score document.
 func scorePreferencesMetCount(scoreDoc bson.M) int {
-	if scoreDoc == nil {
-		return 0
-	}
-
-	var rawPreferences []interface{}
-	switch v := scoreDoc["preference_scores"].(type) {
-	case bson.A:
-		rawPreferences = v
-	case []interface{}:
-		rawPreferences = v
-	case []bson.M:
-		rawPreferences = make([]interface{}, len(v))
-		for i, item := range v {
-			rawPreferences[i] = item
-		}
-	default:
-		return 0
-	}
-
-	count := 0
-	for _, item := range rawPreferences {
-		preference, ok := item.(bson.M)
-		if !ok {
-			continue
-		}
-		if rawAvailable, exists := preference["score_available"]; exists {
-			if available, ok := rawAvailable.(bool); ok && !available {
-				continue
-			}
-		}
-		count++
-	}
-	return count
+	return jobfilter.ScorePreferencesMetCount(scoreDoc)
 }
 
 func jobPassesSearch(job bson.M, searchLower string) bool {
-	if strings.TrimSpace(searchLower) == "" {
-		return true
-	}
-
-	title := strings.ToLower(strings.TrimSpace(stringValue(job["title"])))
-	description := strings.ToLower(strings.TrimSpace(stringValue(job["description"])))
-	company := strings.ToLower(strings.TrimSpace(jobCompanyName(job)))
-
-	return strings.Contains(title, searchLower) || strings.Contains(description, searchLower) || strings.Contains(company, searchLower)
+	return jobfilter.PassesSearch(job, searchLower)
 }
 
 func locationIsRemote(location string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(location))
-	if normalized == "" {
-		return false
-	}
-
-	return strings.Contains(normalized, "remote") || strings.Contains(normalized, "worldwide") || strings.Contains(normalized, "anywhere")
+	return jobfilter.LocationIsRemote(location)
 }
 
 func jobIsClosed(job bson.M) bool {
-	if v, ok := job["is_open"].(bool); ok {
-		return !v
-	}
-	return false
+	return jobfilter.IsClosed(job)
 }
 
 func stringValue(value interface{}) string {
-	if str, ok := value.(string); ok {
-		return str
-	}
-	return ""
+	return jobfilter.StringValue(value)
 }
 
 func numericValue(value interface{}) float64 {
-	switch v := value.(type) {
-	case int:
-		return float64(v)
-	case int32:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case float32:
-		return float64(v)
-	case float64:
-		return v
-	default:
-		return 0
-	}
+	return jobfilter.NumericValue(value)
 }
 
 func timestampSeconds(value interface{}) int64 {
-	switch v := value.(type) {
-	case timestampObject:
-		return v.Seconds
-	case bson.M:
-		if seconds, ok := v["seconds"]; ok {
-			return int64(numericValue(seconds))
-		}
-	case map[string]interface{}:
-		if seconds, ok := v["seconds"]; ok {
-			return int64(numericValue(seconds))
-		}
-	}
-
-	return 0
+	return jobfilter.TimestampSeconds(value)
 }
 
 func jobCompanyName(job bson.M) string {
-	if companyInfo, ok := job["company_info"].(bson.M); ok {
-		if name, ok := companyInfo["name"].(string); ok {
-			return name
-		}
-	}
-
-	if companyName, ok := job["company_name"].(string); ok {
-		return companyName
-	}
-
-	return ""
+	return jobfilter.CompanyName(job)
 }
 
 func jobMatchesIdentity(job bson.M, identityID string) bool {
-	if identityID == "" {
-		return true
-	}
-
-	// Scores are already scoped to the selected identity. Jobs without a score
-	// remain visible regardless of company metadata.
-	return stringValue(job["id"]) != ""
+	return jobfilter.MatchesIdentity(job, identityID)
 }
 
 func jobsSortLess(left, right bson.M, scoreByJobID map[string]bson.M, sortBy string, sortDir string) bool {
-	directionAsc := sortDir == "asc"
-
-	compareNumbers := func(a float64, b float64) bool {
-		if directionAsc {
-			return a < b
-		}
-		return a > b
-	}
-
-	compareStrings := func(a string, b string) bool {
-		aNorm := strings.ToLower(strings.TrimSpace(a))
-		bNorm := strings.ToLower(strings.TrimSpace(b))
-		if directionAsc {
-			return aNorm < bNorm
-		}
-		return aNorm > bNorm
-	}
-
-	leftID := stringValue(left["id"])
-	rightID := stringValue(right["id"])
-	leftScoreDoc := scoreByJobID[leftID]
-	rightScoreDoc := scoreByJobID[rightID]
-	leftScore := scoreWeightedValue(leftScoreDoc)
-	rightScore := scoreWeightedValue(rightScoreDoc)
-
-	compareMetCount := func(leftDoc bson.M, rightDoc bson.M) bool {
-		leftMet := scorePreferencesMetCount(leftDoc)
-		rightMet := scorePreferencesMetCount(rightDoc)
-		if leftMet == rightMet {
-			return false
-		}
-		if directionAsc {
-			return leftMet < rightMet
-		}
-		return leftMet > rightMet
-	}
-
-	compareScores := func(leftDoc bson.M, rightDoc bson.M) bool {
-		leftScoreVal := scoreWeightedValue(leftDoc)
-		rightScoreVal := scoreWeightedValue(rightDoc)
-		if leftScoreVal != rightScoreVal {
-			return compareNumbers(leftScoreVal, rightScoreVal)
-		}
-		return compareMetCount(leftDoc, rightDoc)
-	}
-
-	switch sortBy {
-	case "created_at":
-		leftVal := timestampSeconds(left["created_at"])
-		rightVal := timestampSeconds(right["created_at"])
-		if leftVal == rightVal {
-			return compareScores(leftScoreDoc, rightScoreDoc)
-		}
-		return compareNumbers(float64(leftVal), float64(rightVal))
-	case "updated_at":
-		leftVal := timestampSeconds(left["updated_at"])
-		rightVal := timestampSeconds(right["updated_at"])
-		if leftVal == rightVal {
-			return compareScores(leftScoreDoc, rightScoreDoc)
-		}
-		return compareNumbers(float64(leftVal), float64(rightVal))
-	case "title":
-		leftVal := stringValue(left["title"])
-		rightVal := stringValue(right["title"])
-		if strings.EqualFold(leftVal, rightVal) {
-			return compareScores(leftScoreDoc, rightScoreDoc)
-		}
-		return compareStrings(leftVal, rightVal)
-	case "company":
-		leftVal := jobCompanyName(left)
-		rightVal := jobCompanyName(right)
-		if strings.EqualFold(leftVal, rightVal) {
-			return compareScores(leftScoreDoc, rightScoreDoc)
-		}
-		return compareStrings(leftVal, rightVal)
-	default:
-		if leftScore == rightScore {
-			leftMet := scorePreferencesMetCount(leftScoreDoc)
-			rightMet := scorePreferencesMetCount(rightScoreDoc)
-			if leftMet != rightMet {
-				return compareMetCount(leftScoreDoc, rightScoreDoc)
-			}
-			leftUpdated := timestampSeconds(left["updated_at"])
-			rightUpdated := timestampSeconds(right["updated_at"])
-			if leftUpdated == rightUpdated {
-				return compareStrings(leftID, rightID)
-			}
-			return compareNumbers(float64(leftUpdated), float64(rightUpdated))
-		}
-		return compareNumbers(leftScore, rightScore)
-	}
+	return jobfilter.Less(left, right, scoreByJobID, sortBy, sortDir)
 }
 
 func isDefaultTopJobsQuery(query jobDescriptionsQueryParams) bool {
@@ -977,7 +703,6 @@ func GetJobDescriptions(c *gin.Context) {
 
 	jobs := []bson.M{}
 	scannedJobs := 0
-	searchLower := strings.ToLower(strings.TrimSpace(query.Search))
 	for cursor.Next(context.Background()) {
 		var doc bson.M
 		if err := cursor.Decode(&doc); err != nil {
@@ -988,37 +713,24 @@ func GetJobDescriptions(c *gin.Context) {
 		scannedJobs++
 		normalized := normalizeJobDoc(doc)
 
-		if query.CompanyID != "" && stringValue(normalized["company_id"]) != query.CompanyID {
-			continue
-		}
-		if !jobMatchesIdentity(normalized, query.IdentityID) {
-			continue
-		}
-		if query.RemoteOnly && !locationIsRemote(stringValue(normalized["location"])) {
-			continue
-		}
-		if query.HideClosed && jobIsClosed(normalized) {
-			continue
-		}
-		if !jobPassesSearch(normalized, searchLower) {
-			continue
-		}
-
 		scoreDoc := scoreByJobID[stringValue(normalized["id"])]
-		score := scoreWeightedValue(scoreDoc)
-		if score < query.ScoreThreshold {
-			continue
+		filter := jobfilter.Filter{
+			IdentityID:        query.IdentityID,
+			CompanyID:         query.CompanyID,
+			Search:            query.Search,
+			ScoreThreshold:    query.ScoreThreshold,
+			MinPreferencesMet: query.MinPreferencesMet,
+			RemoteOnly:        query.RemoteOnly,
+			HideClosed:        query.HideClosed,
 		}
-		if query.MinPreferencesMet > 0 && scorePreferencesMetCount(scoreDoc) < query.MinPreferencesMet {
+		if !jobfilter.Match(normalized, scoreDoc, filter) {
 			continue
 		}
 
 		jobs = append(jobs, normalized)
 	}
 
-	sort.SliceStable(jobs, func(i int, j int) bool {
-		return jobsSortLess(jobs[i], jobs[j], scoreByJobID, query.SortBy, query.SortDir)
-	})
+	jobfilter.Sort(jobs, scoreByJobID, query.SortBy, query.SortDir)
 
 	totalCount := len(jobs)
 	totalPages := 0

@@ -14,6 +14,7 @@ Detailed endpoint, model, queue, and stream contracts live in domain specificati
 - Jobs domain: `domains/jobs/SPEC.md`
 - Crawls domain: `domains/crawls/SPEC.md`
 - Settings domain: `domains/settings/SPEC.md`
+- Alerts domain: `domains/alerts/SPEC.md`
 
 Ownership rule:
 - Endpoint implementations live under `domains/<domain>/` and are re-exported from `facade/`.
@@ -48,6 +49,8 @@ Per-user collections:
 - `top-job-lists`
 - `user_settings`
 - `crawls`
+- `job_alerts`
+- `job_alert_snapshots`
 
 ---
 
@@ -70,6 +73,8 @@ Per-user collections:
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Settings domain outbound email queue (consumed by the SMTP emailer) |
+| `ALERT_DIGEST_HOUR_UTC` | `8` | No | Alerts domain `next_run_at` calculation |
+| `ALERT_WEEKLY_DAY_UTC` | `1` | No | Alerts domain weekly `next_run_at` calculation (Monday=1) |
 
 ---
 
@@ -144,16 +149,28 @@ Full login contract lives in `domains/auth/SPEC.md`.
 - Job and scoring endpoints: `domains/jobs/SPEC.md`
 - Crawl and progress endpoints: `domains/crawls/SPEC.md`
 - User settings endpoints: `domains/settings/SPEC.md`
+- Job alerts endpoints: `domains/alerts/SPEC.md`
 
 ### Queues and Streams
 
-- `emails_to_send`: `../emailer/SPEC.md`
+- `emails_to_send`: `../emailer/SPEC.md` (OTP verification and job alert digests)
 - `job_scoring_queue` (Redis sorted set): `domains/jobs/SPEC.md`
-- `enrichment_retiring_jobs_queue`: `domains/jobs/SPEC.md`
+- `enrichment_retiring_jobs_queue`: `domains/jobs/SPEC.md` and `../alerter/SPEC.md`
 - `job_update_channel`: `domains/jobs/SPEC.md`
 - `crawler_trigger_queue`: `domains/crawls/SPEC.md`
 - `crawler_progress_channel`: `domains/crawls/SPEC.md`
 - `scoring_progress_channel`: `domains/crawls/SPEC.md`
+
+---
+
+## 5.1 Job Alerts Integration
+
+- Alerts CRUD lives under `domains/alerts/` with routes `/api/job-alerts` and `/api/job-alerts/:id`.
+- Creating alerts requires a verified email in per-user `user_settings`; enabling a paused alert re-checks verification.
+- Alerts store lean documents in `job_alerts` and tracked job snapshots in `job_alert_snapshots`.
+- Alert evaluation is performed by the dedicated Go worker specified in `../alerter/SPEC.md`, sharing `src/go/internal/jobfilter` with Job Discovery.
+- Deleting an identity removes its scoped alerts and snapshots through the cleanup hook wired in `main.go`.
+- Digest emails use the shared `EMAILS_TO_SEND_QUEUE` envelope with `type: "job_notification"`.
 
 ---
 

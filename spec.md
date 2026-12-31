@@ -10,6 +10,7 @@ Implementation contracts are defined in:
 - [AI Scorer Specification](src/python/ai_scorer/SPEC.md)
 - [Web Crawler Specification](src/python/web_crawler/SPEC.md)
 - [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md)
+- [Job Alert Alerter Specification](src/go/cmd/alerter/SPEC.md)
 
 ## Structure of the application
 
@@ -70,6 +71,13 @@ Top-ranked job list:
 - single-job scoring updates only the affected entry incrementally (full rebuild only for missing/legacy/empty lists, preference updates, and backfill); job close/delete removes entries directly;
 - an idempotent backfill (`make backfill-top-job-lists` / `scripts/backfill_top_job_lists.py`) populates or migrates lists for existing score data.
 
+Job alerts:
+- users can save the active Job Discovery filter as a daily or weekly alert from `/dashboard/job-discovery`;
+- alerts deliver to the user's verified email through the shared Redis email queue and SMTP emailer;
+- each alert keeps a per-user snapshot of tracked jobs; scheduled evaluation sends a digest for newly matching open jobs and previously tracked jobs that closed or were deleted, without reporting the same retirement twice;
+- alert evaluation runs in the dedicated single-replica Go `alerter` worker while the API owns CRUD and immediate snapshot seeding;
+- the alerter can proactively enqueue deduplicated retirement checks on `enrichment_retiring_jobs_queue`.
+
 Separation of concerns:
 - `roles` define discovery scope for crawler queries.
 - `preferences` define scoring criteria and weights.
@@ -103,6 +111,8 @@ Per-user database (name: `cover_letter_<sub>`, where `sub` is the user UUID from
 - `top-job-lists`
 - `user_settings`
 - `crawls`
+- `job_alerts`
+- `job_alert_snapshots`
 
 Exact model fields, API payload keys, and JSON/BSON mapping are defined in [Backend API Specification](src/go/cmd/api/SPEC.md).
 
@@ -131,10 +141,10 @@ Redis is used for:
 - crawler-trigger jobs;
 - crawler progress events used to update backend push streams;
 - job-description scoring jobs;
-- queued outgoing emails (saved-email verification OTPs, future login OTPs, and new-job notifications);
+- queued outgoing emails (saved-email verification OTPs and scheduled job alert digests);
 - temporary verification challenge state, attempt counts, cooldowns, and send limits for email OTPs.
 
-Queue payload contracts are defined in [Backend API Specification](src/go/cmd/api/SPEC.md), [AI Scorer Specification](src/python/ai_scorer/SPEC.md), and [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md).
+Queue payload contracts are defined in [Backend API Specification](src/go/cmd/api/SPEC.md), [AI Scorer Specification](src/python/ai_scorer/SPEC.md), [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md), and [Job Alert Alerter Specification](src/go/cmd/alerter/SPEC.md).
 
 ## Frontend
 
@@ -157,7 +167,8 @@ Default redirect: `/dashboard` renders the overview directly.
 - authenticated dashboard access with stats overview and top-scored job cards;
 - CRUD management for companies (via Job discovery tab) and identities;
 - user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`, plus six-digit OTP email verification delivered through the Redis email queue and SMTP emailer;
-- feedback toasts for asynchronous operations.
+- feedback toasts for asynchronous operations;
+- scheduled job alerts created from Job Discovery filters and managed from the Job Discovery page, with verified-email delivery, daily/weekly digests, and new/retired job reporting.
 
 ### Target features (UX-specified, not yet built)
 - Job Discovery page: ranked feed, filter chips, Re-Rank trigger, identity selector, manual crawl trigger, crawler-status widget with progress bar and live phase updates, per-identity discovery settings panel; score widgets show both `weighted_score` and per-preference `preference_scores` breakdown; company details and open positions are shown when a job is selected;

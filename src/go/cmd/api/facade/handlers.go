@@ -1,6 +1,7 @@
 package facade
 
 import (
+	alertsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/alerts"
 	authdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/auth"
 	companiesdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/companies"
 	crawlsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/crawls"
@@ -46,6 +47,11 @@ var UpdateJobDescription = jobsdomain.UpdateJobDescription
 var DeleteJobDescription = jobsdomain.DeleteJobDescription
 var ScoreJobDescription = jobsdomain.ScoreJobDescription
 var CheckJobDescription = jobsdomain.CheckJobDescription
+
+var GetJobAlerts = alertsdomain.ListJobAlerts
+var CreateJobAlert = alertsdomain.CreateJobAlert
+var UpdateJobAlert = alertsdomain.UpdateJobAlert
+var DeleteJobAlert = alertsdomain.DeleteJobAlert
 
 var TriggerCrawl = crawlsdomain.TriggerCrawl
 var GetActiveCrawls = crawlsdomain.GetActiveCrawls

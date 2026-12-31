@@ -39,6 +39,25 @@ services:
     ports:
       - "8080"
 
+  alerter:
+    image: ${E2E_IMAGE_ALERTER:?set E2E_IMAGE_ALERTER}
+    environment:
+      - MONGO_HOST=mongodb://mongo:27017/
+      - DB_NAME=cover_letter
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - EMAILS_TO_SEND_QUEUE=emails_to_send
+      - CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME=enrichment_retiring_jobs_queue
+      - APP_BASE_URL=http://api:8080
+      - ALERT_POLL_INTERVAL=5m
+      - ALERT_DIGEST_HOUR_UTC=8
+      - ALERT_WEEKLY_DAY_UTC=1
+      - ALERT_MAX_EMAIL_ITEMS=25
+      - ALERT_ENQUEUE_RETIREMENT_CHECKS=1
+    depends_on:
+      - mongo
+      - redis
+
   dispatcher:
     image: ${E2E_IMAGE_WEB_CRAWLER:?set E2E_IMAGE_WEB_CRAWLER}
     environment:

@@ -29,7 +29,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 run_go_tests() {
   echo "[gate] Running Go tests"
-  for module in cmd/api cmd/emailer; do
+  for module in . cmd/api cmd/emailer cmd/alerter; do
     echo "[gate] Go module: src/go/$module"
     (
       cd "$repo_root/src/go/$module"

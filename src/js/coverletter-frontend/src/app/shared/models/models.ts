@@ -205,6 +205,43 @@ export interface ActivitySummaryResponse {
   global_queue_depth: ActivityQueueDepth;
 }
 
+export interface JobAlertFilter {
+  identity_id: string;
+  company_id: string;
+  search: string;
+  score_threshold: number;
+  min_preferences_met: number;
+  remote_only: boolean;
+  hide_closed: boolean;
+}
+
+export interface JobAlert {
+  id: string;
+  name: string;
+  filter: JobAlertFilter;
+  cadence: 'daily' | 'weekly';
+  enabled: boolean;
+  tracked_job_count: number;
+  last_checked_at?: string | Timestamp | null;
+  last_notified_at?: string | Timestamp | null;
+  next_run_at?: string | Timestamp | null;
+  created_at?: string | Timestamp | null;
+  updated_at?: string | Timestamp | null;
+}
+
+export interface CreateJobAlertRequest {
+  name: string;
+  filter: JobAlertFilter;
+  cadence: 'daily' | 'weekly';
+}
+
+export interface UpdateJobAlertRequest {
+  name?: string;
+  cadence?: 'daily' | 'weekly';
+  enabled?: boolean;
+  filter?: JobAlertFilter;
+}
+
 export interface FeedbackMessage {
   message: string;
   isError: boolean;

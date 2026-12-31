@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/emailqueue"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
 	"go.mongodb.org/mongo-driver/bson"
@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	DefaultEmailQueueName = "emails_to_send"
+	DefaultEmailQueueName = emailqueue.DefaultEmailQueueName
 
 	verificationCodeDigits          = 6
 	verificationCodeTTL             = 10 * time.Minute
@@ -33,37 +33,12 @@ const (
 	tooManyVerificationAttemptsText = "Too many attempts. Request a new code."
 )
 
-type EmailEnvelope struct {
-	ID      string `json:"id,omitempty"`
-	Type    string `json:"type"`
-	To      string `json:"to"`
-	Subject string `json:"subject"`
-	HTML    string `json:"html"`
-	Text    string `json:"text,omitempty"`
-}
-
-type EmailQueue interface {
-	Enqueue(ctx context.Context, envelope EmailEnvelope) error
-}
-
-type RedisEmailQueue struct {
-	client    *redis.Client
-	queueName string
-}
+type EmailEnvelope = emailqueue.EmailEnvelope
+type EmailQueue = emailqueue.Queue
+type RedisEmailQueue = emailqueue.RedisQueue
 
 func NewRedisEmailQueue(client *redis.Client, queueName string) *RedisEmailQueue {
-	if strings.TrimSpace(queueName) == "" {
-		queueName = DefaultEmailQueueName
-	}
-	return &RedisEmailQueue{client: client, queueName: queueName}
-}
-
-func (q *RedisEmailQueue) Enqueue(ctx context.Context, envelope EmailEnvelope) error {
-	payload, err := json.Marshal(envelope)
-	if err != nil {
-		return err
-	}
-	return q.client.RPush(ctx, q.queueName, payload).Err()
+	return emailqueue.NewRedisQueue(client, queueName)
 }
 
 type EmailVerificationHandlers struct {
