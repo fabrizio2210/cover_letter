@@ -171,7 +171,8 @@ Default redirect: `/dashboard` renders the overview directly.
 - CRUD management for companies (via Job discovery tab) and identities;
 - user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`, plus six-digit OTP email verification delivered through the Redis email queue and SMTP emailer;
 - feedback toasts for asynchronous operations;
-- scheduled job alerts created from Job Discovery filters and managed from the Job Discovery page, with verified-email delivery, daily/weekly digests, and new/retired job reporting.
+- scheduled job alerts created from Job Discovery filters and managed from the Job Discovery page, with verified-email delivery, daily/weekly digests, and new/retired job reporting;
+- dedicated logout action in the sidebar footer that clears the stored JWT and returns the user to `/login`.
 
 ### Target features (UX-specified, not yet built)
 - Email OTP & magic-link login flow on `/login` and `/login/verify` (allow-listed emails, one-click magic link, collapsed manual 6-digit code fallback, and optional email/password fallback for development and emergencies);
@@ -191,7 +192,6 @@ Dashboard workflow-visibility rules:
 ### Future features (no mock-up yet)
 - full crawler task administration UI;
 - skeleton loaders;
-- dedicated logout action in the sidebar;
 - dark mode.
 
 Routes, models, API usage, and frontend auth behavior are defined in [Frontend Specification](src/js/coverletter-frontend/src/app/SPEC.md).

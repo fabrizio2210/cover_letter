@@ -2,6 +2,7 @@ import { Component, OnInit, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FeedbackService } from '../../core/services/feedback.service';
+import { AuthService } from '../../core/auth/auth.service';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -13,6 +14,7 @@ import { Subscription } from 'rxjs';
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   private feedbackService = inject(FeedbackService);
+  private authService = inject(AuthService);
   private feedbackSubscription?: Subscription;
   private readonly sidebarCollapsedStorageKey = 'dashboard.sidebarCollapsed';
 
@@ -38,6 +40,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (this.feedbackSubscription) {
       this.feedbackSubscription.unsubscribe();
     }
+  }
+
+  logout(): void {
+    this.authService.logout();
   }
 
   toggleSidebar(): void {
