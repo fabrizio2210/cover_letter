@@ -23,3 +23,6 @@ type JobAlertTrackedJob = common.JobAlertTrackedJob
 type JobAlertSnapshot = common.JobAlertSnapshot
 type CreateJobAlertRequest = common.CreateJobAlertRequest
 type UpdateJobAlertRequest = common.UpdateJobAlertRequest
+type UpdateCrawlerSchedulerSettingsRequest = common.UpdateCrawlerSchedulerSettingsRequest
+type CrawlerSchedulerTickSummary = common.CrawlerSchedulerTickSummary
+type CrawlerSchedulerStatusResponse = common.CrawlerSchedulerStatusResponse

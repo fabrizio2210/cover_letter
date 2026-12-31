@@ -28,7 +28,7 @@ export class AdminLoginComponent {
       .subscribe({
         next: (res) => {
           this.authService.setToken(res.token);
-          void this.router.navigate(['/dashboard']);
+          void this.router.navigate(['/admin/settings']);
         },
         error: () => {
           this.error = 'Invalid password';

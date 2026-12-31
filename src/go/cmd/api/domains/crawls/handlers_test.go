@@ -85,6 +85,7 @@ func setTestGlobals(t *testing.T) {
 
 	origMongoProvider := getMongoClient
 	origQueuePush := queuePush
+	origTriggerEnqueue := triggerEnqueue
 	origSubscribeChannel := subscribeChannel
 	origRedisClient := getRedisClient
 	origGetQueueDepths := getQueueDepths
@@ -93,6 +94,7 @@ func setTestGlobals(t *testing.T) {
 	t.Cleanup(func() {
 		getMongoClient = origMongoProvider
 		queuePush = origQueuePush
+		triggerEnqueue = origTriggerEnqueue
 		subscribeChannel = origSubscribeChannel
 		getRedisClient = origRedisClient
 		getQueueDepths = origGetQueueDepths
@@ -1293,15 +1295,26 @@ func TestReadQueueDepthUsesZCardForScoringQueueAndLLenOtherwise(t *testing.T) {
 		t.Fatalf("expected no LLen call for scoring queue, got %#v", client.llenCalls)
 	}
 
-	listDepth, err := readQueueDepth(context.Background(), client, queueCrawlerTrigger, "crawler_trigger_queue")
+	triggerDepth, err := readQueueDepth(context.Background(), client, queueCrawlerTrigger, "crawler_trigger_queue")
+	if err != nil {
+		t.Fatalf("read trigger queue depth: %v", err)
+	}
+	if triggerDepth != 7 {
+		t.Fatalf("expected trigger depth 7, got %d", triggerDepth)
+	}
+	if len(client.zcardCalls) != 2 || client.zcardCalls[1] != "crawler_trigger_queue" {
+		t.Fatalf("expected ZCard on crawler_trigger_queue, got %#v", client.zcardCalls)
+	}
+
+	listDepth, err := readQueueDepth(context.Background(), client, queueCrawlerYCombinator, "crawler_ycombinator_queue")
 	if err != nil {
 		t.Fatalf("read list queue depth: %v", err)
 	}
 	if listDepth != 7 {
 		t.Fatalf("expected list depth 7, got %d", listDepth)
 	}
-	if len(client.llenCalls) != 1 || client.llenCalls[0] != "crawler_trigger_queue" {
-		t.Fatalf("expected LLen on crawler_trigger_queue, got %#v", client.llenCalls)
+	if len(client.llenCalls) != 1 || client.llenCalls[0] != "crawler_ycombinator_queue" {
+		t.Fatalf("expected LLen on crawler_ycombinator_queue, got %#v", client.llenCalls)
 	}
 }
 

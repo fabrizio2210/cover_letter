@@ -314,6 +314,44 @@ func UpdateIdentityRoles(c *gin.Context) {
 	UpdateIdentityGeneric(c, bson.M{"roles": req.Roles})
 }
 
+// UpdateIdentityScheduledCrawl updates the optional per-identity scheduler override.
+func UpdateIdentityScheduledCrawl(c *gin.Context) {
+	var req struct {
+		ScheduledCrawlEnabled *bool `json:"scheduled_crawl_enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.ScheduledCrawlEnabled == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
+		return
+	}
+
+	id := c.Param("id")
+	objID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
+		return
+	}
+	userID, _ := c.Get("userId")
+	userIDStr, _ := userID.(string)
+	collection := getMongoClient().
+		Database(db.GetDatabaseName("identities", userIDStr)).
+		Collection("identities")
+
+	result, err := collection.UpdateOne(
+		context.Background(),
+		bson.M{"_id": objID},
+		bson.M{"$set": bson.M{"scheduled_crawl_enabled": *req.ScheduledCrawlEnabled}},
+	)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update identity"})
+		return
+	}
+	if result.MatchedCount == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Identity not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Identity updated successfully"})
+}
+
 // UpdateIdentityPreferences replaces the identity preference list and propagates
 // scoring lifecycle changes to job-preference-scores documents.
 func UpdateIdentityPreferences(c *gin.Context) {

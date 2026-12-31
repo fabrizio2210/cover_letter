@@ -143,6 +143,21 @@
 
       </div>
 
+      <!-- ── Scheduled Crawl ── -->
+      <label class="scheduled-crawl-toggle">
+        <span>
+          <strong>Scheduled crawls</strong>
+          <small>Allow the scheduler to discover jobs for this identity.</small>
+        </span>
+        <input
+          type="checkbox"
+          [checked]="scheduledCrawlEnabled(identity)"
+          [disabled]="isSavingScheduledCrawl(identity)"
+          (change)="toggleScheduledCrawl(identity, $any($event.target).checked)"
+          [attr.aria-label]="'Enable scheduled crawls for ' + identity.identity"
+        />
+      </label>
+
       <!-- ── Preferences & Weights ── -->
       <div class="preferences-section">
         <div class="section-title-row">

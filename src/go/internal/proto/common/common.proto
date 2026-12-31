@@ -69,6 +69,7 @@ message Identity {
     string description = 4; // @gotags: bson:"description"
     repeated string roles = 6; // @gotags: bson:"roles,omitempty"
     repeated IdentityPreference preferences = 9; // @gotags: bson:"preferences,omitempty"
+    optional bool scheduled_crawl_enabled = 10; // @gotags: bson:"scheduled_crawl_enabled,omitempty"
 }
 
 message IdentityPreference {
@@ -120,6 +121,7 @@ message CrawlTriggerQueuePayload {
     string identity_id = 2;
     google.protobuf.Timestamp requested_at = 3;
     string user_id = 4;
+    string trigger_source = 5;
 }
 
 message WorkflowDispatchMessage {
@@ -279,4 +281,38 @@ message UpdateJobAlertRequest {
     optional string cadence = 2;
     optional bool enabled = 3;
     optional JobAlertFilter filter = 4;
+}
+
+message UpdateCrawlerSchedulerSettingsRequest {
+    optional bool scheduled_crawl_enabled = 1;
+}
+
+message CrawlerSchedulerTickSummary {
+    string status = 1;
+    int32 scanned_databases = 2;
+    int32 scanned_identities = 3;
+    int32 enqueued = 4;
+    int32 skipped_disabled = 5;
+    int32 skipped_no_roles = 6;
+    int32 skipped_already_running = 7;
+    int32 skipped_already_queued = 8;
+    int32 skipped_invalid = 9;
+    int32 errors = 10;
+}
+
+message CrawlerSchedulerStatusResponse {
+    bool scheduled_crawl_enabled = 1;
+    optional bool env_enabled = 2;
+    bool effective_enabled = 3;
+    bool env_override_active = 4;
+    bool scheduler_online = 5;
+    optional string cron = 6;
+    optional bool running = 7;
+    google.protobuf.Timestamp heartbeat_at = 8;
+    google.protobuf.Timestamp next_tick_at = 9;
+    google.protobuf.Timestamp last_tick_at = 10;
+    CrawlerSchedulerTickSummary last_tick_summary = 11;
+    int32 queued_triggers = 12;
+    int32 active_runs = 13;
+    google.protobuf.Timestamp updated_at = 14;
 }

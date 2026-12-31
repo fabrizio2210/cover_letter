@@ -1579,3 +1579,38 @@ func TestDeleteIdentityInvokesAlertCleanupHook(t *testing.T) {
 		t.Fatalf("cleanup hook got user=%q identity=%q", gotUserID, gotIdentityID)
 	}
 }
+
+func TestUpdateIdentityScheduledCrawl_SetsBoolean(t *testing.T) {
+	id := primitive.NewObjectID().Hex()
+	col := &fakeMongoCollection{updateResult: &mongo.UpdateResult{MatchedCount: 1, ModifiedCount: 1}}
+	withFakeMongo(t, col)
+	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+id+"/scheduled-crawl", bytes.NewBufferString(`{"scheduled_crawl_enabled":false}`))
+	req.Header.Set("Content-Type", "application/json")
+	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+id+"/scheduled-crawl", req)
+	ctx.Params = gin.Params{{Key: "id", Value: id}}
+
+	UpdateIdentityScheduledCrawl(ctx)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", rec.Code)
+	}
+	setDoc := col.updateDoc.(bson.M)["$set"].(bson.M)
+	if setDoc["scheduled_crawl_enabled"] != false {
+		t.Fatalf("unexpected set payload: %#v", setDoc)
+	}
+}
+
+func TestUpdateIdentityScheduledCrawl_RejectsMissingBoolean(t *testing.T) {
+	id := primitive.NewObjectID().Hex()
+	withFakeMongo(t, &fakeMongoCollection{})
+	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+id+"/scheduled-crawl", bytes.NewBufferString(`{}`))
+	req.Header.Set("Content-Type", "application/json")
+	ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+id+"/scheduled-crawl", req)
+	ctx.Params = gin.Params{{Key: "id", Value: id}}
+
+	UpdateIdentityScheduledCrawl(ctx)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected status 400, got %d", rec.Code)
+	}
+}

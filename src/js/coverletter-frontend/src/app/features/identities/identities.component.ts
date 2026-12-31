@@ -27,6 +27,7 @@ export class IdentitiesComponent implements OnInit {
 
   identities: Identity[] = [];
   loading = false;
+  savingScheduledCrawlIds = new Set<string>();
 
   // Per-card edit state
   editCardIndex: number | null = null;
@@ -68,6 +69,36 @@ export class IdentitiesComponent implements OnInit {
 
   normalizeRoles(roles?: string[]): string[] {
     return (roles || []).map(r => r.trim()).filter(r => r.length > 0);
+  }
+
+  scheduledCrawlEnabled(identity: Identity): boolean {
+    return identity.scheduled_crawl_enabled !== false;
+  }
+
+  isSavingScheduledCrawl(identity: Identity): boolean {
+    return this.savingScheduledCrawlIds.has(identity.id);
+  }
+
+  toggleScheduledCrawl(identity: Identity, enabled: boolean): void {
+    if (this.isSavingScheduledCrawl(identity)) {
+      return;
+    }
+    const previous = this.scheduledCrawlEnabled(identity);
+    this.savingScheduledCrawlIds.add(identity.id);
+    this.http.put(`/api/identities/${identity.id}/scheduled-crawl`, {
+      scheduled_crawl_enabled: enabled,
+    }).subscribe({
+      next: () => {
+        identity.scheduled_crawl_enabled = enabled;
+        this.savingScheduledCrawlIds.delete(identity.id);
+        this.showFeedback(enabled ? 'Scheduled crawl enabled for this identity.' : 'Scheduled crawl disabled for this identity.');
+      },
+      error: (err) => {
+        identity.scheduled_crawl_enabled = previous;
+        this.savingScheduledCrawlIds.delete(identity.id);
+        this.showFeedback('Failed to update scheduled crawl setting.', true, err);
+      },
+    });
   }
 
   // ─── Identity CRUD ──────────────────────────────────────────────────────────

@@ -41,6 +41,7 @@ def parse_crawl_trigger(raw_payload: str) -> common_pb2.CrawlTriggerQueuePayload
         run_id=str(parsed.get("run_id") or "").strip(),
         identity_id=str(parsed.get("identity_id") or "").strip(),
         user_id=str(parsed.get("user_id") or "").strip(),
+        trigger_source=str(parsed.get("trigger_source") or "").strip(),
     )
 
     requested_at = _timestamp_from_wire_value(parsed.get("requested_at"))
@@ -52,11 +53,16 @@ def parse_crawl_trigger(raw_payload: str) -> common_pb2.CrawlTriggerQueuePayload
 
 def crawl_trigger_to_dict(payload: common_pb2.CrawlTriggerQueuePayload) -> dict[str, Any]:
     return {
+        "user_id": payload.user_id,
         "run_id": payload.run_id,
         "identity_id": payload.identity_id,
-        "user_id": payload.user_id,
         "requested_at": _timestamp_to_wire_dict(payload.requested_at if payload.HasField("requested_at") else None),
+        "trigger_source": payload.trigger_source,
     }
+
+
+def crawl_trigger_to_json(payload: common_pb2.CrawlTriggerQueuePayload) -> str:
+    return json.dumps(crawl_trigger_to_dict(payload))
 
 
 def crawl_progress_to_dict(payload: common_pb2.CrawlProgress) -> dict[str, Any]:

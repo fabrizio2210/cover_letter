@@ -65,6 +65,14 @@ class CrawlerConfig:
     enable_scoring_enqueue: bool = False
     referer: str = "https://4dayweek.io/jobs"
     crawler_trigger_queue_name: str = CRAWLER_TRIGGER_QUEUE
+    crawler_max_concurrent_runs: int = 1
+    crawler_active_run_ttl_seconds: int = 7200
+    crawler_scheduler_enabled: bool = False
+    crawler_scheduler_cron: str = "0 */6 * * *"
+    crawler_scheduler_scan_batch_size: int = 200
+    crawler_scheduler_db_timeout_seconds: int = 30
+    crawler_scheduler_heartbeat_interval_seconds: int = 30
+    crawler_scheduler_status_key: str = "coverletter:crawler:scheduler:status"
     crawler_ats_job_extraction_queue_name: str = CRAWLER_ATS_JOB_EXTRACTION_QUEUE
     crawler_enrichment_ats_enrichment_queue_name: str = CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE
     crawler_levelsfyi_queue_name: str = CRAWLER_LEVELSFYI_QUEUE
@@ -108,6 +116,14 @@ class CrawlerConfig:
             enable_scoring_enqueue=_parse_bool(os.getenv("CRAWLER_ENABLE_SCORING_ENQUEUE"), default=False),
             referer=os.getenv("CRAWLER_REFERER", "https://4dayweek.io/jobs"),
             crawler_trigger_queue_name=os.getenv("CRAWLER_TRIGGER_QUEUE_NAME", CRAWLER_TRIGGER_QUEUE),
+            crawler_max_concurrent_runs=int(os.getenv("CRAWLER_MAX_CONCURRENT_RUNS", "1")),
+            crawler_active_run_ttl_seconds=int(os.getenv("CRAWLER_ACTIVE_RUN_TTL_SECONDS", "7200")),
+            crawler_scheduler_enabled=_parse_bool(os.getenv("CRAWLER_SCHEDULER_ENABLED"), default=False),
+            crawler_scheduler_cron=os.getenv("CRAWLER_SCHEDULER_CRON", "0 */6 * * *"),
+            crawler_scheduler_scan_batch_size=int(os.getenv("CRAWLER_SCHEDULER_SCAN_BATCH_SIZE", "200")),
+            crawler_scheduler_db_timeout_seconds=int(os.getenv("CRAWLER_SCHEDULER_DB_TIMEOUT_SECONDS", "30")),
+            crawler_scheduler_heartbeat_interval_seconds=int(os.getenv("CRAWLER_SCHEDULER_HEARTBEAT_INTERVAL_SECONDS", "30")),
+            crawler_scheduler_status_key=os.getenv("CRAWLER_SCHEDULER_STATUS_KEY", "coverletter:crawler:scheduler:status"),
             crawler_ats_job_extraction_queue_name=os.getenv("CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME", CRAWLER_ATS_JOB_EXTRACTION_QUEUE),
             crawler_enrichment_ats_enrichment_queue_name=os.getenv("CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME", CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE),
             crawler_levelsfyi_queue_name=os.getenv("CRAWLER_LEVELSFYI_QUEUE_NAME", CRAWLER_LEVELSFYI_QUEUE),

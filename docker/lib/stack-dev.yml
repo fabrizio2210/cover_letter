@@ -106,6 +106,7 @@ services:
       REDIS_HOST: redis_cover_letter
       REDIS_PORT: 6379
       CRAWLER_TRIGGER_QUEUE_NAME: "crawler_trigger_queue"
+      CRAWLER_MAX_CONCURRENT_RUNS: "1"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_YCOMBINATOR_QUEUE_NAME: "crawler_ycombinator_queue"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
@@ -114,6 +115,31 @@ services:
       JOB_SCORING_QUEUE_NAME: "job_scoring_queue"
       CRAWLER_ENABLE_SCORING_ENQUEUE: "1"
       SERPER_API_KEY: ${SERPER_API_KEY}
+    volumes:
+      - ../../:/app
+    networks:
+      - backends
+
+  crawler-scheduler:
+    image: fabrizio2210/coverletter-web-crawler-dev
+    build:
+      context: ../..
+      dockerfile: docker/x86_64/Dockerfile-web-crawler-dev
+    command:
+      - /bin/sh
+      - -c
+      - exec python -m src.python.web_crawler.scheduler.main --worker
+    restart: always
+    environment:
+      MONGO_HOST: "mongodb://root:develop@mongo:27017/"
+      REDIS_HOST: redis_cover_letter
+      REDIS_PORT: 6379
+      CRAWLER_SCHEDULER_ENABLED: "1"
+      CRAWLER_SCHEDULER_CRON: "0 */6 * * *"
+      CRAWLER_SCHEDULER_STATUS_KEY: "coverletter:crawler:scheduler:status"
+      CRAWLER_TRIGGER_QUEUE_NAME: "crawler_trigger_queue"
+    deploy:
+      replicas: 1
     volumes:
       - ../../:/app
     networks:

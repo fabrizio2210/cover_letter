@@ -562,3 +562,28 @@
   gap: 0.75rem;
   padding: 0 1.75rem 1.5rem;
 }
+
+.scheduled-crawl-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, #dbe1ea);
+  border-radius: 10px;
+}
+
+.scheduled-crawl-toggle span {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.scheduled-crawl-toggle small {
+  color: #687385;
+}
+
+.scheduled-crawl-toggle input {
+  width: 1.2rem;
+  height: 1.2rem;
+}

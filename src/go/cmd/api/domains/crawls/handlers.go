@@ -235,6 +235,24 @@ func TriggerCrawl(c *gin.Context) {
 		return
 	}
 
+	if redisClient := defaultRedisClient(); redisClient != nil {
+		pruneStaleActiveRuns(context.Background(), redisClient)
+		activeRunID, err := redisClient.Get(context.Background(), activeIdentityPrefix+identityID).Result()
+		if err == nil && activeRunID != "" {
+			c.JSON(http.StatusConflict, gin.H{
+				"error":       "A crawl is already running for this identity",
+				"run_id":      activeRunID,
+				"identity_id": identityID,
+				"status":      "running",
+			})
+			return
+		}
+		if err != nil && !errors.Is(err, redis.Nil) {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to check active crawl state"})
+			return
+		}
+	}
+
 	now := time.Now().UTC()
 	runID := primitive.NewObjectID().Hex()
 	queuedSnapshot := &models.CrawlProgress{
@@ -252,21 +270,45 @@ func TriggerCrawl(c *gin.Context) {
 		Reason:         "",
 	}
 
-	payload := &models.CrawlTriggerQueuePayload{RunId: runID, IdentityId: identityID, UserId: userIDStr, RequestedAt: timestamppb.New(now)}
+	payload := &models.CrawlTriggerQueuePayload{
+		RunId:         runID,
+		IdentityId:    identityID,
+		UserId:        userIDStr,
+		RequestedAt:   timestamppb.New(now),
+		TriggerSource: "manual",
+	}
 
-	payloadBytes, err := json.Marshal(payload)
+	queueName := triggerQueueName()
+	outcome, err := triggerEnqueue(context.Background(), queueName, payload)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue crawl"})
 		return
 	}
 
-	queueName := os.Getenv("CRAWLER_TRIGGER_QUEUE_NAME")
-	if queueName == "" {
-		queueName = defaultCrawlerTriggerQueue
-	}
-
-	if err := queuePush(context.Background(), queueName, payloadBytes); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue crawl"})
+	switch outcome.Outcome {
+	case "active":
+		c.JSON(http.StatusConflict, gin.H{
+			"error":       "A crawl is already running for this identity",
+			"run_id":      outcome.RunID,
+			"identity_id": identityID,
+			"status":      "running",
+		})
+		return
+	case "manual_duplicate":
+		c.JSON(http.StatusConflict, gin.H{
+			"error":       "A crawl is already queued for this identity",
+			"run_id":      outcome.RunID,
+			"identity_id": identityID,
+			"status":      "queued",
+		})
+		return
+	case "promoted":
+		c.JSON(http.StatusAccepted, gin.H{
+			"message":     "Crawl queued successfully",
+			"run_id":      outcome.RunID,
+			"identity_id": identityID,
+			"status":      "queued",
+		})
 		return
 	}
 
@@ -1030,7 +1072,7 @@ type queueDepthClient interface {
 }
 
 func readQueueDepth(ctx context.Context, client queueDepthClient, queueKey, queueName string) (int64, error) {
-	if queueKey == queueJobScoring {
+	if queueKey == queueJobScoring || queueKey == queueCrawlerTrigger {
 		return client.ZCard(ctx, queueName).Result()
 	}
 	return client.LLen(ctx, queueName).Result()

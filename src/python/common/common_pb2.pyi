@@ -247,6 +247,7 @@ class Identity(google.protobuf.message.Message):
     DESCRIPTION_FIELD_NUMBER: builtins.int
     ROLES_FIELD_NUMBER: builtins.int
     PREFERENCES_FIELD_NUMBER: builtins.int
+    SCHEDULED_CRAWL_ENABLED_FIELD_NUMBER: builtins.int
     id: typing.Text
     """@gotags: bson:"_id,omitempty" """
 
@@ -267,6 +268,9 @@ class Identity(google.protobuf.message.Message):
     def preferences(self) -> google.protobuf.internal.containers.RepeatedCompositeFieldContainer[global___IdentityPreference]:
         """@gotags: bson:"preferences,omitempty" """
         pass
+    scheduled_crawl_enabled: builtins.bool
+    """@gotags: bson:"scheduled_crawl_enabled,omitempty" """
+
     def __init__(self,
         *,
         id: typing.Text = ...,
@@ -275,8 +279,11 @@ class Identity(google.protobuf.message.Message):
         description: typing.Text = ...,
         roles: typing.Optional[typing.Iterable[typing.Text]] = ...,
         preferences: typing.Optional[typing.Iterable[global___IdentityPreference]] = ...,
+        scheduled_crawl_enabled: typing.Optional[builtins.bool] = ...,
         ) -> None: ...
-    def ClearField(self, field_name: typing_extensions.Literal["description",b"description","id",b"id","identity",b"identity","name",b"name","preferences",b"preferences","roles",b"roles"]) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["_scheduled_crawl_enabled",b"_scheduled_crawl_enabled","scheduled_crawl_enabled",b"scheduled_crawl_enabled"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["_scheduled_crawl_enabled",b"_scheduled_crawl_enabled","description",b"description","id",b"id","identity",b"identity","name",b"name","preferences",b"preferences","roles",b"roles","scheduled_crawl_enabled",b"scheduled_crawl_enabled"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_scheduled_crawl_enabled",b"_scheduled_crawl_enabled"]) -> typing.Optional[typing_extensions.Literal["scheduled_crawl_enabled"]]: ...
 global___Identity = Identity
 
 class IdentityPreference(google.protobuf.message.Message):
@@ -475,20 +482,23 @@ class CrawlTriggerQueuePayload(google.protobuf.message.Message):
     IDENTITY_ID_FIELD_NUMBER: builtins.int
     REQUESTED_AT_FIELD_NUMBER: builtins.int
     USER_ID_FIELD_NUMBER: builtins.int
+    TRIGGER_SOURCE_FIELD_NUMBER: builtins.int
     run_id: typing.Text
     identity_id: typing.Text
     @property
     def requested_at(self) -> google.protobuf.timestamp_pb2.Timestamp: ...
     user_id: typing.Text
+    trigger_source: typing.Text
     def __init__(self,
         *,
         run_id: typing.Text = ...,
         identity_id: typing.Text = ...,
         requested_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
         user_id: typing.Text = ...,
+        trigger_source: typing.Text = ...,
         ) -> None: ...
     def HasField(self, field_name: typing_extensions.Literal["requested_at",b"requested_at"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["identity_id",b"identity_id","requested_at",b"requested_at","run_id",b"run_id","user_id",b"user_id"]) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["identity_id",b"identity_id","requested_at",b"requested_at","run_id",b"run_id","trigger_source",b"trigger_source","user_id",b"user_id"]) -> None: ...
 global___CrawlTriggerQueuePayload = CrawlTriggerQueuePayload
 
 class WorkflowDispatchMessage(google.protobuf.message.Message):
@@ -1060,3 +1070,116 @@ class UpdateJobAlertRequest(google.protobuf.message.Message):
     @typing.overload
     def WhichOneof(self, oneof_group: typing_extensions.Literal["_name",b"_name"]) -> typing.Optional[typing_extensions.Literal["name"]]: ...
 global___UpdateJobAlertRequest = UpdateJobAlertRequest
+
+class UpdateCrawlerSchedulerSettingsRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    SCHEDULED_CRAWL_ENABLED_FIELD_NUMBER: builtins.int
+    scheduled_crawl_enabled: builtins.bool
+    def __init__(self,
+        *,
+        scheduled_crawl_enabled: typing.Optional[builtins.bool] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["_scheduled_crawl_enabled",b"_scheduled_crawl_enabled","scheduled_crawl_enabled",b"scheduled_crawl_enabled"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["_scheduled_crawl_enabled",b"_scheduled_crawl_enabled","scheduled_crawl_enabled",b"scheduled_crawl_enabled"]) -> None: ...
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_scheduled_crawl_enabled",b"_scheduled_crawl_enabled"]) -> typing.Optional[typing_extensions.Literal["scheduled_crawl_enabled"]]: ...
+global___UpdateCrawlerSchedulerSettingsRequest = UpdateCrawlerSchedulerSettingsRequest
+
+class CrawlerSchedulerTickSummary(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    STATUS_FIELD_NUMBER: builtins.int
+    SCANNED_DATABASES_FIELD_NUMBER: builtins.int
+    SCANNED_IDENTITIES_FIELD_NUMBER: builtins.int
+    ENQUEUED_FIELD_NUMBER: builtins.int
+    SKIPPED_DISABLED_FIELD_NUMBER: builtins.int
+    SKIPPED_NO_ROLES_FIELD_NUMBER: builtins.int
+    SKIPPED_ALREADY_RUNNING_FIELD_NUMBER: builtins.int
+    SKIPPED_ALREADY_QUEUED_FIELD_NUMBER: builtins.int
+    SKIPPED_INVALID_FIELD_NUMBER: builtins.int
+    ERRORS_FIELD_NUMBER: builtins.int
+    status: typing.Text
+    scanned_databases: builtins.int
+    scanned_identities: builtins.int
+    enqueued: builtins.int
+    skipped_disabled: builtins.int
+    skipped_no_roles: builtins.int
+    skipped_already_running: builtins.int
+    skipped_already_queued: builtins.int
+    skipped_invalid: builtins.int
+    errors: builtins.int
+    def __init__(self,
+        *,
+        status: typing.Text = ...,
+        scanned_databases: builtins.int = ...,
+        scanned_identities: builtins.int = ...,
+        enqueued: builtins.int = ...,
+        skipped_disabled: builtins.int = ...,
+        skipped_no_roles: builtins.int = ...,
+        skipped_already_running: builtins.int = ...,
+        skipped_already_queued: builtins.int = ...,
+        skipped_invalid: builtins.int = ...,
+        errors: builtins.int = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["enqueued",b"enqueued","errors",b"errors","scanned_databases",b"scanned_databases","scanned_identities",b"scanned_identities","skipped_already_queued",b"skipped_already_queued","skipped_already_running",b"skipped_already_running","skipped_disabled",b"skipped_disabled","skipped_invalid",b"skipped_invalid","skipped_no_roles",b"skipped_no_roles","status",b"status"]) -> None: ...
+global___CrawlerSchedulerTickSummary = CrawlerSchedulerTickSummary
+
+class CrawlerSchedulerStatusResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    SCHEDULED_CRAWL_ENABLED_FIELD_NUMBER: builtins.int
+    ENV_ENABLED_FIELD_NUMBER: builtins.int
+    EFFECTIVE_ENABLED_FIELD_NUMBER: builtins.int
+    ENV_OVERRIDE_ACTIVE_FIELD_NUMBER: builtins.int
+    SCHEDULER_ONLINE_FIELD_NUMBER: builtins.int
+    CRON_FIELD_NUMBER: builtins.int
+    RUNNING_FIELD_NUMBER: builtins.int
+    HEARTBEAT_AT_FIELD_NUMBER: builtins.int
+    NEXT_TICK_AT_FIELD_NUMBER: builtins.int
+    LAST_TICK_AT_FIELD_NUMBER: builtins.int
+    LAST_TICK_SUMMARY_FIELD_NUMBER: builtins.int
+    QUEUED_TRIGGERS_FIELD_NUMBER: builtins.int
+    ACTIVE_RUNS_FIELD_NUMBER: builtins.int
+    UPDATED_AT_FIELD_NUMBER: builtins.int
+    scheduled_crawl_enabled: builtins.bool
+    env_enabled: builtins.bool
+    effective_enabled: builtins.bool
+    env_override_active: builtins.bool
+    scheduler_online: builtins.bool
+    cron: typing.Text
+    running: builtins.bool
+    @property
+    def heartbeat_at(self) -> google.protobuf.timestamp_pb2.Timestamp: ...
+    @property
+    def next_tick_at(self) -> google.protobuf.timestamp_pb2.Timestamp: ...
+    @property
+    def last_tick_at(self) -> google.protobuf.timestamp_pb2.Timestamp: ...
+    @property
+    def last_tick_summary(self) -> global___CrawlerSchedulerTickSummary: ...
+    queued_triggers: builtins.int
+    active_runs: builtins.int
+    @property
+    def updated_at(self) -> google.protobuf.timestamp_pb2.Timestamp: ...
+    def __init__(self,
+        *,
+        scheduled_crawl_enabled: builtins.bool = ...,
+        env_enabled: typing.Optional[builtins.bool] = ...,
+        effective_enabled: builtins.bool = ...,
+        env_override_active: builtins.bool = ...,
+        scheduler_online: builtins.bool = ...,
+        cron: typing.Optional[typing.Text] = ...,
+        running: typing.Optional[builtins.bool] = ...,
+        heartbeat_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        next_tick_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        last_tick_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        last_tick_summary: typing.Optional[global___CrawlerSchedulerTickSummary] = ...,
+        queued_triggers: builtins.int = ...,
+        active_runs: builtins.int = ...,
+        updated_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["_cron",b"_cron","_env_enabled",b"_env_enabled","_running",b"_running","cron",b"cron","env_enabled",b"env_enabled","heartbeat_at",b"heartbeat_at","last_tick_at",b"last_tick_at","last_tick_summary",b"last_tick_summary","next_tick_at",b"next_tick_at","running",b"running","updated_at",b"updated_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["_cron",b"_cron","_env_enabled",b"_env_enabled","_running",b"_running","active_runs",b"active_runs","cron",b"cron","effective_enabled",b"effective_enabled","env_enabled",b"env_enabled","env_override_active",b"env_override_active","heartbeat_at",b"heartbeat_at","last_tick_at",b"last_tick_at","last_tick_summary",b"last_tick_summary","next_tick_at",b"next_tick_at","queued_triggers",b"queued_triggers","running",b"running","scheduled_crawl_enabled",b"scheduled_crawl_enabled","scheduler_online",b"scheduler_online","updated_at",b"updated_at"]) -> None: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_cron",b"_cron"]) -> typing.Optional[typing_extensions.Literal["cron"]]: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_env_enabled",b"_env_enabled"]) -> typing.Optional[typing_extensions.Literal["env_enabled"]]: ...
+    @typing.overload
+    def WhichOneof(self, oneof_group: typing_extensions.Literal["_running",b"_running"]) -> typing.Optional[typing_extensions.Literal["running"]]: ...
+global___CrawlerSchedulerStatusResponse = CrawlerSchedulerStatusResponse

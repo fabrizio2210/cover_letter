@@ -8,6 +8,7 @@ from google.protobuf.timestamp_pb2 import Timestamp
 import redis
 
 from src.python.common import common_pb2
+from src.python.web_crawler.active_runs import complete_active_workflow, refresh_active_run
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.workflow_messages import crawl_progress_to_dict
 
@@ -75,6 +76,22 @@ def publish_progress(
         payload.started_at.CopyFrom(started_at)
     if finished_at is not None:
         payload.finished_at.CopyFrom(finished_at)
+
+    if workflow_id.startswith("crawler_"):
+        if status == "running":
+            refresh_active_run(
+                redis_client,
+                run_id=run_id,
+                identity_id=identity_id,
+                ttl_seconds=config.crawler_active_run_ttl_seconds,
+            )
+        elif status in {"completed", "failed", "rejected"}:
+            complete_active_workflow(
+                redis_client,
+                run_id=run_id,
+                identity_id=identity_id,
+                workflow_run_id=workflow_run_id,
+            )
 
     try:
         redis_client.publish(

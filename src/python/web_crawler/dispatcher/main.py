@@ -3,21 +3,27 @@ from __future__ import annotations
 import argparse
 import logging
 import time
-from typing import cast
 import uuid
 
 import redis
 
 from src.python.common import common_pb2
+from src.python.web_crawler.active_runs import (
+    active_run_count,
+    claim_identity,
+    cleanup_unpushed_workflows,
+    register_active_run,
+    release_identity,
+)
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.scoring_queue import enqueue_scoring_job
 from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
+from src.python.web_crawler.trigger_queue import pop_trigger
 from src.python.web_crawler.workflow_messages import (
     company_discovery_event_to_json,
     crawl_trigger_to_dict,
-    parse_crawl_trigger,
     workflow_dispatch_to_json,
 )
 
@@ -144,16 +150,14 @@ def _fan_out_enrichment_events(
     return emitted
 
 
-def _dispatch_workflow(
-    redis_client: redis.Redis,
-    config: CrawlerConfig,
+def _build_workflow_dispatch(
     *,
     run_id: str,
     identity_id: str,
     user_id: str,
     workflow_id: str,
     queue_name: str,
-) -> str:
+) -> tuple[str, common_pb2.WorkflowDispatchMessage]:
     workflow_run_id = _new_workflow_run_id()
     dispatch = common_pb2.WorkflowDispatchMessage(
         run_id=run_id,
@@ -165,12 +169,174 @@ def _dispatch_workflow(
         attempt=1,
     )
     dispatch.dispatched_at.CopyFrom(utc_timestamp())
-    redis_client.rpush(queue_name, workflow_dispatch_to_json(dispatch))
-    return workflow_run_id
+    return queue_name, dispatch
+
+
+def _dispatch_workflow(
+    redis_client: redis.Redis,
+    config: CrawlerConfig,
+    *,
+    run_id: str,
+    identity_id: str,
+    user_id: str,
+    workflow_id: str,
+    queue_name: str,
+) -> str:
+    target_queue, dispatch = _build_workflow_dispatch(
+        run_id=run_id,
+        identity_id=identity_id,
+        user_id=user_id,
+        workflow_id=workflow_id,
+        queue_name=queue_name,
+    )
+    redis_client.rpush(target_queue, workflow_dispatch_to_json(dispatch))
+    return dispatch.workflow_run_id
+
+
+def _workflow_targets(config: CrawlerConfig) -> list[tuple[str, str]]:
+    return [
+        ("crawler_ycombinator", config.crawler_ycombinator_queue_name),
+        ("crawler_hackernews", config.crawler_hackernews_queue_name),
+        ("crawler_ats_job_extraction", config.crawler_ats_job_extraction_queue_name),
+        ("crawler_levelsfyi", config.crawler_levelsfyi_queue_name),
+        ("crawler_4dayweek", config.crawler_4dayweek_queue_name),
+    ]
+
+
+def process_one_trigger(redis_client: redis.Redis, config: CrawlerConfig) -> bool:
+    try:
+        payload = pop_trigger(redis_client, config.crawler_trigger_queue_name)
+    except Exception as exc:
+        logger.warning("invalid crawler trigger payload: %s", exc)
+        return True
+    if payload is None:
+        return False
+
+    identity_id = payload.identity_id.strip()
+    run_id = payload.run_id.strip()
+    user_id = payload.user_id.strip()
+    if not identity_id or not run_id or not user_id:
+        logger.warning(
+            "crawler trigger payload missing required keys: %s",
+            crawl_trigger_to_dict(payload),
+        )
+        return True
+
+    if not claim_identity(
+        redis_client,
+        identity_id,
+        run_id,
+        config.crawler_active_run_ttl_seconds,
+    ):
+        logger.info(
+            "rejecting crawl run_id=%s identity_id=%s: identity already has an active crawl",
+            run_id,
+            identity_id,
+        )
+        publish_progress(
+            redis_client,
+            config,
+            run_id=run_id,
+            identity_id=identity_id,
+            status="rejected",
+            workflow="queued",
+            estimated_total=1,
+            completed=0,
+            started_at=None,
+            finished_at=utc_timestamp(),
+            message="A crawl is already running for this identity",
+            reason="already_running",
+        )
+        return True
+
+    registered = False
+    try:
+        dispatches: list[tuple[str, common_pb2.WorkflowDispatchMessage]] = [
+            _build_workflow_dispatch(
+                run_id=run_id,
+                identity_id=identity_id,
+                user_id=user_id,
+                workflow_id=workflow_id,
+                queue_name=queue_name,
+            )
+            for workflow_id, queue_name in _workflow_targets(config)
+        ]
+        workflow_run_ids = [dispatch.workflow_run_id for _, dispatch in dispatches]
+        register_active_run(
+            redis_client,
+            run_id=run_id,
+            identity_id=identity_id,
+            user_id=user_id,
+            workflow_run_ids=workflow_run_ids,
+            ttl_seconds=config.crawler_active_run_ttl_seconds,
+        )
+        registered = True
+
+        publish_progress(
+            redis_client,
+            config,
+            run_id=run_id,
+            identity_id=identity_id,
+            status="queued",
+            workflow="queued",
+            estimated_total=1,
+            completed=0,
+            started_at=None,
+            message="Worker picked up queued crawl request",
+        )
+
+        for index, (queue_name, dispatch) in enumerate(dispatches):
+            try:
+                redis_client.rpush(queue_name, workflow_dispatch_to_json(dispatch))
+            except Exception:
+                unpushed = [
+                    pending.workflow_run_id
+                    for _, pending in dispatches[index:]
+                ]
+                try:
+                    cleanup_unpushed_workflows(
+                        redis_client,
+                        run_id=run_id,
+                        identity_id=identity_id,
+                        workflow_run_ids=unpushed,
+                    )
+                except Exception as cleanup_exc:
+                    logger.warning(
+                        "failed to clean up active crawl state run_id=%s: %s",
+                        run_id,
+                        cleanup_exc,
+                    )
+                raise
+            logger.info(
+                "dispatched %s run_id=%s workflow_run_id=%s identity_id=%s",
+                dispatch.workflow_id,
+                run_id,
+                dispatch.workflow_run_id,
+                identity_id,
+            )
+    except Exception:
+        if not registered:
+            try:
+                release_identity(redis_client, identity_id, run_id)
+            except Exception:
+                pass
+        raise
+
+    database = get_database(config)
+    _fan_out_enrichment_events(
+        redis_client,
+        config,
+        database,
+        run_id=run_id,
+        identity_id=identity_id,
+        user_id=user_id,
+    )
+    return True
 
 
 def worker_main(config: CrawlerConfig) -> None:
     redis_client: redis.Redis | None = None
+    max_concurrent = max(1, int(config.crawler_max_concurrent_runs))
 
     while True:
         try:
@@ -178,132 +344,13 @@ def worker_main(config: CrawlerConfig) -> None:
                 redis_client = _connect_redis(config)
                 logger.info("connected to redis at %s:%s", config.redis_host, config.redis_port)
 
-            queue_item = cast(
-                tuple[str, str] | None,
-                redis_client.blpop([config.crawler_trigger_queue_name], timeout=30),
-            )
-            if not queue_item:
+            active_count = active_run_count(redis_client, prune=True)
+            if active_count >= max_concurrent:
+                time.sleep(2)
                 continue
 
-            _, raw_payload = queue_item
-            try:
-                payload = parse_crawl_trigger(raw_payload)
-            except Exception as exc:
-                logger.warning("invalid crawler trigger payload: %s", exc)
-                continue
-
-            identity_id = payload.identity_id.strip()
-            run_id = payload.run_id.strip()
-            user_id = payload.user_id.strip()
-            if not identity_id or not run_id or not user_id:
-                logger.warning(
-                    "crawler trigger payload missing required keys: %s",
-                    crawl_trigger_to_dict(payload),
-                )
-                continue
-
-            publish_progress(
-                redis_client,
-                config,
-                run_id=run_id,
-                identity_id=identity_id,
-                status="queued",
-                workflow="queued",
-                estimated_total=1,
-                completed=0,
-                started_at=None,
-                message="Worker picked up queued crawl request",
-            )
-
-            ycombinator_workflow_run_id = _dispatch_workflow(
-                redis_client,
-                config,
-                run_id=run_id,
-                identity_id=identity_id,
-                user_id=user_id,
-                workflow_id="crawler_ycombinator",
-                queue_name=config.crawler_ycombinator_queue_name,
-            )
-            logger.info(
-                "dispatched crawler_ycombinator run_id=%s workflow_run_id=%s identity_id=%s",
-                run_id,
-                ycombinator_workflow_run_id,
-                identity_id,
-            )
-
-            hackernews_workflow_run_id = _dispatch_workflow(
-                redis_client,
-                config,
-                run_id=run_id,
-                identity_id=identity_id,
-                user_id=user_id,
-                workflow_id="crawler_hackernews",
-                queue_name=config.crawler_hackernews_queue_name,
-            )
-            logger.info(
-                "dispatched crawler_hackernews run_id=%s workflow_run_id=%s identity_id=%s",
-                run_id,
-                hackernews_workflow_run_id,
-                identity_id,
-            )
-
-            ats_workflow_run_id = _dispatch_workflow(
-                redis_client,
-                config,
-                run_id=run_id,
-                identity_id=identity_id,
-                user_id=user_id,
-                workflow_id="crawler_ats_job_extraction",
-                queue_name=config.crawler_ats_job_extraction_queue_name,
-            )
-            logger.info(
-                "dispatched crawler_ats_job_extraction run_id=%s workflow_run_id=%s identity_id=%s",
-                run_id,
-                ats_workflow_run_id,
-                identity_id,
-            )
-
-            levelsfyi_workflow_run_id = _dispatch_workflow(
-                redis_client,
-                config,
-                run_id=run_id,
-                identity_id=identity_id,
-                user_id=user_id,
-                workflow_id="crawler_levelsfyi",
-                queue_name=config.crawler_levelsfyi_queue_name,
-            )
-            logger.info(
-                "dispatched crawler_levelsfyi run_id=%s workflow_run_id=%s identity_id=%s",
-                run_id,
-                levelsfyi_workflow_run_id,
-                identity_id,
-            )
-
-            fourdayweek_workflow_run_id = _dispatch_workflow(
-                redis_client,
-                config,
-                run_id=run_id,
-                identity_id=identity_id,
-                user_id=user_id,
-                workflow_id="crawler_4dayweek",
-                queue_name=config.crawler_4dayweek_queue_name,
-            )
-            logger.info(
-                "dispatched crawler_4dayweek run_id=%s workflow_run_id=%s identity_id=%s",
-                run_id,
-                fourdayweek_workflow_run_id,
-                identity_id,
-            )
-
-            database = get_database(config)
-            _fan_out_enrichment_events(
-                redis_client,
-                config,
-                database,
-                run_id=run_id,
-                identity_id=identity_id,
-                user_id=user_id,
-            )
+            if not process_one_trigger(redis_client, config):
+                time.sleep(1)
 
         except Exception as exc:
             logger.warning("worker loop error: %s", exc)

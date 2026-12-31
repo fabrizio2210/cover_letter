@@ -13,6 +13,37 @@ export interface Identity {
   description?: string;
   roles?: string[];
   preferences?: IdentityPreference[];
+  scheduled_crawl_enabled?: boolean;
+}
+
+export interface CrawlerSchedulerTickSummary {
+  status: string;
+  scanned_databases: number;
+  scanned_identities: number;
+  enqueued: number;
+  skipped_disabled: number;
+  skipped_no_roles: number;
+  skipped_already_running: number;
+  skipped_already_queued: number;
+  skipped_invalid: number;
+  errors: number;
+}
+
+export interface CrawlerSchedulerStatus {
+  scheduled_crawl_enabled: boolean;
+  env_enabled: boolean | null;
+  effective_enabled: boolean;
+  env_override_active: boolean;
+  scheduler_online: boolean;
+  cron: string | null;
+  running: boolean | null;
+  heartbeat_at: Timestamp | null;
+  next_tick_at: Timestamp | null;
+  last_tick_at: Timestamp | null;
+  last_tick_summary: CrawlerSchedulerTickSummary | null;
+  queued_triggers: number;
+  active_runs: number;
+  updated_at: Timestamp | null;
 }
 
 export interface Timestamp {

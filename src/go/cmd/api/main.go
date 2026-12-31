@@ -38,6 +38,13 @@ func main() {
 	r.POST("/api/login", facade.Login(jwtSecret))
 	r.POST("/api/admin/login", facade.AdminLogin(adminJWTSecret))
 
+	admin := r.Group("/api/admin")
+	admin.Use(middleware.Admin(adminJWTSecret))
+	{
+		admin.GET("/settings/scheduler", facade.GetCrawlerSchedulerSettings)
+		admin.PUT("/settings/scheduler", facade.UpdateCrawlerSchedulerSettings)
+	}
+
 	auth := r.Group("/api")
 	auth.Use(middleware.JWT(jwtSecret))
 	{
@@ -48,6 +55,7 @@ func main() {
 		auth.PUT("/identities/:id/name", facade.UpdateIdentityName)
 		auth.PUT("/identities/:id/roles", facade.UpdateIdentityRoles)
 		auth.PUT("/identities/:id/preferences", facade.UpdateIdentityPreferences)
+		auth.PUT("/identities/:id/scheduled-crawl", facade.UpdateIdentityScheduledCrawl)
 		auth.GET("/settings", facade.GetSettings)
 		auth.PUT("/settings/email", facade.SetEmail)
 		auth.DELETE("/settings/email", facade.DeleteEmail)

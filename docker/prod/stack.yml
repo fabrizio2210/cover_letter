@@ -225,6 +225,7 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_TRIGGER_QUEUE_NAME: "crawler_trigger_queue"
+      CRAWLER_MAX_CONCURRENT_RUNS: "1"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_YCOMBINATOR_QUEUE_NAME: "crawler_ycombinator_queue"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
@@ -235,6 +236,28 @@ services:
     secrets:
       - COVERLETTER_SERPER_API_KEY
     deploy:
+      labels:
+        <<: *portainer-access-labels
+    networks:
+      - coverletter_backend
+
+  crawler-scheduler:
+    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-web-crawler:${DEPLOY_TAG:-x86_64}
+    command:
+      - /bin/sh
+      - -c
+      - exec python -m src.python.web_crawler.scheduler.main --worker
+    restart: always
+    environment:
+      MONGO_HOST: *mongo-uri
+      REDIS_SENTINELS: *redis-sentinels
+      REDIS_MASTER_NAME: *redis-master
+      CRAWLER_SCHEDULER_ENABLED: "1"
+      CRAWLER_SCHEDULER_CRON: "0 0 * * 1"
+      CRAWLER_SCHEDULER_STATUS_KEY: "coverletter:crawler:scheduler:status"
+      CRAWLER_TRIGGER_QUEUE_NAME: "crawler_trigger_queue"
+    deploy:
+      replicas: 1
       labels:
         <<: *portainer-access-labels
     networks:

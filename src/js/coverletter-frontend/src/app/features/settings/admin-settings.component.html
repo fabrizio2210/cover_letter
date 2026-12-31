@@ -1,0 +1,106 @@
+<section class="admin-settings-page">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h3>Admin Settings</h3>
+      <p class="page-description">Manage global crawler scheduling and inspect live scheduler status.</p>
+    </div>
+    <button type="button" class="secondary-button" (click)="loadStatus()" [disabled]="loading || saving">
+      Refresh
+    </button>
+  </header>
+
+  @if (loading) {
+    <section class="settings-card" aria-live="polite">
+      <p>Loading scheduler settings…</p>
+    </section>
+  } @else if (loadFailed) {
+    <section class="settings-card error-state" role="alert">
+      <p>We couldn't load scheduler settings. Your saved setting was not changed.</p>
+      <button type="button" class="primary-button" (click)="loadStatus()">Retry</button>
+    </section>
+  } @else if (status) {
+    <section class="settings-card" aria-labelledby="scheduler-heading">
+      <div class="card-header">
+        <div>
+          <h4 id="scheduler-heading">Crawler Scheduler</h4>
+          <p>Global on/off switch for scheduled crawls. Cron timing remains deployment-configured.</p>
+        </div>
+        <span class="status-badge" [ngClass]="statusClass()">{{ statusLabel() }}</span>
+      </div>
+
+      @if (status.env_override_active) {
+        <div class="override-warning" role="alert">
+          <strong>Environment override active.</strong>
+          <span>CRAWLER_SCHEDULER_ENABLED=0 overrides the saved toggle, so scheduled crawls will not run until it is enabled in deployment configuration.</span>
+        </div>
+      }
+
+      <label class="toggle-row">
+        <span>
+          <strong>Scheduled crawling</strong>
+          <small>{{ status.scheduled_crawl_enabled ? 'Allowed by the global setting' : 'Disabled by the global setting' }}</small>
+        </span>
+        <input
+          type="checkbox"
+          [checked]="status.scheduled_crawl_enabled"
+          [disabled]="saving"
+          (change)="toggleEnabled($any($event.target).checked)"
+          aria-label="Enable scheduled crawling"
+        />
+      </label>
+
+      <div class="details-grid">
+        <div>
+          <span class="detail-label">UTC cron</span>
+          <code>{{ status.cron || '—' }}</code>
+        </div>
+        <div>
+          <span class="detail-label">Running</span>
+          <span>{{ status.running === null ? '—' : (status.running ? 'Yes' : 'No') }}</span>
+        </div>
+        <div>
+          <span class="detail-label">Heartbeat</span>
+          <span>{{ formatTimestamp(status.heartbeat_at) }}</span>
+        </div>
+        <div>
+          <span class="detail-label">Next tick</span>
+          <span>{{ formatTimestamp(status.next_tick_at) }}</span>
+        </div>
+        <div>
+          <span class="detail-label">Last tick</span>
+          <span>{{ formatTimestamp(status.last_tick_at) }}</span>
+        </div>
+        <div>
+          <span class="detail-label">Active runs</span>
+          <span>{{ status.active_runs }}</span>
+        </div>
+        <div>
+          <span class="detail-label">Queued triggers</span>
+          <span>{{ status.queued_triggers }}</span>
+        </div>
+        <div>
+          <span class="detail-label">Setting updated</span>
+          <span>{{ formatTimestamp(status.updated_at) }}</span>
+        </div>
+      </div>
+
+      @if (status.last_tick_summary) {
+        <section class="tick-summary" aria-labelledby="last-tick-heading">
+          <h5 id="last-tick-heading">Last tick ({{ status.last_tick_summary.status }})</h5>
+          <div class="summary-grid">
+            <span>Scanned databases: {{ status.last_tick_summary.scanned_databases }}</span>
+            <span>Scanned identities: {{ status.last_tick_summary.scanned_identities }}</span>
+            <span>Enqueued: {{ status.last_tick_summary.enqueued }}</span>
+            <span>Disabled: {{ status.last_tick_summary.skipped_disabled }}</span>
+            <span>No roles: {{ status.last_tick_summary.skipped_no_roles }}</span>
+            <span>Already running: {{ status.last_tick_summary.skipped_already_running }}</span>
+            <span>Already queued: {{ status.last_tick_summary.skipped_already_queued }}</span>
+            <span>Invalid: {{ status.last_tick_summary.skipped_invalid }}</span>
+            <span>Errors: {{ status.last_tick_summary.errors }}</span>
+          </div>
+        </section>
+      }
+    </section>
+  }
+</section>

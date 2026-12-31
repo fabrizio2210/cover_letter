@@ -23,8 +23,11 @@ var UpdateIdentityDescription = identitiesdomain.UpdateIdentityDescription
 var UpdateIdentityName = identitiesdomain.UpdateIdentityName
 var UpdateIdentityRoles = identitiesdomain.UpdateIdentityRoles
 var UpdateIdentityPreferences = identitiesdomain.UpdateIdentityPreferences
+var UpdateIdentityScheduledCrawl = identitiesdomain.UpdateIdentityScheduledCrawl
 
 var GetSettings = settingsdomain.GetSettings
+var GetCrawlerSchedulerSettings = settingsdomain.GetCrawlerSchedulerSettings
+var UpdateCrawlerSchedulerSettings = settingsdomain.UpdateCrawlerSchedulerSettings
 var SetEmail = settingsdomain.SetEmail
 var DeleteEmail = settingsdomain.DeleteEmail
 var NewRedisVerificationStore = settingsdomain.NewRedisVerificationStore
