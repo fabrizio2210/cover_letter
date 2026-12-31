@@ -111,8 +111,18 @@ High-level orchestration:
 | `CRAWLER_LEVELSFYI_QUEUE_NAME` | `crawler_levelsfyi_queue` | No | Redis queue consumed by the `crawler_levelsfyi` worker |
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Redis sorted-set key for scoring payloads |
 | `CRAWLER_ENABLE_SCORING_ENQUEUE` | `0` | No | If `1`, enqueue job ids after successful persistence |
-| `CRAWLER_HTTP_TIMEOUT_SECONDS` | `20` | No | HTTP timeout per request |
+| `CRAWLER_HTTP_TIMEOUT_SECONDS` | `20` | No | HTTP read timeout per request |
+| `CRAWLER_HTTP_CONNECT_TIMEOUT_SECONDS` | `5` | No | HTTP connect timeout per request |
+| `CRAWLER_HTTP_MAX_REDIRECTS` | `5` | No | Maximum redirect hops per request |
+| `CRAWLER_HTTP_MAX_RESPONSE_BYTES` | `5242880` | No | Maximum response body bytes buffered per request |
 | `CRAWLER_MAX_RETRIES` | `3` | No | Retry limit for transient failures |
+
+Outbound HTTP safety:
+- All worker HTTP requests go through `safe_http` (`safe_get`, `safe_head`, `safe_post`, `safe_request`).
+- Only `http`/`https` URLs without credentials are allowed, with a maximum URL length of 2048.
+- Hostnames are resolved and rejected when any address is loopback, private, CGNAT, link-local, multicast, unspecified, reserved, or an IPv6 ULA/link-local/mapped address; obvious local/internal hostnames and single-label service names are rejected.
+- Validated addresses are pinned for the request, automatic redirects are disabled, and each redirect hop is re-validated up to `CRAWLER_HTTP_MAX_REDIRECTS`.
+- Response bodies are capped at `CRAWLER_HTTP_MAX_RESPONSE_BYTES`.
 | `CRAWLER_BASE_DELAY_MS` | `1500` | No | Baseline delay between requests |
 | `CRAWLER_MAX_DELAY_MS` | `15000` | No | Max backoff delay |
 | `CRAWLER_USER_AGENT` | browser-like UA string | No | Request header to reduce bot blocking |

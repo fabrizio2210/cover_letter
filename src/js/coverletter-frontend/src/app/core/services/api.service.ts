@@ -23,18 +23,6 @@ export class ApiService {
       .pipe(catchError(() => of([])));
   }
 
-  createCompany(payload: Partial<Company>): Observable<Company> {
-    return this.http.post<Company>(`${this.apiBase}/companies`, payload);
-  }
-
-  updateCompany(id: string, payload: Partial<Company>): Observable<{ message: string }> {
-    return this.http.put<{ message: string }>(`${this.apiBase}/companies/${id}`, payload);
-  }
-
-  deleteCompany(id: string): Observable<{ message: string }> {
-    return this.http.delete<{ message: string }>(`${this.apiBase}/companies/${id}`);
-  }
-
   // Identities
   getIdentities(): Observable<Identity[]> {
     return this.http.get<Identity[]>(`${this.apiBase}/identities`)

@@ -41,7 +41,10 @@ Inherited from `CrawlerConfig`. Relevant subset:
 | `CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME` | `crawler_ats_job_extraction_queue` | Extraction dispatch output |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | Progress channel |
 | `SERPER_API_KEY` | — | Required for SERP-based slug fallback |
-| `CRAWLER_HTTP_TIMEOUT_SECONDS` | `20` | HTTP probe timeout |
+| `CRAWLER_HTTP_TIMEOUT_SECONDS` | `20` | HTTP read timeout per probe |
+| `CRAWLER_HTTP_CONNECT_TIMEOUT_SECONDS` | `5` | HTTP connect timeout per probe |
+| `CRAWLER_HTTP_MAX_REDIRECTS` | `5` | Maximum re-validated redirect hops |
+| `CRAWLER_HTTP_MAX_RESPONSE_BYTES` | `5242880` | Maximum response body bytes buffered per request |
 | `CRAWLER_MAX_RETRIES` | `3` | Per-URL retry limit |
 | `CRAWLER_USER_AGENT` | browser-like string | Request user-agent |
 

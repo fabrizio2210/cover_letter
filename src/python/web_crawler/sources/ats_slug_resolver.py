@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlparse
 import requests
 
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.safe_http import SSRFBlockedError, TooManyRedirectsError, safe_request
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +48,12 @@ def _request_with_retries(session: requests.Session, method: str, url: str, conf
     last_error: Exception | None = None
     for attempt in range(1, max(config.max_retries, 1) + 1):
         try:
-            response = session.request(method, url, timeout=config.http_timeout_seconds, **kwargs)
+            response = safe_request(session, method, url, config, **kwargs)
         except requests.RequestException as exc:
             last_error = exc
             logger.debug("request attempt %d failed for %s: %s", attempt, url, exc)
+            if isinstance(exc, (SSRFBlockedError, TooManyRedirectsError)):
+                break
             if attempt < max(config.max_retries, 1):
                 time.sleep(_delay_seconds(config, attempt))
             continue

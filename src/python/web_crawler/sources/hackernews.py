@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup
 
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.models import DiscoveredCompany
+from src.python.web_crawler.safe_http import SSRFBlockedError, TooManyRedirectsError, safe_get
 from src.python.web_crawler.sources.base import SourceAdapter
 
 logger = logging.getLogger(__name__)
@@ -61,10 +62,12 @@ class HackerNewsAdapter(SourceAdapter):
         last_error: Exception | None = None
         for attempt in range(1, max(config.max_retries, 1) + 1):
             try:
-                response = session.get(url, params=params, timeout=config.http_timeout_seconds)
+                response = safe_get(session, url, config, params=params)
             except requests.RequestException as exc:
                 last_error = exc
                 logger.debug("hackernews request attempt %d failed for %s: %s", attempt, url, exc)
+                if isinstance(exc, (SSRFBlockedError, TooManyRedirectsError)):
+                    break
                 if attempt < max(config.max_retries, 1):
                     time.sleep(self._delay_seconds(config, attempt))
                 continue

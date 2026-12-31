@@ -98,9 +98,9 @@ Serialization helper: `workflow_messages.job_update_event_to_json`.
 ### Phase A — Mark closed
 
 1. Load the job document by `_id`; skip if not found.
-2. If `is_open` is not `false`: send an HTTP HEAD request to `source_url` (following redirects, using `CRAWLER_HTTP_TIMEOUT_SECONDS`).
+2. If `is_open` is not `false`: send an HTTP HEAD request to `source_url` through the shared safe-HTTP helper (validated target, pinned resolved address, max 5 re-validated redirect hops, `CRAWLER_HTTP_CONNECT_TIMEOUT_SECONDS` connect timeout and `CRAWLER_HTTP_TIMEOUT_SECONDS` read timeout).
 3. If the response status is 404: update the job with `$set: { is_open: false, closed_at: { seconds: <unix>, nanos: 0 } }`.
-4. On network exception: log DEBUG; `failed_count += 1`; return without entering Phase B.
+4. On network exception or blocked URL: log DEBUG; `failed_count += 1`; return without entering Phase B.
 5. On non-404 response: leave the document unchanged; proceed to Phase B.
 
 ### Phase B — Remove expired

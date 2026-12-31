@@ -7,10 +7,14 @@ This file is the authoritative reference for company handlers under this domain 
 ## Scope
 
 Owned endpoints:
-- GET /api/companies
-- POST /api/companies
-- PUT /api/companies/:id
-- DELETE /api/companies/:id
+- GET /api/companies (user JWT)
+- POST /api/admin/companies (admin JWT)
+- PUT /api/admin/companies/:id (admin JWT)
+- DELETE /api/admin/companies/:id (admin JWT)
+
+Write access:
+- Global `companies` mutations are admin-only and must be called through `/api/admin/*`.
+- Regular user JWTs may only read companies.
 
 Database ownership:
 - `companies` is a global collection in `cover_letter_global`.
@@ -47,7 +51,9 @@ Common rules:
 
 Response `200`: array of `Company`.
 
-### POST /api/companies
+### POST /api/admin/companies
+
+Auth: admin JWT.
 
 Request:
 
@@ -62,7 +68,9 @@ Request:
 
 Response `201`: created company document.
 
-### PUT /api/companies/:id
+### PUT /api/admin/companies/:id
+
+Auth: admin JWT.
 
 Request (`name` and `description` required; ATS fields optional):
 
@@ -85,7 +93,9 @@ Crawler interoperability note:
 - Crawler workflows may update only `ats_provider` and `ats_slug` on existing companies.
 - Legacy company documents may not include ATS fields and remain valid.
 
-### DELETE /api/companies/:id
+### DELETE /api/admin/companies/:id
+
+Auth: admin JWT.
 
 Response `200`:
 

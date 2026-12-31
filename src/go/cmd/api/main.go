@@ -59,6 +59,15 @@ func main() {
 		admin.GET("/crawls/activity-summary", facade.GetAdminActivitySummary)
 		admin.GET("/crawls/last-run/workflow-stats", facade.GetAdminLastRunWorkflowStats)
 		admin.GET("/crawls/workflow-cumulative-jobs", facade.GetAdminWorkflowCumulativeJobs)
+
+		// Global collection mutations are admin-only.
+		admin.POST("/companies", facade.CreateCompany)
+		admin.PUT("/companies/:id", facade.UpdateCompany)
+		admin.DELETE("/companies/:id", facade.DeleteCompany)
+
+		admin.POST("/job-descriptions", facade.CreateJobDescription)
+		admin.PUT("/job-descriptions/:id", facade.UpdateJobDescription)
+		admin.DELETE("/job-descriptions/:id", facade.DeleteJobDescription)
 	}
 
 	auth := r.Group("/api")
@@ -78,19 +87,13 @@ func main() {
 		auth.POST("/settings/email/verification-code", verificationHandlers.SendCode)
 		auth.POST("/settings/email/verify", verificationHandlers.VerifyCode)
 
-		// Company CRUD endpoints
+		// Company read endpoint (mutations are admin-only)
 		auth.GET("/companies", facade.GetCompanies)
-		auth.POST("/companies", facade.CreateCompany)
-		auth.PUT("/companies/:id", facade.UpdateCompany)
-		auth.DELETE("/companies/:id", facade.DeleteCompany)
 
 		auth.GET("/job-descriptions", facade.GetJobDescriptions)
 		auth.GET("/job-descriptions/stream", facade.StreamJobUpdates)
 		auth.GET("/job-descriptions/:id", facade.GetJobDescription)
 		auth.GET("/job-preference-scores", facade.GetJobPreferenceScores)
-		auth.POST("/job-descriptions", facade.CreateJobDescription)
-		auth.PUT("/job-descriptions/:id", facade.UpdateJobDescription)
-		auth.DELETE("/job-descriptions/:id", facade.DeleteJobDescription)
 		auth.POST("/job-descriptions/:id/score", facade.ScoreJobDescription)
 		auth.POST("/job-descriptions/:id/check", facade.CheckJobDescription)
 

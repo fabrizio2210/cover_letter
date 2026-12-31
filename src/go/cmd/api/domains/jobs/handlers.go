@@ -17,6 +17,7 @@ import (
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/validation"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/jobfilter"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
@@ -874,6 +875,11 @@ func CreateJobDescription(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Title is required"})
 		return
 	}
+	if err := validation.ValidateOptionalPublicURL(req.SourceURL); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid source_url"})
+		return
+	}
+	req.SourceURL = strings.TrimSpace(req.SourceURL)
 
 	collection, client, dbName := jobDescriptionsCollection()
 	companyObjID, err := resolveOrCreateCompanyID(client, dbName, req.CompanyID, req.CompanyName)
@@ -959,6 +965,11 @@ func UpdateJobDescription(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
+	if err := validation.ValidateOptionalPublicURL(req.SourceURL); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid source_url"})
+		return
+	}
+	req.SourceURL = strings.TrimSpace(req.SourceURL)
 
 	collection, _, _ := jobDescriptionsCollection()
 	updateSet := bson.M{

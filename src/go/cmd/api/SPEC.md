@@ -38,7 +38,7 @@ Database layout contract:
 - Global database (fixed): `cover_letter_global`
 - Per-user database: `cover_letter_<sub>` where `sub` is the authenticated user JWT claim
 
-Global collections:
+Global collections (writes require admin JWT):
 - `job-descriptions`
 - `companies`
 - `global_settings`
@@ -146,6 +146,7 @@ Admin flow:
 - Admin login endpoint issues JWT with `sub`, `role = "admin"`, and `exp`.
 - Admin middleware validates HS256 with `ADMIN_JWT_SECRET`.
 - Routes under `/api/admin/*` require `role == "admin"`.
+- Global collection mutations (`POST/PUT/DELETE /api/admin/companies*` and `/api/admin/job-descriptions*`) are admin-only. Regular user JWTs may only read `/api/companies` and `/api/job-descriptions`.
 
 Full login contract lives in `domains/auth/SPEC.md`.
 

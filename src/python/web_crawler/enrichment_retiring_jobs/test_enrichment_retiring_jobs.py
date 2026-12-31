@@ -54,6 +54,12 @@ class FakeResponse:
 class EnrichmentRetiringJobsTests(unittest.TestCase):
     def setUp(self):
         self.config = CrawlerConfig(mongo_host="mongodb://localhost:27017/", db_name="cover_letter")
+        resolver_patch = patch(
+            "src.python.web_crawler.safe_http._resolve_host_addresses",
+            return_value=["93.184.216.34"],
+        )
+        resolver_patch.start()
+        self.addCleanup(resolver_patch.stop)
 
     def _make_job(self, source_url: str = "https://example.com/jobs/123", is_open=None, closed_at=None) -> dict:
         doc: dict = {"_id": ObjectId(), "source_url": source_url}
@@ -139,6 +145,22 @@ class EnrichmentRetiringJobsTests(unittest.TestCase):
 
             result = run_enrichment_retiring_jobs(database, self.config, str(job["_id"]))
 
+        self.assertEqual(result.failed_count, 1)
+        self.assertEqual(result.updated_count, 0)
+        self.assertNotIn("is_open", jobs.docs[0])
+
+    def test_blocks_ssrf_source_url_without_probing(self):
+        job = self._make_job(source_url="http://127.0.0.1:9090/metrics")
+        jobs = FakeCollection([job])
+        database = FakeDatabase({"job-descriptions": jobs})
+
+        with patch("requests.Session") as mock_session_cls:
+            mock_session = MagicMock()
+            mock_session_cls.return_value = mock_session
+
+            result = run_enrichment_retiring_jobs(database, self.config, str(job["_id"]))
+
+        mock_session.head.assert_not_called()
         self.assertEqual(result.failed_count, 1)
         self.assertEqual(result.updated_count, 0)
         self.assertNotIn("is_open", jobs.docs[0])

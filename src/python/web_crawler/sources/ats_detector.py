@@ -11,6 +11,7 @@ from bs4 import BeautifulSoup
 from urllib3.exceptions import NameResolutionError
 
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.safe_http import SSRFBlockedError, safe_get
 
 logger = logging.getLogger(__name__)
 
@@ -130,10 +131,13 @@ def fetch_url(session: requests.Session, url: str, config: CrawlerConfig) -> req
     last_status_code: int | None = None
     for attempt in range(1, max(config.max_retries, 1) + 1):
         try:
-            response = session.get(url, timeout=config.http_timeout_seconds, allow_redirects=True)
+            response = safe_get(session, url, config)
         except requests.RequestException as exc:
             last_error = exc
             logger.debug("request attempt %d failed for %s: %s", attempt, url, exc)
+
+            if isinstance(exc, SSRFBlockedError):
+                raise ATSRequestFailure("blocked_url", url, str(exc)) from exc
 
             # DNS and timeout failures are terminal for enrichment_ats_enrichment; do not retry.
             if _is_dns_resolution_error(exc):
@@ -193,6 +197,10 @@ def detect_ats_provider(candidate_urls: list[str], config: CrawlerConfig, sessio
             try:
                 response = fetch_url(session, candidate_url, config)
             except ATSRequestFailure as exc:
+                if exc.failure_type == "blocked_url":
+                    skipped_hosts.add(host)
+                    logger.debug("skipping blocked ATS candidate host %s: %s", host, exc)
+                    continue
                 if exc.failure_type in {"dns_resolution", "timeout", "host_unreachable"}:
                     skipped_hosts.add(host)
                     logger.debug("skipping remaining ATS candidates for host %s after %s failure", host, exc.failure_type)

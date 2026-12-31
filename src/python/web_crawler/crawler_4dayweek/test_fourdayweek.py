@@ -18,6 +18,14 @@ def _make_config(**kwargs) -> CrawlerConfig:
 
 
 class FourDayWeekSourceTests(unittest.TestCase):
+    def setUp(self):
+        resolver_patch = patch(
+            "src.python.web_crawler.safe_http._resolve_host_addresses",
+            return_value=["93.184.216.34"],
+        )
+        resolver_patch.start()
+        self.addCleanup(resolver_patch.stop)
+
     def test_derive_external_job_id_prefers_slug_suffix(self):
         self.assertEqual(
             derive_external_job_id("https://4dayweek.io/job/software-engineer-at-acme-81d43928"),

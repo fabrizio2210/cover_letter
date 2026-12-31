@@ -38,22 +38,6 @@ describe('ApiService', () => {
     req.flush([]);
   });
 
-  it('createCompany calls POST /api/companies with payload', () => {
-    const payload = { name: 'Acme' };
-    service.createCompany(payload).subscribe();
-    const req = httpMock.expectOne('/api/companies');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(payload);
-    req.flush({ id: '1', name: 'Acme' });
-  });
-
-  it('deleteCompany calls DELETE /api/companies/:id', () => {
-    service.deleteCompany('abc123').subscribe();
-    const req = httpMock.expectOne('/api/companies/abc123');
-    expect(req.request.method).toBe('DELETE');
-    req.flush({ message: 'deleted' });
-  });
-
   // Identities
   it('getIdentities calls GET /api/identities', () => {
     service.getIdentities().subscribe();

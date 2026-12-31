@@ -19,6 +19,12 @@ class FakeResponse:
 class AtsDetectorTests(unittest.TestCase):
     def setUp(self):
         self.config = CrawlerConfig(mongo_host="mongodb://localhost:27017/", db_name="cover_letter")
+        resolver_patch = patch(
+            "src.python.web_crawler.safe_http._resolve_host_addresses",
+            return_value=["93.184.216.34"],
+        )
+        resolver_patch.start()
+        self.addCleanup(resolver_patch.stop)
 
     def test_extract_ats_signatures_from_html_finds_all_supported_providers(self):
         html = """
@@ -64,7 +70,7 @@ class AtsDetectorTests(unittest.TestCase):
             return_value=False,
         ):
             with self.assertRaises(ATSRequestFailure) as ctx:
-                fetch_url(session, "https://invalid.test", self.config)
+                fetch_url(session, "https://example.com", self.config)
 
         self.assertEqual(ctx.exception.failure_type, "dns_resolution")
         self.assertEqual(session.get.call_count, 1)
@@ -78,20 +84,32 @@ class AtsDetectorTests(unittest.TestCase):
             return_value=True,
         ):
             with self.assertRaises(ATSRequestFailure) as ctx:
-                fetch_url(session, "https://slow.test", self.config)
+                fetch_url(session, "https://example.com", self.config)
 
         self.assertEqual(ctx.exception.failure_type, "timeout")
         self.assertEqual(session.get.call_count, 1)
 
     def test_fetch_url_raises_host_unavailable_after_repeated_503(self):
         session = Mock(spec=requests.Session)
-        session.get.return_value = FakeResponse(url="https://acme.test", status_code=503)
+        session.get.return_value = FakeResponse(url="https://example.com", status_code=503)
 
         with self.assertRaises(ATSRequestFailure) as ctx:
-            fetch_url(session, "https://acme.test", self.config)
+            fetch_url(session, "https://example.com", self.config)
 
         self.assertEqual(ctx.exception.failure_type, "host_unavailable")
         self.assertEqual(session.get.call_count, self.config.max_retries)
+
+    def test_detect_ats_provider_skips_blocked_internal_host(self):
+        session = Mock(spec=requests.Session)
+
+        result = detect_ats_provider(
+            ["http://127.0.0.1:9090/metrics", "https://coverletter_backend:9090/metrics"],
+            self.config,
+            session=session,
+        )
+
+        self.assertIsNone(result)
+        session.get.assert_not_called()
 
     def test_detect_ats_provider_skips_remaining_paths_after_root_503(self):
         with patch(

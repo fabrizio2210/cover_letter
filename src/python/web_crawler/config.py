@@ -42,6 +42,9 @@ class CrawlerConfig:
     mongo_host: str
     db_name: str
     http_timeout_seconds: int = 20
+    http_connect_timeout_seconds: int = 5
+    http_max_redirects: int = 5
+    http_max_response_bytes: int = 5 * 1024 * 1024
     max_retries: int = 3
     base_delay_ms: int = 1500
     max_delay_ms: int = 15000
@@ -93,6 +96,9 @@ class CrawlerConfig:
             mongo_host=os.getenv("MONGO_HOST", "mongodb://localhost:27017/"),
             db_name=os.getenv("DB_NAME", "cover_letter_global"),
             http_timeout_seconds=int(os.getenv("CRAWLER_HTTP_TIMEOUT_SECONDS", "20")),
+            http_connect_timeout_seconds=int(os.getenv("CRAWLER_HTTP_CONNECT_TIMEOUT_SECONDS", "5")),
+            http_max_redirects=int(os.getenv("CRAWLER_HTTP_MAX_REDIRECTS", "5")),
+            http_max_response_bytes=int(os.getenv("CRAWLER_HTTP_MAX_RESPONSE_BYTES", str(5 * 1024 * 1024))),
             max_retries=int(os.getenv("CRAWLER_MAX_RETRIES", "3")),
             base_delay_ms=int(os.getenv("CRAWLER_BASE_DELAY_MS", "1500")),
             max_delay_ms=int(os.getenv("CRAWLER_MAX_DELAY_MS", "15000")),

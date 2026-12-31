@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.models import DiscoveredCompany
+from src.python.web_crawler.safe_http import safe_get, safe_post
 from src.python.web_crawler.sources.base import SourceAdapter
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ class YCombinatorAdapter(SourceAdapter):
         role: str,
         algolia_app: str,
         algolia_key: str,
-        timeout_seconds: int,
+        config: CrawlerConfig,
         hits_per_page: int,
         max_companies: int,
         request_delay_seconds: float,
@@ -88,7 +89,7 @@ class YCombinatorAdapter(SourceAdapter):
                 page,
                 hits_per_page,
             )
-            response = session.post(endpoint, headers=headers, json=payload, timeout=timeout_seconds)
+            response = safe_post(session, endpoint, config, headers=headers, json=payload)
             response.raise_for_status()
             body = response.json()
             result = body.get("results", [{}])[0]
@@ -164,7 +165,7 @@ class YCombinatorAdapter(SourceAdapter):
         for role in roles:
             url = f"{self.base_url}?query={quote_plus(role)}"
             logger.debug("fetching YC URL: %s", url)
-            response = session.get(url, timeout=config.http_timeout_seconds)
+            response = safe_get(session, url, config)
             logger.debug("HTTP %d for %s (content-length: %s)", response.status_code, url, len(response.content))
             response.raise_for_status()
 
@@ -184,7 +185,7 @@ class YCombinatorAdapter(SourceAdapter):
                     role=role,
                     algolia_app=algolia_opts[0],
                     algolia_key=algolia_opts[1],
-                    timeout_seconds=config.http_timeout_seconds,
+                    config=config,
                     hits_per_page=config.yc_hits_per_page,
                     max_companies=per_role_limit,
                     request_delay_seconds=max(config.base_delay_ms, 0) / 1000.0,

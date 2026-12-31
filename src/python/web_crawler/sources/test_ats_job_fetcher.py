@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.sources.ats_job_fetcher import _fetch_ashby_jobs, _fetch_greenhouse_jobs, _fetch_lever_jobs
@@ -23,6 +23,12 @@ def _make_config(**kwargs) -> CrawlerConfig:
 class AtsFetcherGreenhouseTests(unittest.TestCase):
     def setUp(self):
         self.config = _make_config()
+        resolver_patch = patch(
+            "src.python.web_crawler.safe_http._resolve_host_addresses",
+            return_value=["93.184.216.34"],
+        )
+        resolver_patch.start()
+        self.addCleanup(resolver_patch.stop)
 
     def test_fetch_greenhouse_jobs_normalizes_fields(self):
         payload = {
@@ -70,6 +76,12 @@ class AtsFetcherGreenhouseTests(unittest.TestCase):
 class AtsFetcherLeverTests(unittest.TestCase):
     def setUp(self):
         self.config = _make_config()
+        resolver_patch = patch(
+            "src.python.web_crawler.safe_http._resolve_host_addresses",
+            return_value=["93.184.216.34"],
+        )
+        resolver_patch.start()
+        self.addCleanup(resolver_patch.stop)
 
     def test_fetch_lever_jobs_normalizes_fields(self):
         payload = [
@@ -108,6 +120,12 @@ class AtsFetcherLeverTests(unittest.TestCase):
 class AtsFetcherAshbyTests(unittest.TestCase):
     def setUp(self):
         self.config = _make_config()
+        resolver_patch = patch(
+            "src.python.web_crawler.safe_http._resolve_host_addresses",
+            return_value=["93.184.216.34"],
+        )
+        resolver_patch.start()
+        self.addCleanup(resolver_patch.stop)
 
     def test_fetch_ashby_jobs_normalizes_fields(self):
         payload = {

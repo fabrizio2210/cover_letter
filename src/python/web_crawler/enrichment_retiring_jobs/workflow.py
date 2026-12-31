@@ -11,6 +11,7 @@ from bson.errors import InvalidId
 from src.python.ai_scorer.top_jobs import remove_job_from_all_user_top_lists
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.models import WorkflowResult
+from src.python.web_crawler.safe_http import safe_head
 
 logger = logging.getLogger(__name__)
 
@@ -67,11 +68,7 @@ def run_enrichment_retiring_jobs(
         session = requests.Session()
         session.headers.update({"User-Agent": config.user_agent})
         try:
-            response = session.head(
-                source_url,
-                timeout=config.http_timeout_seconds,
-                allow_redirects=True,
-            )
+            response = safe_head(session, source_url, config)
             if response.status_code == 404:
                 closed_at = _now_timestamp()
                 jobs_collection.update_one(

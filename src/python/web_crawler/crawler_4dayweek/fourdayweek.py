@@ -13,6 +13,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 from src.python.web_crawler.config import CrawlerConfig
+from src.python.web_crawler.safe_http import safe_get
 
 logger = logging.getLogger(__name__)
 
@@ -478,10 +479,11 @@ class FourDayWeekAdapter:
         seen_urls: set[str] = set()
 
         while True:
-            response = session.get(
+            response = safe_get(
+                session,
                 _API_URL,
+                config,
                 params={"page": page, "limit": 100},
-                timeout=config.http_timeout_seconds,
             )
             if response.status_code == 429:
                 retry_after = int(response.headers.get("Retry-After", "1"))
@@ -519,7 +521,7 @@ class FourDayWeekAdapter:
                 continue
             seen_pages.add(page_url)
 
-            response = session.get(page_url, timeout=config.http_timeout_seconds)
+            response = safe_get(session, page_url, config)
             response.raise_for_status()
             html_text = response.text
 
@@ -532,7 +534,7 @@ class FourDayWeekAdapter:
                     continue
                 seen_jobs.add(job_url)
 
-                detail_response = session.get(job_url, timeout=config.http_timeout_seconds)
+                detail_response = safe_get(session, job_url, config)
                 detail_response.raise_for_status()
                 card = _parse_job_detail_html(job_url, detail_response.text)
                 if card is not None:

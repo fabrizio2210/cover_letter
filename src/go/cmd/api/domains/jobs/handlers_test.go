@@ -1332,6 +1332,16 @@ func TestCreateJobDescription_ValidationAndErrors(t *testing.T) {
 		t.Fatalf("expected 400 for missing title, got %d", w2.Code)
 	}
 
+	reqBadURL := newJSONRequest(t, http.MethodPost, "/api/job-descriptions", map[string]interface{}{
+		"title":      "Role",
+		"source_url": "http://127.0.0.1/internal",
+	})
+	cBadURL, wBadURL := apptest.CreateGinTestContext(http.MethodPost, "/api/job-descriptions", reqBadURL)
+	CreateJobDescription(cBadURL)
+	if wBadURL.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid source_url, got %d", wBadURL.Code)
+	}
+
 	reqBadCompany := newJSONRequest(t, http.MethodPost, "/api/job-descriptions", map[string]interface{}{
 		"title":      "Role",
 		"company_id": "bad-objectid",
@@ -1434,6 +1444,14 @@ func TestUpdateJobDescription_ValidationAndNotFound(t *testing.T) {
 	UpdateJobDescription(cBadJSON)
 	if wBadJSON.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 for bad json, got %d", wBadJSON.Code)
+	}
+
+	reqBadURL := newJSONRequest(t, http.MethodPut, "/api/job-descriptions/id", map[string]interface{}{"source_url": "ftp://example.com/job"})
+	cBadURL, wBadURL := apptest.CreateGinTestContext(http.MethodPut, "/api/job-descriptions/id", reqBadURL)
+	cBadURL.Params = gin.Params{{Key: "id", Value: primitive.NewObjectID().Hex()}}
+	UpdateJobDescription(cBadURL)
+	if wBadURL.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid source_url, got %d", wBadURL.Code)
 	}
 
 	reqBadCompany := newJSONRequest(t, http.MethodPut, "/api/job-descriptions/id", map[string]interface{}{"company_id": "bad"})

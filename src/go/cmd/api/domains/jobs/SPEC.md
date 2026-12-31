@@ -7,15 +7,19 @@ This file is the authoritative reference for job handlers under this domain slic
 ## Scope
 
 Owned endpoints:
-- GET /api/job-descriptions
-- GET /api/job-descriptions/stream
-- GET /api/job-descriptions/:id
-- GET /api/job-preference-scores
-- POST /api/job-descriptions
-- PUT /api/job-descriptions/:id
-- DELETE /api/job-descriptions/:id
-- POST /api/job-descriptions/:id/score
-- POST /api/job-descriptions/:id/check
+- GET /api/job-descriptions (user JWT)
+- GET /api/job-descriptions/stream (user JWT)
+- GET /api/job-descriptions/:id (user JWT)
+- GET /api/job-preference-scores (user JWT)
+- POST /api/admin/job-descriptions (admin JWT)
+- PUT /api/admin/job-descriptions/:id (admin JWT)
+- DELETE /api/admin/job-descriptions/:id (admin JWT)
+- POST /api/job-descriptions/:id/score (user JWT)
+- POST /api/job-descriptions/:id/check (user JWT)
+
+Write access:
+- Global `job-descriptions` mutations are admin-only and must be called through `/api/admin/*`.
+- `source_url` on admin create/update is optional, max 2048 chars, must be absolute `http`/`https`, and must not contain credentials, private/internal hosts, or non-public IP literals.
 
 ## Model Contract
 
@@ -155,7 +159,9 @@ Response `404`:
 { "error": "Job description not found" }
 ```
 
-### POST /api/job-descriptions
+### POST /api/admin/job-descriptions
+
+Auth: admin JWT.
 
 Request:
 
@@ -178,7 +184,9 @@ Behavior:
 
 Response `201`: created `JobDescription`.
 
-### PUT /api/job-descriptions/:id
+### PUT /api/admin/job-descriptions/:id
+
+Auth: admin JWT.
 
 Request:
 
@@ -200,7 +208,9 @@ Response `200`:
 { "message": "Job description updated successfully" }
 ```
 
-### DELETE /api/job-descriptions/:id
+### DELETE /api/admin/job-descriptions/:id
+
+Auth: admin JWT.
 
 Response `200`:
 

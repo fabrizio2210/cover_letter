@@ -1,5 +1,5 @@
 [build]
-cmd = "rm api; go build -o api ./main.go"
+cmd = "rm -f api; go build -o api ."
 bin = "api"
 watch_dir = "."
 include_ext = ["go", "mod"]
