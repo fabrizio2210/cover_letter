@@ -109,9 +109,9 @@ Rules:
 
 ### 3.3 Payload examples
 
-The settings domain is the current `otp` producer for saved-email verification (`POST /api/settings/email/verification-code`). Authentication/login OTP and new-job notification producers are still future work. A `cover_letter` type is not supported.
+Current `otp` producers are the auth domain for email OTP/magic-link login (`POST /api/auth/otp/request`) and the settings domain for saved-email verification (`POST /api/settings/email/verification-code`). The `job_notification` producer is the `alerter` worker (`../alerter/SPEC.md`). A `cover_letter` type is not supported.
 
-OTP email (settings verification producer, illustrative example):
+OTP email (illustrative example):
 
 ```json
 {
@@ -307,6 +307,6 @@ On SIGTERM/SIGINT:
 
 - **Producers** must enqueue the generic envelope described in section 3.2. They own rendering and recipient selection.
 - **Settings email verification** enqueues an `otp` envelope after generating and storing the code; ownership verification, its limits, and Redis challenge state are owned by `../api/domains/settings/SPEC.md`.
-- **Authentication** future login OTP flow would also enqueue an `otp` envelope; login OTP generation and verification remain out of scope here.
-- **New-job notifications** are rendered by their producer and enqueued as `job_notification` envelopes; job selection, digesting, and who receives notifications are out of scope here.
+- **Authentication** login OTP/magic-link flow enqueues an `otp` envelope; allow-list enforcement, challenge generation, verification, and JWT issuance are owned by `../api/domains/auth/SPEC.md`.
+- **New-job notifications** are rendered by the `alerter` worker and enqueued as `job_notification` envelopes; job selection, digesting, and recipient rules are owned by `../alerter/SPEC.md`.
 - **Deployment** (Swarm service definition, Dockerfile, secret creation) is handled outside this specification. This file defines the worker contract, environment, and secret names.

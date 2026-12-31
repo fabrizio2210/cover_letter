@@ -58,8 +58,10 @@ Per-user collections:
 
 | Variable | Default | Required | Used by |
 |---|---|---|---|
-| `JWT_SECRET` | `change_this_secret` | Yes (change in prod) | User JWT signing/verification |
-| `AUTH_USERS_JSON` | *(none)* | Yes | User login credential map (`/api/login`) |
+| `JWT_SECRET` | `change_this_secret` | Yes (change in prod) | User JWT signing/verification and OTP MAC key derivation |
+| `AUTH_ALLOWED_EMAILS` | *(none)* | No | Comma-separated allow-list of emails permitted for OTP login (`/api/auth/otp/*`) |
+| `APP_BASE_URL` | *(none)* | Yes (when `AUTH_ALLOWED_EMAILS` is non-empty) | Absolute `http(s)` base URL for magic sign-in links in OTP login emails |
+| `AUTH_USERS_JSON` | *(none)* | No | Optional JSON map of normalized email addresses to passwords for dev/emergency password login (`/api/login`) |
 | `ADMIN_JWT_SECRET` | *(none)* | Yes | Admin JWT signing/verification |
 | `ADMIN_PASSWORD` | *(none)* | Yes (for admin login) | Admin login credential check |
 | `MONGO_HOST` | *(none)* | Yes | `db/mongo.go` MongoDB URI |
@@ -73,7 +75,7 @@ Per-user collections:
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
-| `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Settings domain outbound email queue (consumed by the SMTP emailer) |
+| `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Auth and Settings domains outbound email queue (consumed by the SMTP emailer) |
 | `ALERT_DIGEST_HOUR_UTC` | `8` | No | Alerts domain `next_run_at` calculation |
 | `ALERT_WEEKLY_DAY_UTC` | `1` | No | Alerts domain weekly `next_run_at` calculation (Monday=1) |
 
@@ -117,11 +119,11 @@ Timestamp format used across domains:
 
 ## 4. Authentication Summary
 
-User flow:
-- User login endpoint authenticates `{ username, password }` against the preconfigured `AUTH_USERS_JSON` map and issues JWT with `sub` and `exp`.
-- Unknown username and wrong password both return `401 Unauthorized`.
-- Missing or invalid `AUTH_USERS_JSON` returns `500 Configuration error`.
-- User `sub` is derived as deterministic username hash (SHA-256 first 16 bytes, lowercase hex).
+User flows:
+- **Primary (Email OTP & Magic Link)**: `POST /api/auth/otp/request`, `POST /api/auth/otp/verify`, and `POST /api/auth/otp/verify-link` authenticate emails permitted by `AUTH_ALLOWED_EMAILS` using single-use, HMAC-protected Redis challenges and asynchronous `otp` emails on `emails_to_send` containing both a magic link (`APP_BASE_URL`) and a fallback 6-digit code. Successful OTP login seeds `user_settings` with the verified email on a best-effort basis when no email is currently saved.
+- **Fallback (Email & Password)**: `POST /api/login` authenticates `{ email, password }` against the optional `AUTH_USERS_JSON` map (for development and emergencies) and issues a user JWT with `sub` and `exp`. Returns `403` when `AUTH_USERS_JSON` is unset/empty, `500 Configuration error` when malformed, and `401 Unauthorized` when email is unknown or password is wrong.
+- **Auth config**: `GET /api/auth/config` reports `{ "password_login_enabled": bool }` so the frontend conditionally displays the password-login fallback.
+- User `sub` is always derived as a deterministic hash of the normalized (trimmed, lowercased) email address (SHA-256 first 16 bytes, lowercase hex).
 - Middleware validates HS256 with `JWT_SECRET` and extracts `sub` into request context.
 - Per-user DB name is derived from `sub` as `cover_letter_<sub>`.
 
@@ -155,7 +157,7 @@ Full login contract lives in `domains/auth/SPEC.md`.
 
 ### Queues and Streams
 
-- `emails_to_send`: `../emailer/SPEC.md` (OTP verification and job alert digests)
+- `emails_to_send`: `../emailer/SPEC.md` (login OTP/magic links, saved-email verification OTPs, and job alert digests)
 - `job_scoring_queue` (Redis sorted set): `domains/jobs/SPEC.md`
 - `enrichment_retiring_jobs_queue`: `domains/jobs/SPEC.md` and `../alerter/SPEC.md`
 - `job_update_channel`: `domains/jobs/SPEC.md`

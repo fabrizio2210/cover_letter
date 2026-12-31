@@ -47,7 +47,7 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 
 ## 4. Features and Modules
 
-- **Auth**: User login and admin login using JWT; user and admin tokens are distinct. Successful admin login redirects to `/admin/settings`; non-admin visitors are redirected away by `adminGuard`.
+- **Auth**: Email-first OTP & magic-link user login at `/login` and `/login/verify` (with a collapsed 6-digit code fallback and an optional email/password fallback shown only when enabled by `GET /api/auth/config`), plus separate admin password login at `/admin/login` using distinct JWT scopes. Successful user login redirects to `/dashboard`; successful admin login redirects to `/admin/settings`; non-admin visitors are redirected away by `adminGuard`.
 - **Identities**: CRUD for user profiles, including role keywords, optional per-identity `scheduled_crawl_enabled` override, and scoring preferences.
 - **Job Discovery**: Trigger and monitor crawl runs; browse discovered jobs.
 - **Scoring**: View preference-based scores for jobs; trigger re-scoring.

@@ -17,7 +17,7 @@ Owned admin endpoints (require admin JWT via `ADMIN_JWT_SECRET`, `role == "admin
 - GET /api/admin/settings/scheduler
 - PUT /api/admin/settings/scheduler
 
-Email-based login, cross-user email uniqueness, and job-notification producers are out of scope.
+Email-based login endpoints (owned by `domains/auth`), cross-user email uniqueness, and job-notification producers are out of scope.
 
 ## Storage Contract
 
@@ -43,6 +43,7 @@ Singleton document:
 - Saving the same normalized email is a no-op that preserves verification state and timestamps.
 - `email_verified`, `email_verified_at`, `created_at`, and `updated_at` are server-managed.
 - Successful verification sets `email_verified=true`, sets `email_verified_at`, and updates `updated_at` while preserving `email` and `created_at`.
+- On successful OTP login (`domains/auth`), if the singleton document is missing or has `email=""`, `domains/auth` may auto-seed `email`, `email_verified=true`, `email_verified_at`, `created_at` (on insert), and `updated_at` on a best-effort basis; any already-saved non-empty email is never overwritten by login.
 - Email save/delete never call Redis; outstanding codes become unusable through email binding and the conditional verification update.
 
 Temporary verification state is stored only in Redis and is described below.
@@ -331,7 +332,7 @@ Errors:
 
 ## Explicitly Out Of Scope
 
-- Email-based login or OTP authentication.
+- Email-based login or OTP authentication endpoints (owned by `domains/auth/SPEC.md`).
 - Cross-user email uniqueness.
 - Delivery receipts or SMTP status tracking in the API.
 - Priority queues for OTP delivery.

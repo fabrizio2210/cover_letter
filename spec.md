@@ -144,8 +144,8 @@ Redis is used for:
 - crawler-trigger jobs;
 - crawler progress events used to update backend push streams;
 - job-description scoring jobs;
-- queued outgoing emails (saved-email verification OTPs and scheduled job alert digests);
-- temporary verification challenge state, attempt counts, cooldowns, and send limits for email OTPs.
+- queued outgoing emails (login OTP/magic-link emails, saved-email verification OTPs, and scheduled job alert digests);
+- temporary challenge state, magic-link token indexes, attempt counts, cooldowns, and send limits for login and saved-email verification OTPs.
 
 Queue payload contracts are defined in [Backend API Specification](src/go/cmd/api/SPEC.md), [AI Scorer Specification](src/python/ai_scorer/SPEC.md), [SMTP Emailer Specification](src/go/cmd/emailer/SPEC.md), and [Job Alert Alerter Specification](src/go/cmd/alerter/SPEC.md).
 
@@ -174,6 +174,7 @@ Default redirect: `/dashboard` renders the overview directly.
 - scheduled job alerts created from Job Discovery filters and managed from the Job Discovery page, with verified-email delivery, daily/weekly digests, and new/retired job reporting.
 
 ### Target features (UX-specified, not yet built)
+- Email OTP & magic-link login flow on `/login` and `/login/verify` (allow-listed emails, one-click magic link, collapsed manual 6-digit code fallback, and optional email/password fallback for development and emergencies);
 - Job Discovery page: ranked feed, filter chips, Re-Rank trigger, identity selector, manual crawl trigger, crawler-status widget with progress bar and live phase updates, per-identity discovery settings panel; score widgets show both `weighted_score` and per-preference `preference_scores` breakdown; company details and open positions are shown when a job is selected;
 - Identity preference editing: weight bars per preference, "Add Preference" action, Global Curator Preferences section (writing tone, discovery interval, AI creativity);
 - Dashboard overview with stat cards (Total Jobs Scraped, Top AI-Scored Jobs), scrollable Top Scored Opportunities feed, live crawler progress for the currently active identity run, and a last-completed-run workflow stats widget that shows discovered jobs and discovered companies for each `crawler_` workflow.
@@ -188,7 +189,6 @@ Dashboard workflow-visibility rules:
 - If no workflow has ever completed, the widget shows an empty state.
 
 ### Future features (no mock-up yet)
-- OTP-based login flow;
 - full crawler task administration UI;
 - skeleton loaders;
 - dedicated logout action in the sidebar;
@@ -198,25 +198,18 @@ Routes, models, API usage, and frontend auth behavior are defined in [Frontend S
 
 ## Authentication
 
-Current state:
-- password-based login for user sessions using a pre-established username/password allow-list from `AUTH_USERS_JSON`;
-- admin login flow for admin-only routes;
-- JWT-based authenticated API access for both flows.
+User login supports two flows sharing a single canonical email-based identity model:
+- **Primary flow (Email OTP & Magic Link)**: allow-listed users (`AUTH_ALLOWED_EMAILS`) request a sign-in email delivered asynchronously through the Redis email queue (`emails_to_send`) and SMTP emailer. Each email contains a one-click magic sign-in link (`APP_BASE_URL`) and a fallback 6-digit code bound to the same single-use, expiring Redis challenge.
+- **Fallback flow (Email & Password)**: optional password-based login (`POST /api/login`) backed by `AUTH_USERS_JSON` (mapping normalized email addresses to passwords), intended for development and emergencies when email delivery is unavailable.
+- **Admin login**: password-based login (`POST /api/admin/login`) for admin-only routes.
 
 JWT contract:
 - user JWT includes `sub` and `exp` and is verified with `JWT_SECRET`;
+- user `sub` is derived deterministically from the normalized (trimmed, lowercased) email address (SHA-256 first 16 bytes, lowercase hex);
 - admin JWT includes `sub`, `role: "admin"`, and `exp` and is verified with `ADMIN_JWT_SECRET`;
-- per-user DB scope derives from `sub`.
+- per-user DB scope derives from `sub` (`cover_letter_<sub>`).
 
-User login contract (current):
-- request payload is `{ "username": "...", "password": "..." }`;
-- unknown username and wrong password both return `401 Unauthorized`;
-- missing or malformed `AUTH_USERS_JSON` returns `500`.
+Post-login settings integration:
+- on successful email OTP login, if the user's `user_settings` document has no email saved, the authenticated email is seeded as verified on a best-effort basis so features such as Job Alerts work immediately without re-verification; existing saved addresses are left untouched.
 
-Future state:
-- OTP login via email for allowed addresses;
-- temporary OTP codes with expiration stored in Redis;
-- OTP emails sent asynchronously through the email queue and SMTP worker;
-- new-job notification emails sent asynchronously through the same email queue and SMTP worker.
-
-See [Backend API Specification](src/go/cmd/api/SPEC.md) and [Frontend Specification](src/js/coverletter-frontend/src/app/SPEC.md) for implementation details.
+See [Backend API Specification](src/go/cmd/api/SPEC.md), [Auth Domain Specification](src/go/cmd/api/domains/auth/SPEC.md), and [Frontend Auth Specification](src/js/coverletter-frontend/src/app/features/auth/SPEC.md) for implementation details.
