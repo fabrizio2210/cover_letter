@@ -2,11 +2,11 @@
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { JobAlertsService } from '../../core/services/job-alerts.service';
 import { DashboardOverviewComponent } from './dashboard-overview.component';
-import { Identity, JobAlert, ScoredJobDescription } from '../../shared/models/models';
+import { CrawlProgress, Identity, JobAlert, ScoredJobDescription } from '../../shared/models/models';
 
 describe('DashboardOverviewComponent', () => {
   let fixture: ComponentFixture<DashboardOverviewComponent>;
@@ -125,6 +125,52 @@ describe('DashboardOverviewComponent', () => {
     component.totalJobsScrapedCount = 3;
     expect(component.hasSearchStepComplete).toBeTrue();
     expect(component.showGettingStarted).toBeFalse();
+  });
+
+  it('does not flash the Getting Started checklist while initial state is loading', async () => {
+    const identities$ = new Subject<Identity[]>();
+    const crawls$ = new Subject<CrawlProgress[]>();
+    let resolveTotal: (value: number) => void = () => {};
+    const totalPromise = new Promise<number>((resolve) => {
+      resolveTotal = resolve;
+    });
+    apiServiceSpy.getIdentities.and.returnValue(identities$);
+    apiServiceSpy.getActiveCrawls.and.returnValue(crawls$);
+    apiServiceSpy.getTotalJobsScrapedCount.and.returnValue(totalPromise);
+
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(component.showGettingStarted).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.getting-started-section')).toBeNull();
+
+    identities$.next([{ id: 'identity-1', identity: 'backend', roles: ['Backend Engineer'] }]);
+    crawls$.next([]);
+    resolveTotal(5);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.showGettingStarted).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.getting-started-section')).toBeNull();
+  });
+
+  it('shows the Getting Started checklist once initial state resolves as incomplete', async () => {
+    const identities$ = new Subject<Identity[]>();
+    apiServiceSpy.getIdentities.and.returnValue(identities$);
+    const totalPromise = Promise.resolve(0);
+    apiServiceSpy.getTotalJobsScrapedCount.and.returnValue(totalPromise);
+
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(component.showGettingStarted).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.getting-started-section')).toBeNull();
+
+    identities$.next([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.showGettingStarted).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.getting-started-section')).not.toBeNull();
   });
 
   it('treats an active crawl as a completed search step', async () => {

@@ -49,6 +49,11 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
   private crawlStreamSubscription?: Subscription;
   private scoringStreamSubscription?: Subscription;
 
+  private identitiesLoaded = false;
+  private statsLoaded = false;
+  private alertsLoaded = false;
+  private crawlSnapshotsLoaded = false;
+
   ngOnInit(): void {
     this.checklistDismissed = this.readChecklistDismissed();
     this.loadIdentities();
@@ -140,10 +145,19 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
   }
 
   get showGettingStarted(): boolean {
-    if (this.checklistDismissed) {
+    if (this.checklistDismissed || !this.checklistStateLoaded) {
       return false;
     }
     return !(this.hasProfileStepComplete && this.hasSearchStepComplete);
+  }
+
+  private get checklistStateLoaded(): boolean {
+    return (
+      this.identitiesLoaded &&
+      this.statsLoaded &&
+      this.alertsLoaded &&
+      this.crawlSnapshotsLoaded
+    );
   }
 
   dismissChecklist(): void {
@@ -251,16 +265,19 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
     if (!request) {
       this.identities = [];
       this.loadingIdentities = false;
+      this.identitiesLoaded = true;
       return;
     }
     request.subscribe({
       next: (identities) => {
         this.identities = identities || [];
         this.loadingIdentities = false;
+        this.identitiesLoaded = true;
       },
       error: () => {
         this.identities = [];
         this.loadingIdentities = false;
+        this.identitiesLoaded = true;
       },
     });
   }
@@ -271,16 +288,19 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
     if (!request) {
       this.savedAlerts = [];
       this.loadingAlerts = false;
+      this.alertsLoaded = true;
       return;
     }
     request.subscribe({
       next: (alerts) => {
         this.savedAlerts = alerts || [];
         this.loadingAlerts = false;
+        this.alertsLoaded = true;
       },
       error: () => {
         this.savedAlerts = [];
         this.loadingAlerts = false;
+        this.alertsLoaded = true;
       },
     });
   }
@@ -303,6 +323,7 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
       // Silently fail - stats will show 0
     } finally {
       this.loadingStats = false;
+      this.statsLoaded = true;
     }
   }
 
@@ -324,9 +345,17 @@ export class DashboardOverviewComponent implements OnInit, OnDestroy {
     const crawlRequest = this.apiService.getActiveCrawls?.();
     if (crawlRequest) {
       crawlRequest.subscribe({
-        next: (crawls) => this.setCrawlSnapshots(crawls || []),
-        error: () => this.setCrawlSnapshots([]),
+        next: (crawls) => {
+          this.setCrawlSnapshots(crawls || []);
+          this.crawlSnapshotsLoaded = true;
+        },
+        error: () => {
+          this.setCrawlSnapshots([]);
+          this.crawlSnapshotsLoaded = true;
+        },
       });
+    } else {
+      this.crawlSnapshotsLoaded = true;
     }
 
     const scoringRequest = this.apiService.getActiveScoring?.();

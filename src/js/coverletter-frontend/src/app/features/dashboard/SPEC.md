@@ -37,6 +37,7 @@ This file owns frontend behavior for the authenticated application shell, the us
     2. **Run your first job search** — marked complete when an active crawl exists or `Jobs Analyzed > 0`; CTA navigates to `/dashboard/job-discovery`.
     3. **Set up a job alert *(optional)*** — marked complete when the user has at least one saved alert (`JobAlertsService`); CTA navigates to `/dashboard/job-discovery`.
   - Auto-collapses or hides once steps 1 and 2 are complete, or when explicitly dismissed by the user (dismissal stored per user in `localStorage`).
+  - Does not render until initial profile, search, alert, and active-crawl state has settled, so returning users never see a false flash of the checklist while the dashboard loads.
 - **Search Status Strip**:
   - Displays a single plain-English status line scoped to the authenticated user's active runs (e.g., *"Finding and scoring jobs for `<profile name>`…"* when active, or *"Ready — last search completed `<timestamp>`"* when idle).
   - Provides a quick **Find Jobs** CTA navigating to `/dashboard/job-discovery` (or directly triggering/opening search for the active profile).
