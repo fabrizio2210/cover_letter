@@ -26,6 +26,7 @@ services:
   api:
     image: ${E2E_IMAGE_API:?set E2E_IMAGE_API}
     environment:
+      - APP_ENV=test
       - ADMIN_PASSWORD=testpassword
       - AUTH_USERS_JSON={"e2e-test-user@example.com":"testpassword","e2e-crawl-user@example.com":"testpassword"}
       - JWT_SECRET=testsecret

@@ -33,6 +33,7 @@ services:
       - ../..:/workspace:delegated
     command: bash -lc "cd /workspace/src/go/cmd/api && /usr/local/go/bin/go mod download >/dev/null 2>&1 || true && /usr/local/go/bin/go run ."
     environment:
+      - APP_ENV=test
       - ADMIN_PASSWORD=testpassword
       - AUTH_USERS_JSON={"e2e-test-user@example.com":"testpassword","e2e-crawl-user@example.com":"testpassword"}
       - JWT_SECRET=testsecret
