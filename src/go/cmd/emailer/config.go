@@ -17,6 +17,7 @@ type Config struct {
 	SMTPFromName   string
 	SMTPUsername   string
 	SMTPPassword   string
+	SMTPTLSMode    string
 	DialTimeout    time.Duration
 	MessageTimeout time.Duration
 }
@@ -62,6 +63,19 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		}
 		cfg.SMTPPort = port
 	}
+
+	tlsMode := strings.ToLower(strings.TrimSpace(getenv("SMTP_TLS_MODE")))
+	if tlsMode == "" {
+		if cfg.SMTPPort == 465 {
+			tlsMode = "implicit"
+		} else {
+			tlsMode = "starttls"
+		}
+	}
+	if tlsMode != "starttls" && tlsMode != "implicit" {
+		return Config{}, fmt.Errorf("SMTP_TLS_MODE must be starttls or implicit")
+	}
+	cfg.SMTPTLSMode = tlsMode
 
 	if raw := strings.TrimSpace(getenv("SMTP_DIAL_TIMEOUT")); raw != "" {
 		d, err := time.ParseDuration(raw)

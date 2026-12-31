@@ -14,6 +14,7 @@ docker build -t fabrizio2210/coverletter-crawler-4dayweek-dev -f docker/x86_64/D
 docker build -t fabrizio2210/coverletter-enrichment-ats-enrichment-dev -f docker/x86_64/Dockerfile-enrichment-ats-enrichment-dev .
 docker build -t fabrizio2210/coverletter-enrichment-retiring-jobs-dev -f docker/x86_64/Dockerfile-enrichment-retiring-jobs-dev .
 docker build -t fabrizio2210/coverletter-api-dev -f docker/x86_64/Dockerfile-api-dev .
+docker build -t fabrizio2210/coverletter-emailer-dev -f docker/x86_64/Dockerfile-emailer .
 docker build -t fabrizio2210/coverletter-frontend-dev -f docker/x86_64/Dockerfile-frontend-dev .
 
 docker compose \

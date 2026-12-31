@@ -536,9 +536,9 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       EMAILS_TO_SEND_QUEUE: "emails_to_send"
-      SMTP_HOST: "${SMTP_HOST:-mail.tophost.it}"
-      SMTP_PORT: "${SMTP_PORT:-587}"
-      SMTP_FROM: "${SMTP_FROM:-jobs@fabrizio-waldner.com}"
+      SMTP_HOST: "${SMTP_HOST:-smtp.mx.cloudflare.net}"
+      SMTP_PORT: "${SMTP_PORT:-465}"
+      SMTP_FROM: "${SMTP_FROM:-no-reply@jobs.wallycloud.co.uk}"
       SMTP_FROM_NAME: "${SMTP_FROM_NAME:-}"
       SMTP_DIAL_TIMEOUT: "10s"
       SMTP_MESSAGE_TIMEOUT: "30s"

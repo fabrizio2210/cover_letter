@@ -29,8 +29,41 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if cfg.SMTPPort != 25 {
 		t.Fatalf("unexpected port: %d", cfg.SMTPPort)
 	}
+	if cfg.SMTPTLSMode != "starttls" {
+		t.Fatalf("unexpected tls mode: %q", cfg.SMTPTLSMode)
+	}
 	if cfg.DialTimeout != 10*time.Second || cfg.MessageTimeout != 30*time.Second {
 		t.Fatalf("unexpected timeouts: %s/%s", cfg.DialTimeout, cfg.MessageTimeout)
+	}
+}
+
+func TestLoadConfigTLSMode(t *testing.T) {
+	cases := []struct {
+		name     string
+		port     string
+		mode     string
+		expected string
+	}{
+		{name: "port 465 defaults to implicit", port: "465", expected: "implicit"},
+		{name: "port 587 defaults to starttls", port: "587", expected: "starttls"},
+		{name: "explicit starttls on 465", port: "465", mode: "starttls", expected: "starttls"},
+		{name: "explicit implicit on 587", port: "587", mode: "implicit", expected: "implicit"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := validConfigEnv()
+			env["SMTP_PORT"] = tc.port
+			if tc.mode != "" {
+				env["SMTP_TLS_MODE"] = tc.mode
+			}
+			cfg, err := LoadConfig(envMap(env))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if cfg.SMTPTLSMode != tc.expected {
+				t.Fatalf("unexpected tls mode: %q", cfg.SMTPTLSMode)
+			}
+		})
 	}
 }
 
@@ -69,6 +102,7 @@ func TestLoadConfigValidationErrors(t *testing.T) {
 		{"missing password", "SMTP_PASSWORD", ""},
 		{"bad port text", "SMTP_PORT", "abc"},
 		{"bad port range", "SMTP_PORT", "70000"},
+		{"bad tls mode", "SMTP_TLS_MODE", "ssl"},
 		{"bad dial timeout", "SMTP_DIAL_TIMEOUT", "nope"},
 		{"zero message timeout", "SMTP_MESSAGE_TIMEOUT", "0s"},
 		{"bad from", "SMTP_FROM", "not-an-address"},

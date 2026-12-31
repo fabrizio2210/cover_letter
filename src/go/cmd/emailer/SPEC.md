@@ -11,7 +11,7 @@ It exists to prevent contract drift between email producers (API, authentication
 
 ## 1. Purpose and Scope
 
-The `emailer` service is a long-lived Go worker that consumes outgoing email envelopes from a single Redis queue and delivers each one through an SMTP server using STARTTLS.
+The `emailer` service is a long-lived Go worker that consumes outgoing email envelopes from a single Redis queue and delivers each one through an SMTP server using STARTTLS or implicit TLS (SMTPS).
 
 The worker is **transport-only**. Producers are responsible for all content: subject, HTML body, optional plain-text body, templates, signatures, and the recipient address. The worker does not render templates, convert Markdown, resolve identities, or read MongoDB.
 
@@ -28,7 +28,7 @@ This document does **not** define:
 - new-job detection, ranking, digests, or notification recipient selection;
 - delivery status persistence or delivery receipts;
 - HTTP routes, frontend behavior, or authentication;
-- implicit TLS/SMTPS (port 465), multiple recipients, cc/bcc, or dead-letter storage.
+- multiple recipients, cc/bcc, or dead-letter storage.
 
 ---
 
@@ -40,7 +40,7 @@ This document does **not** define:
 | Service folder | `src/go/cmd/emailer` |
 | Library | Go standard library `net/smtp` only (no third-party mail package) |
 | Authentication | `smtp.PlainAuth` |
-| Transport security | STARTTLS (explicit upgrade), required before authentication |
+| Transport security | Mandatory TLS via STARTTLS (explicit upgrade) or implicit TLS/SMTPS on port 465 |
 | Queue | Redis list, single FIFO queue |
 | Concurrency | Fixed 1 (one message at a time) |
 | Database | None |
@@ -50,7 +50,7 @@ The worker runs as a long-lived process with a single sequential consumer. It us
 High-level flow:
 1. Atomically claim the next envelope from the Redis email queue into a processing list.
 2. Validate the envelope. Invalid messages are acknowledged and logged without SMTP delivery.
-3. Open a new SMTP connection, require STARTTLS, authenticate, and send the message.
+3. Open a new SMTP connection, require TLS (STARTTLS or implicit TLS), authenticate, and send the message.
 4. On success, acknowledge the message by removing it from the processing list.
 5. On failure, retry up to 3 total attempts, then drop and log.
 6. Repeat until shutdown is requested.
@@ -157,7 +157,7 @@ The wrapper exists only in the processing list; the main queue contains bare env
 
 - Each claimed message gets up to **3 total delivery attempts** (initial attempt plus 2 retries).
 - Retries happen inline while the entry remains in the processing list, with delays of **1 second** after the first failure and **5 seconds** after the second failure.
-- Every delivery failure is retried, without distinguishing transient 4xx from permanent 5xx SMTP statuses. This includes connection failures, timeouts, STARTTLS failures, authentication failures, and MAIL/RCPT/DATA errors.
+- Every delivery failure is retried, without distinguishing transient 4xx from permanent 5xx SMTP statuses. This includes connection failures, timeouts, TLS/STARTTLS failures, authentication failures, and MAIL/RCPT/DATA errors.
 - After the third failed attempt, the message is dropped: removed from the processing list and logged as failed. There is no dead-letter list.
 - Invalid envelopes are not retried (see 3.2).
 
@@ -169,10 +169,14 @@ The wrapper exists only in the processing list; the main queue contains bare env
 
 Each email uses a fresh SMTP connection; connections are not reused across messages.
 
-Required sequence:
+The TLS mode is selected by `SMTP_TLS_MODE` (`starttls` or `implicit`). When unset, port 465 uses `implicit` and every other port uses `starttls`.
+
+Required sequence for both modes:
 
 1. Dial the SMTP host/port over plain TCP.
-2. `StartTLS` with a `tls.Config` whose only explicit setting is `ServerName` set to the SMTP host.
+2. Establish TLS with a `tls.Config` whose only explicit setting is `ServerName` set to the SMTP host:
+   - `starttls`: create the SMTP client, then `StartTLS` (explicit upgrade);
+   - `implicit`: wrap the connection with `tls.Client` and complete the handshake before creating the SMTP client; do not issue `STARTTLS`.
 3. Normal certificate verification remains enabled. `InsecureSkipVerify` must never be set, and no custom CA or explicit `MinVersion` is configured, so the Go default TLS version floor and system roots apply.
 4. `Auth` with `smtp.PlainAuth` using the configured username and password.
 5. `Mail` from `SMTP_FROM`.
@@ -181,17 +185,16 @@ Required sequence:
 8. `Quit`.
 
 Rules:
-- TLS is mandatory. Credentials are sent only after a successful STARTTLS upgrade.
+- TLS is mandatory. Credentials are sent only after a successful TLS handshake (STARTTLS upgrade or implicit TLS).
 - If the server does not offer STARTTLS or the TLS handshake fails, the worker must never fall back to plaintext and must never call `Auth`.
-- STARTTLS failure is treated as a delivery failure and follows the retry policy.
-- There is no implicit TLS/SMTPS mode (port 465).
+- TLS/STARTTLS failure is treated as a delivery failure and follows the retry policy.
 - No startup SMTP probe is performed; the worker does not fail startup solely because the SMTP server is unreachable. Configuration/secrets are still validated fail-fast.
 
 ### 4.2 Timeouts
 
 `net/smtp` has no built-in timeouts. The worker applies:
 - a dial timeout via `SMTP_DIAL_TIMEOUT` (default `10s`);
-- a per-message session deadline via `SMTP_MESSAGE_TIMEOUT` (default `30s`) covering the connection, STARTTLS, authentication, envelope commands, and DATA transfer.
+- a per-message session deadline via `SMTP_MESSAGE_TIMEOUT` (default `30s`) covering the connection, TLS/STARTTLS, authentication, envelope commands, and DATA transfer.
 
 Both values are Go duration strings and must be positive.
 
@@ -225,6 +228,7 @@ Both values are Go duration strings and must be positive.
 | `SMTP_FROM_NAME` | none | No | Optional display name for the `From` header |
 | `SMTP_USERNAME` | none | Yes | SMTP authentication username |
 | `SMTP_PASSWORD` | none | Yes | SMTP authentication password |
+| `SMTP_TLS_MODE` | auto | No | `starttls` or `implicit`; when unset, port 465 selects `implicit`, other ports select `starttls` |
 | `SMTP_DIAL_TIMEOUT` | `10s` | No | TCP dial timeout (Go duration) |
 | `SMTP_MESSAGE_TIMEOUT` | `30s` | No | Per-message SMTP session deadline (Go duration) |
 
@@ -250,6 +254,7 @@ Host, port, sender, and timeouts are non-secret environment configuration.
 The worker fails fast (exits non-zero) when:
 - `SMTP_HOST`, `SMTP_FROM`, `SMTP_USERNAME`, or `SMTP_PASSWORD` is missing or empty;
 - `SMTP_PORT` is not an integer in `1..65535`;
+- `SMTP_TLS_MODE`, when set, is not `starttls` or `implicit`;
 - `SMTP_DIAL_TIMEOUT` or `SMTP_MESSAGE_TIMEOUT`, when set, fails to parse as a Go duration or is non-positive;
 - `SMTP_FROM`/`SMTP_FROM_NAME` contain CR or LF.
 
@@ -290,7 +295,7 @@ On SIGTERM/SIGINT:
 | Condition | Behavior |
 |---|---|
 | Malformed JSON / invalid envelope / unknown type | Remove from processing list, log `rejected`, no SMTP |
-| SMTP/network/timeout/STARTTLS/Auth/5xx failure | Retry inline per 3.5, up to 3 total attempts |
+| SMTP/network/timeout/TLS/Auth/5xx failure | Retry inline per 3.5, up to 3 total attempts |
 | Attempts exhausted | Remove from processing list, log `failed`, no dead-letter |
 | Worker crash mid-delivery | Processing entry recovered on startup/2-minute sweep and redelivered |
 | SMTP server does not offer STARTTLS | Fail delivery, retry per 3.5, never fall back to plaintext |

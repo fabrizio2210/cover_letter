@@ -20,6 +20,7 @@ import (
 type fakeSMTPServer struct {
 	ln           net.Listener
 	advertiseTLS bool
+	implicitTLS  bool
 	tlsConfig    *tls.Config
 	wg           sync.WaitGroup
 	done         chan struct{}
@@ -33,6 +34,11 @@ type fakeSMTPServer struct {
 
 func newFakeSMTPServer(t *testing.T, advertiseTLS bool, tlsConfig *tls.Config) *fakeSMTPServer {
 	t.Helper()
+	return newFakeSMTPServerMode(t, advertiseTLS, false, tlsConfig)
+}
+
+func newFakeSMTPServerMode(t *testing.T, advertiseTLS, implicitTLS bool, tlsConfig *tls.Config) *fakeSMTPServer {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -40,6 +46,7 @@ func newFakeSMTPServer(t *testing.T, advertiseTLS bool, tlsConfig *tls.Config) *
 	s := &fakeSMTPServer{
 		ln:           ln,
 		advertiseTLS: advertiseTLS,
+		implicitTLS:  implicitTLS,
 		tlsConfig:    tlsConfig,
 		done:         make(chan struct{}),
 	}
@@ -71,6 +78,16 @@ func (s *fakeSMTPServer) handle(conn net.Conn) {
 		return writer.Flush() == nil
 	}
 	tlsActive := false
+	if s.implicitTLS {
+		tlsConn := tls.Server(conn, s.tlsConfig)
+		if err := tlsConn.Handshake(); err != nil {
+			return
+		}
+		conn = tlsConn
+		reader = bufio.NewReader(conn)
+		writer = bufio.NewWriter(conn)
+		tlsActive = true
+	}
 	if !writeLine("220 localhost ESMTP") {
 		return
 	}
@@ -242,6 +259,51 @@ func TestSMTPSenderStartTLSAuthAndDelivery(t *testing.T) {
 		t.Fatalf("unexpected RCPT TO: %q", server.rcptTo)
 	}
 	if !strings.Contains(server.data, "Subject: Application") || !strings.Contains(server.data, "Hello") {
+		t.Fatalf("unexpected DATA: %q", server.data)
+	}
+}
+
+func TestSMTPSenderImplicitTLSAuthAndDelivery(t *testing.T) {
+	cert, pool := testCertificate(t)
+	server := newFakeSMTPServerMode(t, false, true, &tls.Config{Certificates: []tls.Certificate{cert}})
+	host, portStr, _ := net.SplitHostPort(server.ln.Addr().String())
+	port := mustAtoi(t, portStr)
+
+	cfg := testSenderConfig(host, port)
+	cfg.SMTPTLSMode = "implicit"
+	sender := NewSMTPSender(cfg)
+	sender.tlsConfig = func(host string) *tls.Config {
+		return &tls.Config{ServerName: host, RootCAs: pool}
+	}
+
+	env := Envelope{
+		ID:      "msg-implicit",
+		Type:    TypeOTP,
+		To:      "user@example.com",
+		Subject: "Code",
+		HTML:    "<p>123456</p>",
+	}
+	if err := sender.Send(context.Background(), env); err != nil {
+		t.Fatalf("send failed: %v", err)
+	}
+	select {
+	case <-server.done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for server")
+	}
+
+	server.mu.Lock()
+	defer server.mu.Unlock()
+	if !server.authSeen || !server.authAfterTLS {
+		t.Fatalf("expected AUTH over implicit TLS, got seen=%v afterTLS=%v", server.authSeen, server.authAfterTLS)
+	}
+	if server.mailFrom != "jobs@example.com" {
+		t.Fatalf("unexpected MAIL FROM: %q", server.mailFrom)
+	}
+	if server.rcptTo != "user@example.com" {
+		t.Fatalf("unexpected RCPT TO: %q", server.rcptTo)
+	}
+	if !strings.Contains(server.data, "Subject: Code") || !strings.Contains(server.data, "123456") {
 		t.Fatalf("unexpected DATA: %q", server.data)
 	}
 }

@@ -48,13 +48,24 @@ func (s *SMTPSender) Send(ctx context.Context, env Envelope) error {
 		return fmt.Errorf("set smtp deadline: %w", err)
 	}
 
-	client, err := smtp.NewClient(conn, s.cfg.SMTPHost)
+	clientConn := conn
+	if s.cfg.SMTPTLSMode == "implicit" {
+		tlsConn := tls.Client(conn, s.tlsConfig(s.cfg.SMTPHost))
+		if err := tlsConn.HandshakeContext(ctx); err != nil {
+			return fmt.Errorf("implicit tls: %w", err)
+		}
+		clientConn = tlsConn
+	}
+
+	client, err := smtp.NewClient(clientConn, s.cfg.SMTPHost)
 	if err != nil {
 		return fmt.Errorf("create smtp client: %w", err)
 	}
 
-	if err := client.StartTLS(s.tlsConfig(s.cfg.SMTPHost)); err != nil {
-		return fmt.Errorf("starttls: %w", err)
+	if s.cfg.SMTPTLSMode != "implicit" {
+		if err := client.StartTLS(s.tlsConfig(s.cfg.SMTPHost)); err != nil {
+			return fmt.Errorf("starttls: %w", err)
+		}
 	}
 	auth := smtp.PlainAuth("", s.cfg.SMTPUsername, s.cfg.SMTPPassword, s.cfg.SMTPHost)
 	if err := client.Auth(auth); err != nil {
