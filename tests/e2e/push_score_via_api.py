@@ -16,7 +16,7 @@ token = None
 login_deadline = time.time() + 60
 while time.time() < login_deadline:
     try:
-        with urllib.request.urlopen(req, data=json.dumps({'password': USER_PASSWORD, 'username': 'e2e-test-user'}).encode('utf-8'), timeout=5) as resp:
+        with urllib.request.urlopen(req, data=json.dumps({'email': 'e2e-test-user@example.com', 'password': USER_PASSWORD}).encode('utf-8'), timeout=5) as resp:
             body = resp.read()
             parsed = json.loads(body)
             token = parsed.get('token')

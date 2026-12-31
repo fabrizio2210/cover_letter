@@ -30,11 +30,22 @@ func main() {
 		facade.NewRedisEmailQueue(redisClient, emailQueueName),
 		jwtSecret,
 	)
+	otpHandlers := facade.NewOTPHandlers(
+		facade.NewRedisOTPStore(redisClient),
+		facade.NewRedisEmailQueue(redisClient, emailQueueName),
+		jwtSecret,
+		os.Getenv("AUTH_ALLOWED_EMAILS"),
+		os.Getenv("APP_BASE_URL"),
+	)
 
 	identities.SetAlertCleanup(alertsdomain.RemoveAlertsForIdentity)
 
 	r := gin.Default()
 
+	r.GET("/api/auth/config", facade.AuthConfig)
+	r.POST("/api/auth/otp/request", otpHandlers.Request)
+	r.POST("/api/auth/otp/verify", otpHandlers.VerifyCode)
+	r.POST("/api/auth/otp/verify-link", otpHandlers.VerifyLink)
 	r.POST("/api/login", facade.Login(jwtSecret))
 	r.POST("/api/admin/login", facade.AdminLogin(adminJWTSecret))
 

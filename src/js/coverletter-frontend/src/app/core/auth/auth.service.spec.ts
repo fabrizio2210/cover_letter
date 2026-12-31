@@ -2,6 +2,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -14,6 +15,7 @@ describe('AuthService', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
         AuthService,
         { provide: Router, useValue: routerSpy },
       ],

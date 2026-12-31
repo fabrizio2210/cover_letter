@@ -840,6 +840,92 @@ class EmailVerificationCodeResponse(google.protobuf.message.Message):
     def ClearField(self, field_name: typing_extensions.Literal["expires_in_seconds",b"expires_in_seconds","resend_after_seconds",b"resend_after_seconds","verification_pending",b"verification_pending"]) -> None: ...
 global___EmailVerificationCodeResponse = EmailVerificationCodeResponse
 
+class AuthConfigResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    PASSWORD_LOGIN_ENABLED_FIELD_NUMBER: builtins.int
+    password_login_enabled: builtins.bool
+    def __init__(self,
+        *,
+        password_login_enabled: builtins.bool = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["password_login_enabled",b"password_login_enabled"]) -> None: ...
+global___AuthConfigResponse = AuthConfigResponse
+
+class AuthOTPRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    EMAIL_FIELD_NUMBER: builtins.int
+    email: typing.Text
+    def __init__(self,
+        *,
+        email: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["email",b"email"]) -> None: ...
+global___AuthOTPRequest = AuthOTPRequest
+
+class AuthOTPRequestResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    RESEND_AFTER_SECONDS_FIELD_NUMBER: builtins.int
+    EXPIRES_IN_SECONDS_FIELD_NUMBER: builtins.int
+    resend_after_seconds: builtins.int
+    expires_in_seconds: builtins.int
+    def __init__(self,
+        *,
+        resend_after_seconds: builtins.int = ...,
+        expires_in_seconds: builtins.int = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["expires_in_seconds",b"expires_in_seconds","resend_after_seconds",b"resend_after_seconds"]) -> None: ...
+global___AuthOTPRequestResponse = AuthOTPRequestResponse
+
+class AuthOTPVerifyCodeRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    EMAIL_FIELD_NUMBER: builtins.int
+    CODE_FIELD_NUMBER: builtins.int
+    email: typing.Text
+    code: typing.Text
+    def __init__(self,
+        *,
+        email: typing.Text = ...,
+        code: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["code",b"code","email",b"email"]) -> None: ...
+global___AuthOTPVerifyCodeRequest = AuthOTPVerifyCodeRequest
+
+class AuthOTPVerifyLinkRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    TOKEN_FIELD_NUMBER: builtins.int
+    token: typing.Text
+    def __init__(self,
+        *,
+        token: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["token",b"token"]) -> None: ...
+global___AuthOTPVerifyLinkRequest = AuthOTPVerifyLinkRequest
+
+class PasswordLoginRequest(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    EMAIL_FIELD_NUMBER: builtins.int
+    PASSWORD_FIELD_NUMBER: builtins.int
+    email: typing.Text
+    password: typing.Text
+    def __init__(self,
+        *,
+        email: typing.Text = ...,
+        password: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["email",b"email","password",b"password"]) -> None: ...
+global___PasswordLoginRequest = PasswordLoginRequest
+
+class AuthTokenResponse(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    TOKEN_FIELD_NUMBER: builtins.int
+    token: typing.Text
+    def __init__(self,
+        *,
+        token: typing.Text = ...,
+        ) -> None: ...
+    def ClearField(self, field_name: typing_extensions.Literal["token",b"token"]) -> None: ...
+global___AuthTokenResponse = AuthTokenResponse
+
 class JobAlertFilter(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
     IDENTITY_ID_FIELD_NUMBER: builtins.int

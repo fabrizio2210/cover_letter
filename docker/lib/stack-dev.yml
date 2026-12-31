@@ -318,6 +318,8 @@ services:
     environment:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - AUTH_USERS_JSON=${AUTH_USERS_JSON}
+      - AUTH_ALLOWED_EMAILS=${AUTH_ALLOWED_EMAILS:-}
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost:4200}
       - ADMIN_JWT_SECRET=${ADMIN_JWT_SECRET}
       - JWT_SECRET=${JWT_SECRET}
       - MONGO_HOST=mongodb://root:develop@mongo:27017/

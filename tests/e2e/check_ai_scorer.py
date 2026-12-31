@@ -7,7 +7,7 @@ from bson.objectid import ObjectId
 from pymongo import MongoClient
 
 MONGO_URI = os.environ.get('MONGO_HOST', 'mongodb://mongo:27017/')
-ADMIN_USERNAME = 'e2e-test-user'
+ADMIN_USERNAME = 'e2e-test-user@example.com'
 _h = hashlib.sha256(ADMIN_USERNAME.encode()).digest()
 USER_ID = _h[:16].hex()
 JOB_ID = '0000000000000000000000dd'

@@ -1,69 +1,58 @@
 package auth
 
 import (
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/hex"
-	"encoding/json"
 	"net/http"
-	"os"
 	"time"
 
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/authutil"
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
 )
 
-// Login handles the password-based login request and returns a JWT token.
+const dummyPassword = "coverletter-disabled-password-comparison"
+
+// Login handles the optional email/password fallback and returns a user JWT.
 func Login(jwtSecret []byte) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var req struct {
-			Username string `json:"username"`
-			Password string `json:"password"`
+		credentials, err := loadPasswordCredentials()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Configuration error"})
+			return
 		}
-		if err := c.ShouldBindJSON(&req); err != nil {
+		if len(credentials) == 0 {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Password login is disabled"})
+			return
+		}
+
+		var request models.PasswordLoginRequest
+		if err := c.ShouldBindJSON(&request); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 			return
 		}
 
-		usersJSON := os.Getenv("AUTH_USERS_JSON")
-		if usersJSON == "" {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Configuration error"})
+		email, valid := authutil.NormalizeEmail(request.GetEmail())
+		if !valid {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email address"})
 			return
 		}
 
-		var users map[string]string
-		if err := json.Unmarshal([]byte(usersJSON), &users); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Configuration error"})
-			return
+		expected, exists := credentials[email]
+		if !exists {
+			expected = dummyPassword
 		}
+		passwordMatches := subtle.ConstantTimeCompare([]byte(expected), []byte(request.GetPassword())) == 1
 
-		username := req.Username
-		if username == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Missing username in request"})
-			return
-		}
-
-		expectedPassword, ok := users[username]
-		if !ok || subtle.ConstantTimeCompare([]byte(expectedPassword), []byte(req.Password)) != 1 {
+		if !exists || !passwordMatches {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
 			return
 		}
 
-		// Hash the username so arbitrary input never reaches MongoDB database names.
-		// First 16 bytes (32 hex chars) of SHA-256 gives 128-bit uniqueness.
-		h := sha256.Sum256([]byte(username))
-		userID := hex.EncodeToString(h[:16])
-
-		token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-			"sub": userID,
-			"exp": time.Now().Add(24 * time.Hour).Unix(),
-		})
-		tokenString, err := token.SignedString(jwtSecret)
+		token, err := signUserToken(jwtSecret, email, time.Now())
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Token error"})
 			return
 		}
-
-		c.JSON(http.StatusOK, gin.H{"token": tokenString})
+		c.JSON(http.StatusOK, models.AuthTokenResponse{Token: token})
 	}
 }

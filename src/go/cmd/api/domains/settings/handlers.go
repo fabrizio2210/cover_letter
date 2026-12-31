@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/mail"
 	"strings"
 	"time"
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/authutil"
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -20,8 +20,6 @@ import (
 const (
 	collectionName     = "user_settings"
 	settingsDocumentID = "default"
-	maxEmailLength     = 254
-	maxLocalPartLength = 64
 )
 
 type MongoClientIface interface {
@@ -111,7 +109,7 @@ func SetEmail(c *gin.Context) {
 		return
 	}
 
-	email, valid := normalizeAndValidateEmail(request.GetEmail())
+	email, valid := authutil.NormalizeEmail(request.GetEmail())
 	if !valid {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email address"})
 		return
@@ -246,25 +244,6 @@ func loadSettings(collection MongoCollectionIface) (*models.UserSettings, bool, 
 		return nil, false, err
 	}
 	return &settings, true, nil
-}
-
-func normalizeAndValidateEmail(raw string) (string, bool) {
-	normalized := strings.ToLower(strings.TrimSpace(raw))
-	if normalized == "" || len(normalized) > maxEmailLength {
-		return "", false
-	}
-
-	at := strings.LastIndex(normalized, "@")
-	if at <= 0 || at == len(normalized)-1 || at > maxLocalPartLength {
-		return "", false
-	}
-
-	parsed, err := mail.ParseAddress(normalized)
-	if err != nil || parsed.Name != "" || parsed.Address != normalized {
-		return "", false
-	}
-
-	return normalized, true
 }
 
 func settingsResponse(settings *models.UserSettings) gin.H {

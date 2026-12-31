@@ -284,3 +284,34 @@ export interface JobUpdateEvent {
   workflow_run_id?: string;
   emitted_at?: string | Timestamp | null;
 }
+
+export interface AuthConfigResponse {
+  password_login_enabled: boolean;
+}
+
+export interface AuthOTPRequest {
+  email: string;
+}
+
+export interface AuthOTPRequestResponse {
+  resend_after_seconds: number;
+  expires_in_seconds: number;
+}
+
+export interface AuthOTPVerifyCodeRequest {
+  email: string;
+  code: string;
+}
+
+export interface AuthOTPVerifyLinkRequest {
+  token: string;
+}
+
+export interface PasswordLoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface AuthTokenResponse {
+  token: string;
+}

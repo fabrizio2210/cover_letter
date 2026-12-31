@@ -27,7 +27,7 @@ services:
     image: ${E2E_IMAGE_API:?set E2E_IMAGE_API}
     environment:
       - ADMIN_PASSWORD=testpassword
-      - AUTH_USERS_JSON={"e2e-test-user":"testpassword","e2e-crawl-user":"testpassword"}
+      - AUTH_USERS_JSON={"e2e-test-user@example.com":"testpassword","e2e-crawl-user@example.com":"testpassword"}
       - JWT_SECRET=testsecret
       - REDIS_HOST=redis
       - REDIS_PORT=6379

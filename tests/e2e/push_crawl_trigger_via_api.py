@@ -17,7 +17,7 @@ MONGO_URI = os.environ.get("MONGO_HOST", "mongodb://mongo:27017/")
 API_HOST = os.environ.get("API_HOST", "http://api:8080")
 RUN_ID_FILE = os.environ.get("E2E_RUN_ID_FILE", "/tmp/crawl_run_id")
 GLOBAL_DB_NAME = os.environ.get("DB_NAME", "cover_letter")
-USER_USERNAME = "e2e-crawl-user"
+USER_USERNAME = "e2e-crawl-user@example.com"
 USER_PASSWORD = "testpassword"
 IDENTITY_NAME = "Crawl Test Identity"
 _h = hashlib.sha256(USER_USERNAME.encode()).digest()
@@ -53,7 +53,7 @@ while time.time() < login_deadline:
     try:
         req = urllib.request.Request(API_HOST + "/api/login", method="POST")
         req.add_header("Content-Type", "application/json")
-        body = json.dumps({"username": USER_USERNAME, "password": USER_PASSWORD}).encode()
+        body = json.dumps({"email": USER_USERNAME, "password": USER_PASSWORD}).encode()
         with urllib.request.urlopen(req, data=body, timeout=5) as resp:
             parsed = json.loads(resp.read())
             token = parsed.get("token")

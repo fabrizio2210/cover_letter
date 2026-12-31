@@ -523,6 +523,8 @@ services:
       ALERT_WEEKLY_DAY_UTC: "1"
       TOP_JOBS_LIMIT: "100"
       JOB_UPDATE_CHANNEL_NAME: job_update_channel
+      AUTH_ALLOWED_EMAILS: "${AUTH_ALLOWED_EMAILS:-}"
+      APP_BASE_URL: "${APP_BASE_URL:-https://coverletter.no-ip.dynu.net}"
     secrets:
       - COVERLETTER_ADMIN_PASSWORD
       - COVERLETTER_AUTH_USERS_JSON
@@ -540,7 +542,7 @@ services:
         traefik.http.routers.coverletter_api.rule: "Host(`coverletter.no-ip.dynu.net`) && PathPrefix(`/api`)"
         traefik.http.services.coverletter_api-service.loadbalancer.server.port: 8080
         # 3. Router for Login (With Throttling)
-        traefik.http.routers.coverletter-login.rule: Host(`coverletter.no-ip.dynu.net`) && (Path(`/api/login`) || Path(`/api/admin/login`))
+        traefik.http.routers.coverletter-login.rule: Host(`coverletter.no-ip.dynu.net`) && Method(`POST`) && (Path(`/api/login`) || Path(`/api/admin/login`) || Path(`/api/auth/otp/request`) || Path(`/api/auth/otp/verify`) || Path(`/api/auth/otp/verify-link`))
         traefik.http.routers.coverletter-login.middlewares: coverletter-limit-login
         # Set higher priority to ensure this router catches the traffictack
         traefik.http.routers.coverletter-login.priority: 100

@@ -1,12 +1,20 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { Observable } from 'rxjs';
+import {
+  AuthConfigResponse,
+  AuthOTPRequestResponse,
+  AuthTokenResponse,
+  PasswordLoginRequest,
+} from '../../shared/models/models';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
   private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
   private readonly tokenStorageKey = 'token';
 
   getToken(): string | null {
@@ -22,6 +30,26 @@ export class AuthService {
     return token
       ? new HttpHeaders().set('Authorization', `Bearer ${token}`)
       : new HttpHeaders();
+  }
+
+  getAuthConfig(): Observable<AuthConfigResponse> {
+    return this.http.get<AuthConfigResponse>('/api/auth/config');
+  }
+
+  requestOtp(email: string): Observable<AuthOTPRequestResponse> {
+    return this.http.post<AuthOTPRequestResponse>('/api/auth/otp/request', { email });
+  }
+
+  verifyOtpCode(email: string, code: string): Observable<AuthTokenResponse> {
+    return this.http.post<AuthTokenResponse>('/api/auth/otp/verify', { email, code });
+  }
+
+  verifyOtpLink(token: string): Observable<AuthTokenResponse> {
+    return this.http.post<AuthTokenResponse>('/api/auth/otp/verify-link', { token });
+  }
+
+  loginWithPassword(request: PasswordLoginRequest): Observable<AuthTokenResponse> {
+    return this.http.post<AuthTokenResponse>('/api/login', request);
   }
 
   isAuthenticated(): boolean {

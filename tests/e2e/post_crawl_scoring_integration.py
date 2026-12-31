@@ -32,7 +32,7 @@ GLOBAL_DB_NAME = os.environ.get("DB_NAME", "cover_letter")
 QUEUE_NAME = os.environ.get("JOB_SCORING_QUEUE_NAME", "job_scoring_queue")
 
 # Fixed user identity for this test suite
-_USERNAME = "e2e-post-crawl-scoring-user"
+_USERNAME = "e2e-post-crawl-scoring-user@example.com"
 USER_ID = hashlib.sha256(_USERNAME.encode()).digest()[:16].hex()
 
 POLL_TIMEOUT_SECONDS = 60

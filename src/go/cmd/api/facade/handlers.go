@@ -16,6 +16,15 @@ var Login = authdomain.Login
 // AdminLogin is the admin-only login endpoint.
 var AdminLogin = authdomain.AdminLogin
 
+// AuthConfig reports enabled public login capabilities.
+var AuthConfig = authdomain.AuthConfig
+
+// NewOTPHandlers creates the email OTP and magic-link handlers.
+var NewOTPHandlers = authdomain.NewOTPHandlers
+
+// NewRedisOTPStore creates the Redis-backed login challenge store.
+var NewRedisOTPStore = authdomain.NewRedisOTPStore
+
 var GetIdentities = identitiesdomain.GetIdentities
 var CreateIdentity = identitiesdomain.CreateIdentity
 var DeleteIdentity = identitiesdomain.DeleteIdentity

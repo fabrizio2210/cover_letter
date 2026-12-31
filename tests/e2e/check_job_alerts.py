@@ -26,7 +26,7 @@ API_HOST = os.environ.get("API_HOST", "http://api:8080")
 REDIS_HOST = os.environ.get("REDIS_HOST", "redis")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 GLOBAL_DB_NAME = os.environ.get("DB_NAME", "cover_letter")
-USERNAME = "e2e-test-user"
+USERNAME = "e2e-test-user@example.com"
 PASSWORD = "testpassword"
 EMAIL = "alerts-e2e@example.com"
 
@@ -132,7 +132,7 @@ def login():
     last_error = None
     while time.time() < deadline:
         try:
-            status, body = api_call("POST", "/api/login", payload={"username": USERNAME, "password": PASSWORD})
+            status, body = api_call("POST", "/api/login", payload={"email": USERNAME, "password": PASSWORD})
             if status == 200 and body.get("token"):
                 return body["token"]
             last_error = (status, body)

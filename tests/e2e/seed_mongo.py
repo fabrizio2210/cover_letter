@@ -10,7 +10,7 @@ GLOBAL_DB_NAME = os.environ.get('DB_NAME', 'cover_letter')
 
 SCORER_JOB_ID = ObjectId('0000000000000000000000dd')
 
-ADMIN_USERNAME = 'e2e-test-user'
+ADMIN_USERNAME = 'e2e-test-user@example.com'
 _h = hashlib.sha256(ADMIN_USERNAME.encode()).digest()
 USER_ID = _h[:16].hex()
 

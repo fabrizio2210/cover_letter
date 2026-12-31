@@ -230,6 +230,37 @@ message EmailVerificationCodeResponse {
     bool verification_pending = 3;
 }
 
+message AuthConfigResponse {
+    bool password_login_enabled = 1;
+}
+
+message AuthOTPRequest {
+    string email = 1;
+}
+
+message AuthOTPRequestResponse {
+    int32 resend_after_seconds = 1;
+    int32 expires_in_seconds = 2;
+}
+
+message AuthOTPVerifyCodeRequest {
+    string email = 1;
+    string code = 2;
+}
+
+message AuthOTPVerifyLinkRequest {
+    string token = 1;
+}
+
+message PasswordLoginRequest {
+    string email = 1;
+    string password = 2;
+}
+
+message AuthTokenResponse {
+    string token = 1;
+}
+
 message JobAlertFilter {
     string identity_id = 1; // @gotags: bson:"identity_id,omitempty"
     string company_id = 2; // @gotags: bson:"company_id,omitempty"

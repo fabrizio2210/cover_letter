@@ -23,7 +23,7 @@ from pymongo import MongoClient
 MONGO_URI = os.environ.get('MONGO_HOST', 'mongodb://mongo:27017/')
 GLOBAL_DB_NAME = os.environ.get('DB_NAME', 'cover_letter')
 
-ADMIN_USERNAME = 'e2e-crawler-scoring-user'
+ADMIN_USERNAME = 'e2e-crawler-scoring-user@example.com'
 _h = hashlib.sha256(ADMIN_USERNAME.encode()).digest()
 USER_ID = _h[:16].hex()
 

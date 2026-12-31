@@ -162,7 +162,9 @@ SERPER_API_KEY=your_serper_dev_api_key
 
 # Authentication & Security
 ADMIN_PASSWORD=admin_secret_password
-AUTH_USERS_JSON={"user":"user_password"}
+AUTH_USERS_JSON={"owner@example.com":"user_password"}
+AUTH_ALLOWED_EMAILS=owner@example.com
+APP_BASE_URL=http://localhost:4200
 ADMIN_JWT_SECRET=super_secret_admin_jwt_signing_key_32bytes_long
 JWT_SECRET=super_secret_user_jwt_signing_key_32bytes_long
 ```
