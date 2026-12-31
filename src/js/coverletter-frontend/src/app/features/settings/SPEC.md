@@ -9,15 +9,15 @@ This file owns frontend behavior for user-scoped settings and admin global setti
   - `core/services/user-settings.service.ts` provides user settings and email-verification HTTP calls.
 - Admin settings: `admin-settings.component.ts` (and template/styles)
   - Route: `/admin/settings` (behind `adminGuard`)
-  - Dedicated admin settings service calls `/api/admin/settings/scheduler` with the admin JWT.
+  - Dedicated admin settings service calls `/api/admin/settings/scheduler` and admin crawler telemetry endpoints (`/api/admin/crawls/activity-summary`, `/api/admin/crawls/last-run/workflow-stats`, `/api/admin/crawls/workflow-cumulative-jobs`) with the admin JWT.
 
 ## Responsibilities
 
 - Render the user's account settings page at `/dashboard/settings`.
 - Let the authenticated user load, set, change, or remove an optional email address.
 - Verify the saved email address with a six-digit code sent through the API.
-- Render the admin global settings page at `/admin/settings` for viewing live crawler scheduler status and toggling global scheduled crawling.
-- Keep user settings strictly isolated from admin-only global configuration; never host admin settings inside `/dashboard/settings`.
+- Render the admin global settings and operational telemetry page at `/admin/settings` for viewing live crawler scheduler status, toggling global scheduled crawling, and inspecting global queue backlogs and per-workflow crawler discovery stats.
+- Keep user settings strictly isolated from admin-only global configuration and internal operational telemetry; never host admin settings or global queue telemetry inside `/dashboard/*`.
 
 ## Dependencies
 
@@ -73,7 +73,12 @@ The server remains authoritative. The client accepts addresses up to 254 charact
   - **Environment override warning**: when `env_override_active === true`, clearly inform the admin that `CRAWLER_SCHEDULER_ENABLED=0` overrides the saved toggle so scheduled crawls will not run until enabled in deployment configuration.
   - **Global toggle**: enables/disables `scheduled_crawl_enabled` via `PUT /api/admin/settings/scheduler` with `{ "scheduled_crawl_enabled": boolean }`. Replace local state with the server response and surface feedback through `FeedbackService`.
   - **Read-only schedule & runtime details**: configured UTC `cron` expression, `running` indicator, `heartbeat_at`, `next_tick_at`, `last_tick_at`, `active_runs`, `queued_triggers`, and `last_tick_summary` counts (enqueued, skipped by category, errors).
-  - **Refresh action** to re-fetch `GET /api/admin/settings/scheduler` on demand.
+  - **Refresh action** to re-fetch scheduler status and crawler telemetry on demand.
+- Display a **Crawler Telemetry & Queues** section (relocated from the user-facing Dashboard and Job Discovery views) backed by admin-JWT telemetry endpoints:
+  - **Global Queue Backlog & Active Workflows** (`GET /api/admin/crawls/activity-summary`): active workflows across runs and live global Redis queue depths (`crawler_trigger`, `crawler_ycombinator`, `crawler_hackernews`, `crawler_ats_job_extraction`, `crawler_levelsfyi`, `crawler_4dayweek`, `crawler_enrichment_ats`, `job_scoring`), with a `"No pending work"` state when empty.
+  - **Cumulative Discoveries by Workflow** (`GET /api/admin/crawls/workflow-cumulative-jobs`): all-time persisted counter cards for each `crawler_` workflow in stable dashboard workflow order (companies for `crawler_ycombinator`, jobs for other crawler workflows).
+  - **Last Completed Run per Workflow** (`GET /api/admin/crawls/last-run/workflow-stats`): per-`crawler_` workflow cards showing `discovered_jobs` and `discovered_companies` from each workflow's latest completed run, plus overall completion timestamp and empty state when no crawl has completed yet.
+  - Telemetry fetch failures must degrade gracefully without blocking the **Crawler Scheduler** card or toggle.
 
 ## Out Of Scope
 

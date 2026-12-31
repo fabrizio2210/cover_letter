@@ -48,10 +48,11 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 ## 4. Features and Modules
 
 - **Auth**: Email-first OTP & magic-link user login at `/login` and `/login/verify` (with a collapsed 6-digit code fallback and an optional email/password fallback shown only when enabled by `GET /api/auth/config`), plus separate admin password login at `/admin/login` using distinct JWT scopes. Successful user login redirects to `/dashboard`; successful admin login redirects to `/admin/settings`; non-admin visitors are redirected away by `adminGuard`.
-- **Identities**: CRUD for user profiles, including role keywords, optional per-identity `scheduled_crawl_enabled` override, and scoring preferences.
-- **Job Discovery**: Trigger and monitor crawl runs; browse discovered jobs.
-- **Scoring**: View preference-based scores for jobs; trigger re-scoring.
-- **Settings**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states; plus admin-only global settings at `/admin/settings` (`global_settings` scope, behind `adminGuard`) for viewing live crawler scheduler status and toggling global scheduled crawling.
+- **Home (Dashboard)** (`/dashboard`): Simplified, user-focused landing experience with a state-aware Getting Started checklist, plain-English user-scoped search status, 3 summary cards (**Job Profiles**, **Jobs Analyzed**, **Top Matches**), and clickable **Top Matches** cards linking straight to the selected job in Job Discovery. Internal crawler workflow counters and global queue depths are excluded from `/dashboard`.
+- **Onboarding & Guided Tour**: First-login **Welcome Modal** + 4-step cross-route **Spotlight Tour** (**Job Profiles** → **New Profile** → **Job Discovery** → **Find Jobs**), persisted per user (`JWT sub`) in `localStorage` and replayable on demand via the **Guided Tour** control in the app shell.
+- **Job Profiles** (`/dashboard/identities`): CRUD for user `Identity` profiles with softened copy, friendly Profile Name (auto-slugified for the API), target roles, optional per-profile **Automatic job search** toggle (`scheduled_crawl_enabled`), and weighted AI scoring preferences (including optional quick-add starter preferences during creation).
+- **Job Discovery** (`/dashboard/job-discovery`): Trigger (**Find Jobs**) and monitor user-scoped job searches; browse AI-scored jobs, filter matches, re-score jobs, and manage scheduled email alerts. Internal global queue backlogs and non-functional placeholder controls are excluded.
+- **Settings & Admin**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states; plus admin-only global settings and operational telemetry at `/admin/settings` (`global_settings` scope + admin telemetry endpoints, behind `adminGuard`) for viewing live crawler scheduler status, toggling global scheduled crawling, and inspecting global queue backlogs and per-workflow discovery metrics.
 
 ### 4.1 Score Display Contract
 
@@ -62,6 +63,21 @@ For Job Discovery score rendering (cards, ranked list rows, and selected-job det
 - for each scored job card, show every per-preference entry from `preference_scores` as the pair `preference_key` + `score` (`0..5` when `score_available=true`, otherwise N/A);
 - do not render `preference_guidance` or `preference_weight` in job cards;
 - treat per-preference score entries as first-class explanation for ranking outcomes.
+
+### 4.2 External-User Terminology Contract
+
+Internal routes, TypeScript models, and API paths keep their existing technical names (`identities`, `crawls`, `dashboard`), while visible UI copy uses approachable language for external users:
+
+| Internal / Technical Term | User-Facing UI Copy |
+|---|---|
+| Dashboard | Home |
+| Identities / Curated Personas | Job Profiles |
+| Identity slug | Profile Name *(auto-slugified behind the scenes)* |
+| Start Crawl / Trigger Crawl | Find Jobs *(active: Finding Jobs…)* |
+| Scheduled crawls | Automatic job search |
+| Re-Rank Visible / Queue Score | Re-score Jobs / Re-score |
+| Total Jobs Scraped | Jobs Analyzed |
+| Top AI-Scored Jobs | Top Matches |
 
 ---
 

@@ -155,35 +155,53 @@ The frontend is branded **"The Curator"** (subtitle: "AI Job Strategist"). It is
 
 ### Navigation structure
 
-Three primary routes are accessible from the persistent sidebar, plus a Settings route reachable via the sidebar footer link:
+Three primary routes are accessible from the persistent sidebar, plus Settings, a Guided Tour replay action, and Logout in the sidebar footer:
 
 | Sidebar label | Route | Purpose |
 |---|---|---|
-| Dashboard | `/dashboard` | Overview stats and top-scored job feed |
-| Job Discovery | `/dashboard/job-discovery` | Ranked job feed, filter bar, crawler-status widget, per-identity discovery settings |
-| Identities | `/dashboard/identities` | Bento-grid identity cards with discovery-scope tags, quick stats, and preference weight bars; global curator preferences |
-| Settings | `/dashboard/settings` | User-specific settings management |
+| Home | `/dashboard` | User-focused landing hub: Getting Started checklist, plain-English search status, summary cards, and clickable Top Matches |
+| Job Discovery | `/dashboard/job-discovery` | Ranked job feed, filters, profile-scoped search status, manual **Find Jobs** trigger, and job alerts |
+| Job Profiles | `/dashboard/identities` | Job Profile cards for defining target roles, automatic job search opt-in, and weighted AI scoring preferences |
+| Settings | `/dashboard/settings` | User-specific settings management (saved email and verification) |
 
-Default redirect: `/dashboard` renders the overview directly.
+Default redirect: `/dashboard` renders the Home view directly. The top app bar displays the current page title and a **Guided Tour** replay button, without non-functional placeholder controls.
+
+### External-user terminology
+
+While internal API routes, database collections, and models retain `Identity` and `crawl` naming, user-facing UI labels are softened for external users:
+- `Dashboard` → **Home**
+- `Identities` / `Curated Personas` → **Job Profiles** (with friendly **Profile Name**, auto-slugified behind the scenes)
+- `Start Crawl` → **Find Jobs** (`Finding Jobs…` while active)
+- `Scheduled crawls` → **Automatic job search**
+- `Re-Rank Visible` / `Queue Score` → **Re-score Jobs** / **Re-score**
+- `Total Jobs Scraped` → **Jobs Analyzed**
+- `Top AI-Scored Jobs` → **Top Matches**
+
+### First-login onboarding
+
+On a user's first login (tracked per user in browser `localStorage`), the frontend guides them through the core loop (**Create a Job Profile → Find Jobs → Review AI-scored matches**):
+1. **Welcome Modal**: brief 2-step overview with **Start Quick Tour** and **Skip for now**.
+2. **4-Step Interactive Spotlight Tour**: dimmed backdrop highlighting targets across routes (**Job Profiles** nav → **New Profile** button → **Job Discovery** nav → **Find Jobs** button), replayable anytime via the **Guided Tour** button.
+3. **State-Aware Getting Started Checklist** on **Home**: tracks real completion state (1. Create a Job Profile with at least one role, 2. Run first job search, 3. Optional job alert) and auto-collapses once core steps are complete or dismissed.
 
 ### Implemented capabilities
-- authenticated dashboard access with stats overview and top-scored job cards;
-- CRUD management for companies (via Job discovery tab) and identities;
+- authenticated Home experience with onboarding checklist, user-scoped search status, summary stats, and clickable Top Matches cards;
+- first-login Welcome modal, 4-step cross-route Spotlight Tour, and Guided Tour replay;
+- CRUD management for Job Profiles (roles, automatic search toggle, weighted preferences) and companies;
 - user account settings at `/dashboard/settings` for storing, changing, and removing an optional email address in `user_settings`, plus six-digit OTP email verification delivered through the Redis email queue and SMTP emailer;
 - feedback toasts for asynchronous operations;
 - scheduled job alerts created from Job Discovery filters and managed from the Job Discovery page, with verified-email delivery, daily/weekly digests, and new/retired job reporting;
+- admin-only global scheduler management and crawler telemetry at `/admin/settings`;
 - dedicated logout action in the sidebar footer that clears the stored JWT and returns the user to `/login`.
 
-### Target features (UX-specified, not yet built)
-- Email OTP & magic-link login flow on `/login` and `/login/verify` (allow-listed emails, one-click magic link, collapsed manual 6-digit code fallback, and optional email/password fallback for development and emergencies);
-- Job Discovery page: ranked feed, filter chips, Re-Rank trigger, identity selector, manual crawl trigger, crawler-status widget with progress bar and live phase updates, per-identity discovery settings panel; score widgets show both `weighted_score` and per-preference `preference_scores` breakdown; company details and open positions are shown when a job is selected;
-- Identity preference editing: weight bars per preference, "Add Preference" action, Global Curator Preferences section (writing tone, discovery interval, AI creativity);
-- Dashboard overview with stat cards (Total Jobs Scraped, Top AI-Scored Jobs), scrollable Top Scored Opportunities feed, live crawler progress for the currently active identity run, and a last-completed-run workflow stats widget that shows discovered jobs and discovered companies for each `crawler_` workflow.
+### Admin crawler telemetry (`/admin/settings`)
 
-Dashboard workflow-visibility rules:
+Internal operational telemetry (global Redis queue backlog, cumulative discoveries by workflow, and last-completed-run workflow stats) is hosted exclusively in Admin Settings (`/admin/settings`) rather than the user-facing Home or Job Discovery views.
+
+Workflow-visibility rules:
 - The workflow stats widget shows the last completed result for each workflow independently; each workflow card reflects its own most recent completion regardless of which parent run it belonged to.
 - Only `crawler_` workflows are included in this widget; `enrichment_` workflows are excluded.
-- For each included workflow, the dashboard shows:
+- For each included workflow, Admin Settings shows:
 	- `discovered_jobs`
 	- `discovered_companies`
 - `discovered_*` values represent persisted results only (`inserted + updated`), not raw pre-filter discovery candidates.

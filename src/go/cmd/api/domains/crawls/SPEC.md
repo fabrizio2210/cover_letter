@@ -6,7 +6,7 @@ This file is the authoritative reference for crawl/scoring progress handlers und
 
 ## Scope
 
-Owned endpoints:
+Owned endpoints (user JWT via `JWT_SECRET`):
 - POST /api/crawls
 - GET /api/crawls/active
 - GET /api/crawls/activity-summary
@@ -15,6 +15,11 @@ Owned endpoints:
 - GET /api/crawls/stream
 - GET /api/scoring/active
 - GET /api/scoring/stream
+
+Owned admin telemetry endpoints (admin JWT via `ADMIN_JWT_SECRET`, `role == "admin"`):
+- GET /api/admin/crawls/activity-summary
+- GET /api/admin/crawls/last-run/workflow-stats
+- GET /api/admin/crawls/workflow-cumulative-jobs
 
 ## HTTP Contract
 
@@ -101,6 +106,16 @@ Response `200`: global cumulative discovered-job counters by crawler workflow.
 Rules:
 - Counters are global and persisted.
 - Stable workflow order matches dashboard order.
+
+### Admin Telemetry Endpoints (`GET /api/admin/crawls/*`)
+
+Require a valid admin JWT (`ADMIN_JWT_SECRET`, `role == "admin"`). Missing or non-admin tokens return `401`/`403`.
+
+- `GET /api/admin/crawls/activity-summary`: returns global Redis queue depths and currently active workflows across runs (same response shape as `GET /api/crawls/activity-summary`, without requiring a per-user JWT).
+- `GET /api/admin/crawls/last-run/workflow-stats`: returns the latest completed `crawler_` workflow stats (same response shape and ordering as `GET /api/crawls/last-run/workflow-stats`).
+- `GET /api/admin/crawls/workflow-cumulative-jobs`: returns global cumulative persisted discovery counters by `crawler_` workflow (same response shape and ordering as `GET /api/crawls/workflow-cumulative-jobs`).
+
+These endpoints power the **Crawler Telemetry & Queues** section in Admin Settings (`/admin/settings`), allowing operational visibility to remain strictly under admin scope while user-facing views stay free of internal queue/workflow telemetry.
 
 ### GET /api/crawls/stream
 
