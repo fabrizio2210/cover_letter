@@ -12,3 +12,6 @@ checkpoints/
 eval-results/
 src/python/ai_scorer/training/data/proposed/job-pool*.json
 src/python/ai_scorer/training/data/proposed/job-pool-reconciliation.md
+
+# Go worker build artifact
+src/go/cmd/alerter/alerter
