@@ -17,6 +17,8 @@ export const routes: Routes = [
     { path: 'admin/login', component: AdminLoginComponent },
     { path: 'admin/settings', component: AdminSettingsComponent, canActivate: [adminGuard] },
     { path: 'settings', redirectTo: '/dashboard/settings', pathMatch: 'full' },
+    { path: 'job-discovery', redirectTo: '/dashboard/job-discovery', pathMatch: 'full' },
+    { path: 'identities', redirectTo: '/dashboard/identities', pathMatch: 'full' },
 
     // Dashboard acts as a shell with sidebar nav and router-outlet for child pages
     {
@@ -32,5 +34,6 @@ export const routes: Routes = [
     },
 
     // Keep top-level redirect to the login page by default
-    { path: '', redirectTo: '/login', pathMatch: 'full' }
+    { path: '', redirectTo: '/login', pathMatch: 'full' },
+    { path: '**', redirectTo: '/dashboard' }
 ];
