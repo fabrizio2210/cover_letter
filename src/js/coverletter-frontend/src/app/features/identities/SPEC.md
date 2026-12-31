@@ -23,7 +23,7 @@ This file owns frontend behavior for Job Profile (`Identity`) management and AI 
   - Label the per-profile `scheduled_crawl_enabled` toggle as **Automatic job search** (*"Automatically check for new matching jobs on a schedule."*).
 - **No placeholder stats**: Remove the hardcoded `Matches: —` and `Affinity: —` placeholder quick-stats block from profile cards.
 - **Streamlined New Job Profile modal**:
-  - Prompt for a friendly **Profile Name** (required; displayed as the card title/name and auto-slugified behind the scenes for the API `identity` slug field), **Target Roles** (comma-separated, required/encouraged), and an optional short bio/focus (`description`).
+  - Prompt for a friendly **Profile Name** (required; displayed as the card title/name and auto-slugified behind the scenes for the API `identity` slug field) and **Target Roles** (comma-separated, required/encouraged).
   - Provide optional clickable **Quick-add AI preferences** starter chips (e.g., *Remote work*, *Tech stack*, *Salary / Company stage*) right inside the creation modal so first-time users can understand how `key` + `guidance` + weight work and save initial preferences in one pass without needing an immediate second edit step.
   - When quick-add preferences are included at creation time, persist them via `PUT /api/identities/:id/preferences` immediately after `POST /api/identities` succeeds.
 - **Onboarding integration**:

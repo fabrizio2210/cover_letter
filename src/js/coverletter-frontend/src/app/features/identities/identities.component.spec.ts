@@ -41,7 +41,6 @@ describe('IdentitiesComponent (Job Profiles)', () => {
         id: 'identity-1',
         identity: 'backend-engineer',
         name: 'Backend Engineer',
-        description: 'Platform and APIs',
         roles: ['Backend Engineer'],
         preferences: [{ key: 'remote_work', guidance: 'Remote work', weight: 4, enabled: true }],
       },
@@ -73,10 +72,10 @@ describe('IdentitiesComponent (Job Profiles)', () => {
     expect(modalText).toContain('New Job Profile');
     expect(modalText).toContain('Profile Name');
     expect(modalText).toContain('Quick-add AI preferences');
+    expect(modalText).not.toContain('Short bio / focus');
 
     component.newName = 'Senior Backend Engineer';
     component.newRolesInput = 'backend engineer, golang developer';
-    component.newDescription = 'Platform focused';
     component.toggleQuickAddPreference('remote-work');
     component.toggleQuickAddPreference('tech-stack');
     component.setQuickAddWeight('remote-work', 5);
@@ -89,7 +88,6 @@ describe('IdentitiesComponent (Job Profiles)', () => {
     expect(createRequest.request.body).toEqual({
       identity: 'senior-backend-engineer',
       name: 'Senior Backend Engineer',
-      description: 'Platform focused',
       roles: ['backend engineer', 'golang developer'],
     });
     createRequest.flush({ id: 'created-1', identity: 'senior-backend-engineer', name: 'Senior Backend Engineer' });

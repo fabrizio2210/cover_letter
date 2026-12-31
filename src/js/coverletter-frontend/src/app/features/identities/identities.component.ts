@@ -64,14 +64,12 @@ export class IdentitiesComponent implements OnInit {
   // Per-card edit state
   editCardIndex: number | null = null;
   editName = '';
-  editDescription = '';
   editRoles: string[] = [];
   editPreferences: IdentityPreference[] = [];
 
   // Create modal state
   showCreateModal = false;
   newName = '';
-  newDescription = '';
   newRolesInput = '';
   readonly quickAddPreferenceOptions = QUICK_ADD_PREFERENCES;
   selectedQuickAddIds = new Set<string>();
@@ -147,7 +145,6 @@ export class IdentitiesComponent implements OnInit {
 
   openCreateModal(): void {
     this.newName = '';
-    this.newDescription = '';
     this.newRolesInput = '';
     this.selectedQuickAddIds = new Set<string>();
     this.quickAddWeights = {};
@@ -222,7 +219,6 @@ export class IdentitiesComponent implements OnInit {
       identity: slug,
       name: profileName,
     };
-    if (this.newDescription.trim()) payload['description'] = this.newDescription.trim();
     if (roles.length > 0) payload['roles'] = roles;
 
     const quickPreferences = this.selectedQuickAddPreferences;
@@ -264,7 +260,6 @@ export class IdentitiesComponent implements OnInit {
     this.editCardIndex = i;
     const id = this.identities[i];
     this.editName = id.name || '';
-    this.editDescription = id.description || '';
     this.editRoles = this.normalizeRoles(id.roles);
     if (this.editRoles.length === 0) this.editRoles = [''];
     this.editPreferences = (id.preferences || []).map(p => ({ ...p }));
@@ -279,9 +274,6 @@ export class IdentitiesComponent implements OnInit {
 
     if (this.editName.trim() !== (identity.name || '').trim()) {
       ops.push(lastValueFrom(this.http.put(`/api/identities/${identity.id}/name`, { name: this.editName.trim() })));
-    }
-    if (this.editDescription.trim() !== (identity.description || '').trim()) {
-      ops.push(lastValueFrom(this.http.put(`/api/identities/${identity.id}/description`, { description: this.editDescription.trim() })));
     }
 
     const nextRoles = this.normalizeRoles(this.editRoles);

@@ -47,7 +47,6 @@
           </div>
           <div>
             <h4 class="card-title">{{ displayName(identity) }}</h4>
-            <p class="card-subtitle" *ngIf="identity.description">{{ identity.description }}</p>
           </div>
         </div>
         <div class="card-actions">
@@ -76,7 +75,6 @@
           <div class="edit-row">
             <input [(ngModel)]="editName" type="text" placeholder="Profile Name" class="field-input" />
           </div>
-          <textarea [(ngModel)]="editDescription" placeholder="Short bio or focus" rows="2" class="field-input full-width"></textarea>
         </div>
       </div>
 
@@ -248,10 +246,6 @@
           class="field-input full-width"
         />
         <p class="form-hint">These roles tell us which jobs to search for.</p>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Short bio / focus <span class="hint">(optional)</span></label>
-        <textarea [(ngModel)]="newDescription" rows="2" placeholder="A short note about what you're looking for" class="field-input full-width"></textarea>
       </div>
       <div class="form-group">
         <label class="form-label">Quick-add AI preferences <span class="hint">(optional)</span></label>
