@@ -504,7 +504,7 @@ services:
     command:
       - /bin/sh
       - -c
-      - export ADMIN_PASSWORD="$$(cat /run/secrets/COVERLETTER_ADMIN_PASSWORD)" && export AUTH_USERS_JSON="$$(cat /run/secrets/COVERLETTER_AUTH_USERS_JSON)" && export ADMIN_JWT_SECRET="$$(cat /run/secrets/COVERLETTER_ADMIN_JWT_SECRET)" && export JWT_SECRET="$$(cat /run/secrets/COVERLETTER_JWT_SECRET)" && exec ./api
+      - export ADMIN_PASSWORD="$$(cat /run/secrets/COVERLETTER_ADMIN_PASSWORD)" && export AUTH_USERS_JSON="$$(cat /run/secrets/COVERLETTER_AUTH_USERS_JSON)" && export AUTH_ALLOWED_EMAILS="$$(cat /run/secrets/COVERLETTER_AUTH_ALLOWED_EMAILS)" && export ADMIN_JWT_SECRET="$$(cat /run/secrets/COVERLETTER_ADMIN_JWT_SECRET)" && export JWT_SECRET="$$(cat /run/secrets/COVERLETTER_JWT_SECRET)" && exec ./api
     environment:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
@@ -523,11 +523,11 @@ services:
       ALERT_WEEKLY_DAY_UTC: "1"
       TOP_JOBS_LIMIT: "100"
       JOB_UPDATE_CHANNEL_NAME: job_update_channel
-      AUTH_ALLOWED_EMAILS: "${AUTH_ALLOWED_EMAILS:-}"
       APP_BASE_URL: "${APP_BASE_URL:-https://coverletter.no-ip.dynu.net}"
     secrets:
       - COVERLETTER_ADMIN_PASSWORD
       - COVERLETTER_AUTH_USERS_JSON
+      - COVERLETTER_AUTH_ALLOWED_EMAILS
       - COVERLETTER_ADMIN_JWT_SECRET
       - COVERLETTER_JWT_SECRET
     deploy:
@@ -621,6 +621,8 @@ secrets:
   COVERLETTER_ADMIN_PASSWORD:
     external: true
   COVERLETTER_AUTH_USERS_JSON:
+    external: true
+  COVERLETTER_AUTH_ALLOWED_EMAILS:
     external: true
   COVERLETTER_ADMIN_JWT_SECRET:
     external: true
