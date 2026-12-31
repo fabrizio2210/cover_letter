@@ -31,12 +31,16 @@ Request:
 ```
 
 Behavior:
-- Enqueue crawl request onto `crawler_trigger_queue`.
-- Generate `run_id` before enqueueing.
-- Include authenticated `user_id` (`JWT sub`) in queue payload.
-- Return `409` if an active blocking crawl already exists for the same `identity_id`.
-- Blocking scope for this conflict check includes parent lifecycle snapshots (`queued`, `finalizing`) and active workflow snapshots with `workflow_id` prefix `crawler_`.
-- Active `enrichment_` workflow snapshots are background work and do not block manual crawl trigger requests.
+- Validate that the target identity exists and has a non-empty `roles` list (otherwise return `400`).
+- Check active-crawl conflict against shared Redis active-run state (`coverletter:crawler:active_identity:<identity_id>`) and `crawlHub` blocking snapshots.
+  - Blocking scope for this conflict check includes parent lifecycle snapshots (`queued`, `finalizing`) and active workflow snapshots with `workflow_id` prefix `crawler_`.
+  - Active `enrichment_` workflow snapshots are background work and do not block manual crawl trigger requests.
+  - Return `409` if an active blocking crawl already exists for the same `identity_id`.
+- Generate `run_id` before enqueueing and include authenticated `user_id` (`JWT sub`) and `trigger_source = "manual"` in the `CrawlTriggerQueuePayload`.
+- Enqueue onto `crawler_trigger_queue` (Redis Sorted Set `ZSET` + companion `<queue>:meta` hash) using an atomic Lua script with manual-tier score `now_ms` (lower than scheduled-tier scores `1_000_000_000_000_000 + now_ms`, so manual triggers always jump ahead of queued scheduled triggers):
+  - If `(user_id, identity_id)` is not queued: add to ZSET and `:meta`, publish initial `queued` snapshot, and return `202`.
+  - If `(user_id, identity_id)` is already queued in the scheduled tier (`score >= 1_000_000_000_000_000`): atomically promote its ZSET score to `now_ms` and mark `trigger_source = "manual"` without creating a duplicate entry, and return `202` with the existing `run_id`.
+  - If `(user_id, identity_id)` is already queued in the manual tier: return `409` with the existing queued `run_id` and `status = "queued"`.
 
 Response `202`:
 
@@ -77,7 +81,7 @@ Query params:
 - `identity_id` optional: filters active workflows to the selected identity.
 
 Rules:
-- Queue-depth values are global Redis results, not identity-scoped: `ZCARD` for the `job_scoring_queue` sorted set and `LLEN` for all list-based queues.
+- Queue-depth values are global Redis results, not identity-scoped: `ZCARD` for sorted-set queues (`crawler_trigger_queue` and `job_scoring_queue`) and `LLEN` for all list-based queues.
 - Active workflows include `queued` and `running` states.
 
 ### GET /api/crawls/last-run/workflow-stats
@@ -128,28 +132,45 @@ Rules:
 
 Env var: `CRAWLER_TRIGGER_QUEUE_NAME` (default `crawler_trigger_queue`)
 
-Consumer: Python `web_crawler` service.
+Data structure: Redis **Sorted Set (`ZSET`)** paired with companion Redis **Hash** `<CRAWLER_TRIGGER_QUEUE_NAME>:meta`.
+
+Consumer: Python `web_crawler/dispatcher` service (enforces `CRAWLER_MAX_CONCURRENT_RUNS`, default `1`).
 
 Produced by:
-- `POST /api/crawls`
-- `web_crawler/scheduler` periodic trigger service
+- `POST /api/crawls` (manual priority tier)
+- `web_crawler/scheduler` periodic trigger service (scheduled priority tier)
 
-Payload:
+ZSET member (deduplication key, canonical compact sorted-key JSON with no whitespace):
+
+```json
+{"identity_id":"<identity hex object id>","user_id":"<jwt sub>"}
+```
+
+ZSET score (priority-tiered Unix timestamp in milliseconds):
+- Manual triggers (`POST /api/crawls`): `now_ms`
+- Scheduled triggers (`scheduler`): `1_000_000_000_000_000 + now_ms` (`SCHEDULED_SCORE_OFFSET_MS = 10^15`)
+
+Companion metadata hash (`<CRAWLER_TRIGGER_QUEUE_NAME>:meta`, field = canonical ZSET member string, value = serialized `CrawlTriggerQueuePayload`):
 
 ```json
 {
 	"user_id": "<jwt sub>",
-	"run_id": "<server-generated crawl run id>",
+	"run_id": "<server- or scheduler-generated crawl run id>",
 	"identity_id": "<identity hex object id>",
-	"requested_at": { "seconds": 1711234567, "nanos": 0 }
+	"requested_at": { "seconds": 1711234567, "nanos": 0 },
+	"trigger_source": "manual"
 }
 ```
 
 Rules:
 - Missing `user_id`, `run_id`, or `identity_id` causes rejection.
-- Active duplicate run for same identity should emit terminal `rejected` progress with reason `already_running`.
+- Deduplication is enforced per `(user_id, identity_id)` via ZSET membership; at most one pending trigger per identity exists in the queue at a time.
+- Manual triggers jump ahead of queued scheduled triggers while FIFO ordering is preserved within each tier.
+- Queue depth reporting uses `ZCARD` on `CRAWLER_TRIGGER_QUEUE_NAME`.
+- Shared active-crawl state is stored in Redis (`coverletter:crawler:active_runs`, `coverletter:crawler:active_identity:<identity_id>`, and `coverletter:crawler:active_run:<run_id>:workflows`) and checked by API, scheduler, and dispatcher.
+- Active duplicate run for same identity emits terminal `rejected` progress with reason `already_running`.
 - Worker must derive per-user DB access from `user_id` and must not accept alternate user-controlled DB names.
-- All producers must publish the same payload shape; scheduler-triggered messages are contract-equivalent to API-triggered messages.
+- All producers must publish the same `CrawlTriggerQueuePayload` shape (defined in `common.proto`); `trigger_source` is `"manual"` or `"scheduled"`.
 
 ### Channel: `crawler_progress_channel`
 

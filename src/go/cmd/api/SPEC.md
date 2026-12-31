@@ -66,7 +66,8 @@ Per-user collections:
 | `REDIS_HOST` | `localhost` | No | Redis clients in handlers |
 | `REDIS_PORT` | `6379` | No | Redis clients in handlers |
 | `REDIS_SENTINELS` / `REDIS_MASTER_NAME` | *(none)* | No | Sentinel-backed Redis client in production |
-| `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Crawls domain |
+| `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Crawls domain (deduplicated priority Redis sorted set + `:meta` hash) |
+| `CRAWLER_SCHEDULER_STATUS_KEY` | `coverletter:crawler:scheduler:status` | No | Settings domain admin scheduler live status read |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Crawls domain SSE relay |
 | `SCORING_PROGRESS_CHANNEL_NAME` | `scoring_progress_channel` | No | Crawls domain SSE relay |
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
@@ -101,6 +102,7 @@ Queue contract rule:
 - Async queue payloads that are user-scoped must include `user_id` and workers must derive per-user DB name from that field.
 - No user-controlled field may override per-user DB derivation from authenticated identity.
 - Scoring payloads for `job_scoring_queue` must include `identity_id`.
+- `crawler_trigger_queue` is a deduplicated priority Redis sorted set (`ZSET`) paired with `<queue>:meta` hash: member is canonical compact sorted-key JSON `{"identity_id":"...","user_id":"..."}`, manual triggers use score `now_ms` and scheduled triggers use `1_000_000_000_000_000 + now_ms` so manual triggers jump ahead of queued scheduled triggers; queue depth uses `ZCARD`.
 - `job_scoring_queue` is a Redis sorted set, not a list. Producers canonicalize the payload to compact sorted-key JSON and enqueue with `ZADD NX` using the enqueue timestamp in Unix milliseconds as score; consumers pop with `BZPOPMIN`; queue depth uses `ZCARD`.
 - Identical scoring messages already waiting in the sorted set are deduplicated by `ZADD NX` and do not change queue order. Duplicates are eligible again after being popped.
 - The SMTP emailer queue is transport-only and does not access per-user databases; its generic envelope contract is defined in `../emailer/SPEC.md`.
@@ -148,7 +150,7 @@ Full login contract lives in `domains/auth/SPEC.md`.
 - Identities endpoints: `domains/identities/SPEC.md`
 - Job and scoring endpoints: `domains/jobs/SPEC.md`
 - Crawl and progress endpoints: `domains/crawls/SPEC.md`
-- User settings endpoints: `domains/settings/SPEC.md`
+- User and admin settings endpoints: `domains/settings/SPEC.md`
 - Job alerts endpoints: `domains/alerts/SPEC.md`
 
 ### Queues and Streams
@@ -157,7 +159,7 @@ Full login contract lives in `domains/auth/SPEC.md`.
 - `job_scoring_queue` (Redis sorted set): `domains/jobs/SPEC.md`
 - `enrichment_retiring_jobs_queue`: `domains/jobs/SPEC.md` and `../alerter/SPEC.md`
 - `job_update_channel`: `domains/jobs/SPEC.md`
-- `crawler_trigger_queue`: `domains/crawls/SPEC.md`
+- `crawler_trigger_queue` (deduplicated priority Redis sorted set + `:meta` hash): `domains/crawls/SPEC.md`
 - `crawler_progress_channel`: `domains/crawls/SPEC.md`
 - `scoring_progress_channel`: `domains/crawls/SPEC.md`
 

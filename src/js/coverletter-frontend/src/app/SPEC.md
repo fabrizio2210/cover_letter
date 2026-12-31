@@ -47,11 +47,11 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 
 ## 4. Features and Modules
 
-- **Auth**: User login and admin login using JWT; user and admin tokens are distinct. Successful admin login redirects to `/dashboard`; non-admin visitors are redirected away by `adminGuard`.
-- **Identities**: CRUD for user profiles, including role keywords and scoring preferences.
+- **Auth**: User login and admin login using JWT; user and admin tokens are distinct. Successful admin login redirects to `/admin/settings`; non-admin visitors are redirected away by `adminGuard`.
+- **Identities**: CRUD for user profiles, including role keywords, optional per-identity `scheduled_crawl_enabled` override, and scoring preferences.
 - **Job Discovery**: Trigger and monitor crawl runs; browse discovered jobs.
 - **Scoring**: View preference-based scores for jobs; trigger re-scoring.
-- **Settings**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states.
+- **Settings**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states; plus admin-only global settings at `/admin/settings` (`global_settings` scope, behind `adminGuard`) for viewing live crawler scheduler status and toggling global scheduled crawling.
 
 ### 4.1 Score Display Contract
 

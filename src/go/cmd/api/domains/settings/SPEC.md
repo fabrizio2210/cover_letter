@@ -1,17 +1,21 @@
 # Settings Domain Specification
 
-This file is the authoritative reference for user-scoped settings and email-verification handlers under this domain slice.
+This file is the authoritative reference for user-scoped settings, email-verification, and admin global settings handlers under this domain slice.
 
 > Parent index: ../../SPEC.md
 
 ## Scope
 
-Owned endpoints:
+Owned user endpoints (require user JWT via `JWT_SECRET`):
 - GET /api/settings
 - PUT /api/settings/email
 - DELETE /api/settings/email
 - POST /api/settings/email/verification-code
 - POST /api/settings/email/verify
+
+Owned admin endpoints (require admin JWT via `ADMIN_JWT_SECRET`, `role == "admin"`):
+- GET /api/admin/settings/scheduler
+- PUT /api/admin/settings/scheduler
 
 Email-based login, cross-user email uniqueness, and job-notification producers are out of scope.
 
@@ -225,9 +229,110 @@ Producer envelope fields:
 
 The API sets no `user_id` because the emailer is transport-only. Delivery is at-least-once and asynchronous: duplicate messages are possible, and queue delay consumes part of the code TTL. The API returns `202` after enqueue and exposes no delivery receipt.
 
+## Admin Settings — Crawler Scheduler
+
+Admin-scoped global configuration is strictly isolated from per-user `user_settings`. All `/api/admin/settings/*` endpoints require a valid admin JWT verified with `ADMIN_JWT_SECRET` and `role == "admin"` (missing/invalid admin token returns `401`/`403`).
+
+### Storage Contract
+
+Global database: `cover_letter_global` (configured `DB_NAME`)
+
+Collection: `global_settings`
+
+Singleton document (`_id: "crawler_scheduler"`):
+
+```json
+{
+  "_id": "crawler_scheduler",
+  "scheduled_crawl_enabled": true,
+  "updated_at": { "seconds": 1798626600, "nanos": 0 }
+}
+```
+
+- A missing document or missing `scheduled_crawl_enabled` field defaults to `scheduled_crawl_enabled: true` and is not created by `GET`.
+- Cron cadence (`CRAWLER_SCHEDULER_CRON`) is environment-driven and read-only in this API; admin settings only toggle `scheduled_crawl_enabled`.
+- Precedence rule: when the scheduler container runs with `CRAWLER_SCHEDULER_ENABLED=0`, the environment kill-switch overrides any saved admin setting. Saving `scheduled_crawl_enabled: true` persists the admin preference in MongoDB while the response surfaces `env_override_active: true` and `effective_enabled: false`.
+
+### Live Status Integration (Redis)
+
+`GET /api/admin/settings/scheduler` and `PUT /api/admin/settings/scheduler` enrich the persisted MongoDB setting with live operational state read from Redis:
+
+- `CRAWLER_SCHEDULER_STATUS_KEY` (default `coverletter:crawler:scheduler:status`): JSON heartbeat/status written by `web_crawler/scheduler` with TTL `3 * heartbeat_interval`. If missing/expired, `scheduler_online` is `false` and heartbeat-derived fields (`env_enabled`, `cron`, `running`, `heartbeat_at`, `next_tick_at`, `last_tick_at`, `last_tick_summary`) are `null` (and `effective_enabled` is `false`).
+- `CRAWLER_TRIGGER_QUEUE_NAME` (`ZCARD`): reported as `queued_triggers`.
+- `coverletter:crawler:active_runs` (`HLEN` / active non-expired count): reported as `active_runs`.
+
+If Redis is unavailable, `GET` still returns the persisted `scheduled_crawl_enabled` and `updated_at` with `scheduler_online: false`, `effective_enabled: false`, and `null` live fields (logging the Redis error rather than failing the admin read).
+
+### Model Contract
+
+Canonical wire messages in `common.proto`:
+- `UpdateCrawlerSchedulerSettingsRequest` — `{ "scheduled_crawl_enabled": bool }`
+- `CrawlerSchedulerTickSummary` — tick count breakdown (`status`, `scanned_databases`, `scanned_identities`, `enqueued`, `skipped_disabled`, `skipped_no_roles`, `skipped_already_running`, `skipped_already_queued`, `skipped_invalid`, `errors`)
+- `CrawlerSchedulerStatusResponse` — combined admin setting and live status payload
+
+### HTTP Contract
+
+#### GET /api/admin/settings/scheduler
+
+Returns the saved global admin setting merged with live Redis scheduler status.
+
+Response `200`:
+
+```json
+{
+  "scheduled_crawl_enabled": true,
+  "env_enabled": true,
+  "effective_enabled": true,
+  "env_override_active": false,
+  "scheduler_online": true,
+  "cron": "0 */6 * * *",
+  "running": false,
+  "heartbeat_at": { "seconds": 1711234567, "nanos": 0 },
+  "next_tick_at": { "seconds": 1711245600, "nanos": 0 },
+  "last_tick_at": { "seconds": 1711224000, "nanos": 0 },
+  "last_tick_summary": {
+    "status": "completed",
+    "scanned_databases": 3,
+    "scanned_identities": 7,
+    "enqueued": 4,
+    "skipped_disabled": 1,
+    "skipped_no_roles": 1,
+    "skipped_already_running": 1,
+    "skipped_already_queued": 0,
+    "skipped_invalid": 0,
+    "errors": 0
+  },
+  "queued_triggers": 0,
+  "active_runs": 1,
+  "updated_at": { "seconds": 1711200000, "nanos": 0 }
+}
+```
+
+Field derivation rules:
+- `scheduled_crawl_enabled`: persisted admin boolean (`true` if document absent).
+- `env_enabled`: boolean from Redis status key, or `null` when `scheduler_online` is `false`.
+- `env_override_active`: `true` when `env_enabled == false`, otherwise `false`.
+- `effective_enabled`: `true` only when `scheduler_online == true && env_enabled == true && scheduled_crawl_enabled == true`.
+
+#### PUT /api/admin/settings/scheduler
+
+Request:
+
+```json
+{ "scheduled_crawl_enabled": false }
+```
+
+Upserts `_id: "crawler_scheduler"` in `cover_letter_global.global_settings` with `scheduled_crawl_enabled` and `updated_at`, then returns the full `GET /api/admin/settings/scheduler` response shape (`200`).
+
+Errors:
+- `400` malformed JSON or missing boolean `scheduled_crawl_enabled`.
+- `401`/`403` missing or non-admin JWT.
+- `500` MongoDB write failure.
+
 ## Explicitly Out Of Scope
 
 - Email-based login or OTP authentication.
 - Cross-user email uniqueness.
 - Delivery receipts or SMTP status tracking in the API.
 - Priority queues for OTP delivery.
+- Editing `CRAWLER_SCHEDULER_CRON` via HTTP API (cron cadence remains env-driven).

@@ -31,13 +31,16 @@ The primary acquisition flow is job discovery. An async crawler collects opening
 
 The Job Discovery tab can trigger a crawl for an arbitrary selected identity. The frontend sends the trigger to the Go API, the API enqueues a crawl request on Redis, and the `web_crawler` worker consumes that request asynchronously.
 
-In addition to manual triggers, a dedicated scheduler worker can enqueue crawl requests automatically. The scheduler reads identities periodically, evaluates scheduling eligibility, and pushes the same crawl-trigger payload contract to Redis for identities that should run.
+In addition to manual triggers, a dedicated single-replica `scheduler` worker enqueues crawl requests automatically on a UTC cron schedule (`CRAWLER_SCHEDULER_CRON`). On each tick, it scans eligible identities across user databases (excluding `cover_letter_global`), validates non-empty `roles`, checks shared Redis active-run state, and pushes deduplicated scheduled triggers to `crawler_trigger_queue`.
+
+Scheduled crawl enablement follows three-tier precedence (highest to lowest):
+1. `CRAWLER_SCHEDULER_ENABLED=0` environment kill-switch unconditionally disables scheduled crawling and overrides admin and per-identity settings (while still publishing live scheduler status/heartbeat to Redis).
+2. Global Admin Settings toggle (`scheduled_crawl_enabled` in `cover_letter_global.global_settings`, managed at `/admin/settings` alongside live scheduler status) disables scheduled crawling globally when `false` (defaults to `true` when absent).
+3. Optional per-identity `scheduled_crawl_enabled` override on `Identity` defaults to `true` when omitted and opts that identity out when `false`.
 
 Each crawl execution is scoped by an explicit `identity_id`. Runs without `identity_id` are invalid.
 
-Only one active crawl per identity is allowed at a time. A second trigger for the same identity is rejected until the active crawl reaches a terminal state.
-
-Scheduled triggering is controlled by a cron expression provided through environment configuration and interpreted in UTC. When a scheduled tick selects an identity that already has an active crawl, the scheduler skips enqueue for that identity and logs a warning.
+`crawler_trigger_queue` is a deduplicated, priority-ordered Redis sorted set (`ZSET`) paired with a metadata hash: at most one pending trigger exists per `(user_id, identity_id)`, and manual `POST /api/crawls` triggers jump ahead of queued scheduled triggers. The `dispatcher` consumes triggers one by one up to the global concurrency cap (`CRAWLER_MAX_CONCURRENT_RUNS`, default `1`) and enforces one active crawl per identity using shared Redis active-run tracking. A second trigger for an already-active identity is rejected (or skipped by the scheduler) until the active crawl reaches a terminal state.
 
 Crawler internals, including discovery inputs, source adapters, and workflow design, are intentionally specified only in [Web Crawler Specification](src/python/web_crawler/SPEC.md).
 

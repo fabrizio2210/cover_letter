@@ -14,6 +14,7 @@ Owned endpoints:
 - PUT /api/identities/:id/name
 - PUT /api/identities/:id/roles
 - PUT /api/identities/:id/preferences
+- PUT /api/identities/:id/scheduled-crawl
 
 Database ownership:
 - `identities` is a per-user collection in `cover_letter_<sub>`.
@@ -30,16 +31,18 @@ Database ownership:
 | `name` | `name` | `string` | Display name |
 | `description` | `description` | `string` | |
 | `roles` | `roles` | `[]string` | Optional manual role list for crawler discovery scope |
-| `scheduled_crawl_enabled` | `scheduled_crawl_enabled` | `bool` | Optional scheduler override. If omitted, global scheduler default applies. |
+| `scheduled_crawl_enabled` | `scheduled_crawl_enabled` | `optional bool` | Optional per-identity scheduler override in `common.proto`. Defaults to `true` (enabled) when omitted. |
 
 Roles and preferences boundary:
 - `roles` define crawler discovery scope.
 - `preferences` define scoring behavior.
 
 Scheduled crawl override boundary:
-- Global scheduler enablement and cron timing are configured via environment variables.
-- `scheduled_crawl_enabled` is identity-local override only.
-- If `scheduled_crawl_enabled` is absent, the scheduler falls back to global default behavior.
+- Three-tier enablement precedence (highest to lowest):
+  1. `CRAWLER_SCHEDULER_ENABLED=0` environment kill-switch unconditionally disables scheduled crawling.
+  2. Global Admin Settings toggle (`cover_letter_global.global_settings`, `_id: "crawler_scheduler"`) disables scheduled crawling for all identities when `false` (defaults to `true` when absent).
+  3. Per-identity `scheduled_crawl_enabled` (defined as `optional bool scheduled_crawl_enabled` on `Identity` in `common.proto`) defaults to `true` when omitted and opts that identity out when `false`.
+- Cron timing remains configured globally via `CRAWLER_SCHEDULER_CRON`.
 
 ### IdentityPreference
 
@@ -72,9 +75,12 @@ Request (mirrors `Identity` model):
 	"identity": "string",
 	"name": "string",
 	"description": "string",
-	"roles": ["string", "string"]
+	"roles": ["string", "string"],
+	"scheduled_crawl_enabled": true
 }
 ```
+
+`scheduled_crawl_enabled` is optional on creation; when omitted, the identity defaults to scheduled crawling enabled.
 
 Response `201`: created `Identity` with `id` populated.
 
@@ -95,6 +101,24 @@ Response `200`:
 Rules:
 - This endpoint replaces the full roles list.
 - Role order is preserved as provided.
+
+### PUT /api/identities/:id/scheduled-crawl
+
+Request:
+
+```json
+{ "scheduled_crawl_enabled": false }
+```
+
+Response `200`:
+
+```json
+{ "message": "Identity updated successfully" }
+```
+
+Rules:
+- Updates the identity's `scheduled_crawl_enabled` boolean field (`optional bool` in `common.proto`).
+- Does not enqueue or cancel crawls directly; the scheduler reads the updated value on its next tick.
 
 ### DELETE /api/identities/:id
 

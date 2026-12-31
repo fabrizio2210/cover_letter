@@ -97,9 +97,13 @@ High-level orchestration:
 | Variable | Default | Required | Used for |
 |---|---|---|---|
 | `MONGO_HOST` | `mongodb://localhost:27017/` | Yes | MongoDB connection URI |
-| `REDIS_HOST` | `localhost` | No | Redis host for scoring queue output |
-| `REDIS_PORT` | `6379` | No | Redis port for scoring queue output |
-| `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Redis queue name for crawl requests consumed by the worker |
+| `REDIS_HOST` | `localhost` | No | Standalone Redis host |
+| `REDIS_PORT` | `6379` | No | Standalone Redis port |
+| `REDIS_SENTINELS` | *(none)* | No | Comma-separated `host:port` list for Redis Sentinel failover mode |
+| `REDIS_MASTER_NAME` | *(none)* | No | Sentinel master name (required when `REDIS_SENTINELS` is set) |
+| `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Deduplicated priority Redis Sorted Set (`ZSET`) for crawl requests consumed by the dispatcher |
+| `CRAWLER_MAX_CONCURRENT_RUNS` | `1` | No | Max active parent crawl runs dispatched concurrently across all identities |
+| `CRAWLER_ACTIVE_RUN_TTL_SECONDS` | `7200` | No | Safety TTL on shared Redis active-run tracking keys |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Redis channel used to publish crawl progress snapshots |
 | `CRAWLER_YCOMBINATOR_QUEUE_NAME` | `crawler_ycombinator_queue` | No | Redis queue consumed by the `crawler_ycombinator` worker |
 | `CRAWLER_HACKERNEWS_QUEUE_NAME` | `crawler_hackernews_queue` | No | Redis queue consumed by the `crawler_hackernews` worker |
@@ -477,7 +481,7 @@ Queue handoff is configurable and disabled by default.
 
 When `CRAWLER_ENABLE_SCORING_ENQUEUE=1`:
 - Queue name: env `JOB_SCORING_QUEUE_NAME` (default `job_scoring_queue`).
-- Data type: Redis sorted set (`ZSET`). All other crawler queues remain Redis lists.
+- Data type: Redis sorted set (`ZSET`). `CRAWLER_TRIGGER_QUEUE_NAME` is also a Redis sorted set (`ZSET`, paired with `<queue>:meta`); all internal workflow and enrichment queues remain Redis lists.
 - Member: canonical compact JSON with lexicographically sorted keys and no extra whitespace. Equivalent payloads must produce the exact same member string across all producers.
 - Score: enqueue timestamp in Unix milliseconds.
 - Enqueue operation: `ZADD <queue> NX <timestamp_ms> <member>`. A return value of `0` means an identical message is already waiting and is treated as a duplicate, not a failure.
@@ -520,25 +524,29 @@ Ownership boundary:
 
 ### 11.1 Crawl Request Consumption
 
-In worker mode, the crawler listens on `CRAWLER_TRIGGER_QUEUE_NAME` using blocking Redis queue consumption.
+In worker mode, the `dispatcher` consumes `CRAWLER_TRIGGER_QUEUE_NAME`, which is a **deduplicated, priority-ordered Redis Sorted Set (`ZSET`)** paired with a companion metadata hash `<CRAWLER_TRIGGER_QUEUE_NAME>:meta`.
 
-Expected payload:
+- **ZSET member** (dedup key): canonical compact sorted-key JSON `{"identity_id":"<hex>","user_id":"<jwt sub>"}`.
+- **ZSET score**: Unix timestamp in milliseconds for manual API triggers (`now_ms`), and `1_000_000_000_000_000 + now_ms` for scheduled triggers so manual triggers always jump ahead of queued scheduled triggers while preserving FIFO order within each tier.
+- **Metadata hash payload** (stored in `<CRAWLER_TRIGGER_QUEUE_NAME>:meta` under the canonical member key):
 
 ```json
 {
   "user_id": "<jwt sub>",
   "run_id": "<crawl run id>",
   "identity_id": "<identity hex object id>",
-  "requested_at": { "seconds": 1711234567, "nanos": 0 }
+  "requested_at": { "seconds": 1711234567, "nanos": 0 },
+  "trigger_source": "manual"
 }
 ```
 
 Rules:
 - Missing `user_id`, `run_id`, or `identity_id` is a malformed request and must be rejected.
-- The worker must emit an initial parent-run `queued` snapshot or immediate workflow `running` snapshots for accepted work.
+- `dispatcher` enforces `CRAWLER_MAX_CONCURRENT_RUNS` (default `1`) before popping the next trigger from `CRAWLER_TRIGGER_QUEUE_NAME`, using shared Redis active-run keys (`coverletter:crawler:active_runs`, `coverletter:crawler:active_identity:<identity_id>`, and `coverletter:crawler:active_run:<run_id>:workflows` — see [`dispatcher/SPEC.md`](dispatcher/SPEC.md) section 5.2).
+- The dispatcher must emit an initial parent-run `queued` snapshot before fanning out workflows.
 - Only one active crawl may exist for a given `identity_id`.
-- If another crawl is already active for the same `identity_id`, the worker must not start a second run. It must instead publish a terminal progress snapshot with `status = "rejected"` and `reason = "already_running"`.
-- The public crawl request does not need to name a specific workflow. Workflow fan-out happens inside the crawler orchestration layer.
+- If another crawl is already active for the same `identity_id` in Redis, the dispatcher must not start a second run. It must instead publish a terminal progress snapshot with `status = "rejected"` and `reason = "already_running"`.
+- The public crawl request does not need to name a specific workflow. Workflow fan-out happens inside the crawler dispatcher layer.
 
 Internal workflow-trigger messages are crawler-owned contracts and are not part of the public API payload.
 
@@ -638,6 +646,7 @@ Rules:
 - Clients must treat the most recent event per `workflow_run_id` as the authoritative live snapshot for that workflow contribution.
 - Multiple active workflow snapshots may coexist under one parent `run_id` and one `identity_id`.
 - Dashboard last-run workflow statistics are not inferred from `estimated_total` or `completed`; they are derived from terminal workflow counters defined in section 5.4 and exposed by the API contract.
+- Alongside publishing to `CRAWLER_PROGRESS_CHANNEL_NAME`, `progress.py` maintains the shared Redis active-run keys (`coverletter:crawler:active_*`) for `crawler_` workflows: refreshing safety TTLs on `running` updates, and removing `workflow_run_id` (and releasing the active run/identity lock when the last blocking workflow finishes) on terminal (`completed`, `failed`, `rejected`) events.
 
 ### 11.3 Failure Tolerance
 

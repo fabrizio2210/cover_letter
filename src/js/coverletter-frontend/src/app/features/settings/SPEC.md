@@ -1,21 +1,23 @@
 # Settings Feature Specification
 
-This file owns frontend behavior for user-scoped settings screens.
+This file owns frontend behavior for user-scoped settings and admin global settings screens.
 
 ## Scope
 
-- `settings.component.ts`, `settings.component.html`, `settings.component.css`
-- Route: `/dashboard/settings`
-- `core/services/user-settings.service.ts` provides settings and email-verification HTTP calls.
-- `fields-list.component.ts` is the admin-only global Fields editor, hosted at `/admin/fields`.
+- User settings: `settings.component.ts`, `settings.component.html`, `settings.component.css`
+  - Route: `/dashboard/settings` (behind `authGuard`)
+  - `core/services/user-settings.service.ts` provides user settings and email-verification HTTP calls.
+- Admin settings: `admin-settings.component.ts` (and template/styles)
+  - Route: `/admin/settings` (behind `adminGuard`)
+  - Dedicated admin settings service calls `/api/admin/settings/scheduler` with the admin JWT.
 
 ## Responsibilities
 
-- Render the user's account settings page.
+- Render the user's account settings page at `/dashboard/settings`.
 - Let the authenticated user load, set, change, or remove an optional email address.
 - Verify the saved email address with a six-digit code sent through the API.
-- Keep user settings isolated from admin-only global configuration.
-- Never host global fields management inside `/dashboard/settings`.
+- Render the admin global settings page at `/admin/settings` for viewing live crawler scheduler status and toggling global scheduled crawling.
+- Keep user settings strictly isolated from admin-only global configuration; never host admin settings inside `/dashboard/settings`.
 
 ## Dependencies
 
@@ -62,10 +64,21 @@ This file owns frontend behavior for user-scoped settings screens.
 
 The server remains authoritative. The client accepts addresses up to 254 characters with a local part up to 64 characters, matching a trimmed, lowercased single `local@domain` shape without spaces.
 
+## Admin Settings UX (`/admin/settings`)
+
+- Route `/admin/settings` is guarded by `adminGuard` and uses the admin JWT (`ADMIN_JWT_SECRET` scope).
+- On load, call `GET /api/admin/settings/scheduler` and display a loading state while pending; on failure, show an error banner with a Retry action.
+- Display a **Crawler Scheduler** card showing:
+  - **Live status badge**: `Enabled`, `Disabled`, `Overridden by environment`, or `Scheduler offline` derived from `scheduler_online`, `env_override_active`, and `effective_enabled`.
+  - **Environment override warning**: when `env_override_active === true`, clearly inform the admin that `CRAWLER_SCHEDULER_ENABLED=0` overrides the saved toggle so scheduled crawls will not run until enabled in deployment configuration.
+  - **Global toggle**: enables/disables `scheduled_crawl_enabled` via `PUT /api/admin/settings/scheduler` with `{ "scheduled_crawl_enabled": boolean }`. Replace local state with the server response and surface feedback through `FeedbackService`.
+  - **Read-only schedule & runtime details**: configured UTC `cron` expression, `running` indicator, `heartbeat_at`, `next_tick_at`, `last_tick_at`, `active_runs`, `queued_triggers`, and `last_tick_summary` counts (enqueued, skipped by category, errors).
+  - **Refresh action** to re-fetch `GET /api/admin/settings/scheduler` on demand.
+
 ## Out Of Scope
 
 - Email-based login.
 - Cross-user email uniqueness.
 - Persisting verification codes or pending-challenge state in browser storage.
 - Delivery receipts.
-- Admin fields management; that lives at `/admin/fields` behind `adminGuard` and uses `/api/admin/fields`.
+- Editing `CRAWLER_SCHEDULER_CRON` from the Admin Settings UI (cron cadence remains env-driven).

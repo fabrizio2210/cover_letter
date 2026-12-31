@@ -8,7 +8,7 @@ This file owns frontend behavior for identity management and preference editing.
 
 ## Responsibilities
 - Render identity cards and edit/create/delete flows.
-- Manage discovery roles and preferences.
+- Manage discovery roles, optional per-identity `scheduled_crawl_enabled` toggle (`PUT /api/identities/:id/scheduled-crawl`, defaulting to enabled when omitted), and scoring preferences.
 - Keep identity editing self-contained to this feature.
 
 ## Dependencies

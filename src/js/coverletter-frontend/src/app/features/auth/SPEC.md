@@ -15,7 +15,7 @@ This file owns frontend behavior for authentication screens and auth entry routi
 - Call `POST /api/admin/login` with `{ password }` for admin login.
 - Persist user/admin JWTs through `AuthService` with separate scopes.
 - Redirect successful user login to `/dashboard`.
-- Redirect successful admin login to `/dashboard`.
+- Redirect successful admin login to `/admin/settings`.
 - Render login errors inline on the page using generic invalid-credentials messaging (no username enumeration).
 
 ## Dependencies
