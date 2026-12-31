@@ -9,14 +9,23 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func isSSEStreamRoute(route string) bool {
+	switch route {
+	case "/api/job-descriptions/stream", "/api/crawls/stream", "/api/scoring/stream":
+		return true
+	default:
+		return false
+	}
+}
+
 const requestIDHeader = "X-Request-ID"
 
 var (
-	metricsOnce sync.Once
-	httpRequests *observability.Counter
-	httpDuration *observability.Histogram
-	httpInFlight *observability.Gauge
-	authFailures *observability.Counter
+	metricsOnce             sync.Once
+	httpRequests            *observability.Counter
+	httpDuration            *observability.Histogram
+	httpInFlight            *observability.Gauge
+	authFailures            *observability.Counter
 	httpRequestsTotalWindow = &rollingWindow{}
 )
 
@@ -55,9 +64,11 @@ func Metrics() gin.HandlerFunc {
 			"status_class": class,
 		}
 		httpRequests.Inc(labels)
-		duration := time.Since(start).Seconds()
-		httpDuration.Observe(map[string]string{"route": route, "method": c.Request.Method}, duration)
-		httpRequestsTotalWindow.record(status, duration)
+		if !isSSEStreamRoute(route) {
+			duration := time.Since(start).Seconds()
+			httpDuration.Observe(map[string]string{"route": route, "method": c.Request.Method}, duration)
+			httpRequestsTotalWindow.record(status, duration)
+		}
 		if status == 401 || status == 403 {
 			kind := "unauthorized"
 			if status == 403 {

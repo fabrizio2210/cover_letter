@@ -47,6 +47,7 @@ All services export:
 
 - `coverletter_http_requests_total{service,route,method,status_class}`
 - `coverletter_http_request_duration_seconds` histogram by `route` and `method`
+- SSE stream routes (`/api/job-descriptions/stream`, `/api/crawls/stream`, `/api/scoring/stream`) are counted in request totals and in-flight gauges but excluded from request duration metrics and the rolling 5xx/latency window
 - `coverletter_http_requests_in_flight`
 - `coverletter_http_5xx_ratio_5m`
 - `coverletter_http_request_duration_seconds_avg_5m`
