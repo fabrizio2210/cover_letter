@@ -229,7 +229,7 @@ This repository uses a two-tier test gate strategy defined in `scripts/test-gate
 Designed for rapid feedback during development and pre-commit checks:
 - Go unit tests and static analysis (`go vet ./...` and `go test ./...`)
 - Python unit tests (`unittest discover` for `src/python` and `tests/`)
-- Angular TypeScript check (`tsc --noEmit`) and Karma unit tests with `ChromeHeadless`
+- Angular TypeScript check (`tsc --noEmit`), production build (`npm run build -- --configuration production`), and Karma unit tests with `ChromeHeadless`
 
 ```bash
 make test-fast

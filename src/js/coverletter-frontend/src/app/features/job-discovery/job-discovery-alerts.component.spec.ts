@@ -1,25 +1,20 @@
 /// <reference types="jasmine" />
 
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { ApiService } from '../../core/services/api.service';
 import { FeedbackService } from '../../core/services/feedback.service';
-import { IdentityContextService } from '../../core/services/identity-context.service';
 import { JobAlertsService } from '../../core/services/job-alerts.service';
 import { UserSettingsService } from '../../core/services/user-settings.service';
-import { Identity, JobAlert, UserSettings } from '../../shared/models/models';
-import { JobDiscoveryComponent } from './job-discovery.component';
+import { Identity, JobAlert, JobAlertFilter, UserSettings } from '../../shared/models/models';
+import { JobDiscoveryAlertsComponent } from './job-discovery-alerts.component';
 
-describe('JobDiscoveryComponent job alerts', () => {
-  let component: JobDiscoveryComponent;
-  let apiServiceSpy: jasmine.SpyObj<ApiService>;
+describe('JobDiscoveryAlertsComponent', () => {
+  let component: JobDiscoveryAlertsComponent;
   let feedbackServiceSpy: jasmine.SpyObj<FeedbackService>;
-  let identityContextSpy: jasmine.SpyObj<IdentityContextService>;
   let jobAlertsServiceSpy: jasmine.SpyObj<JobAlertsService>;
   let userSettingsServiceSpy: jasmine.SpyObj<UserSettingsService>;
-  let routerSpy: jasmine.SpyObj<Router>;
 
   const identity: Identity = { id: 'identity-1', identity: 'platform-eng' };
   const verifiedSettings: UserSettings = {
@@ -50,28 +45,7 @@ describe('JobDiscoveryComponent job alerts', () => {
   };
 
   beforeEach(() => {
-    apiServiceSpy = jasmine.createSpyObj('ApiService', [
-      'getJobDescriptions',
-      'getJobPreferenceScores',
-      'getIdentities',
-      'getActiveCrawls',
-      'getActiveScoring',
-      'getActivitySummary',
-      'subscribeToCrawlProgress',
-      'subscribeToScoringProgress',
-      'subscribeToJobUpdates',
-      'scoreJobDescription',
-      'checkJobDescription',
-      'getJobDescription',
-    ]);
     feedbackServiceSpy = jasmine.createSpyObj('FeedbackService', ['showFeedback']);
-    identityContextSpy = jasmine.createSpyObj('IdentityContextService', [
-      'getSelectedIdentityId',
-      'setSelectedIdentityId',
-      'ensureValidIdentityId',
-    ]);
-    identityContextSpy.getSelectedIdentityId.and.returnValue('');
-    identityContextSpy.ensureValidIdentityId.and.callFake((_ids: string[], current: string) => current || 'identity-1');
     jobAlertsServiceSpy = jasmine.createSpyObj('JobAlertsService', [
       'listAlerts',
       'createAlert',
@@ -81,25 +55,29 @@ describe('JobDiscoveryComponent job alerts', () => {
     jobAlertsServiceSpy.listAlerts.and.returnValue(of([]));
     userSettingsServiceSpy = jasmine.createSpyObj('UserSettingsService', ['getSettings']);
     userSettingsServiceSpy.getSettings.and.returnValue(of(verifiedSettings));
-    routerSpy = jasmine.createSpyObj('Router', ['navigate']);
-    routerSpy.navigate.and.resolveTo(true);
+    const routerSpy = jasmine.createSpyObj('Router', ['navigate', 'createUrlTree']);
 
     TestBed.configureTestingModule({
-      imports: [JobDiscoveryComponent],
+      imports: [JobDiscoveryAlertsComponent],
       providers: [
-        { provide: ApiService, useValue: apiServiceSpy },
         { provide: FeedbackService, useValue: feedbackServiceSpy },
-        { provide: IdentityContextService, useValue: identityContextSpy },
         { provide: JobAlertsService, useValue: jobAlertsServiceSpy },
         { provide: UserSettingsService, useValue: userSettingsServiceSpy },
         { provide: Router, useValue: routerSpy },
-        { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
       ],
     });
 
-    component = TestBed.createComponent(JobDiscoveryComponent).componentInstance;
+    component = TestBed.createComponent(JobDiscoveryAlertsComponent).componentInstance;
     component.identities = [identity];
-    component.selectedIdentityId = identity.id;
+    component.activeFilter = {
+      identity_id: identity.id,
+      company_id: '',
+      search: '',
+      score_threshold: 0,
+      min_preferences_met: 0,
+      remote_only: false,
+      hide_closed: false,
+    };
   });
 
   it('blocks creating an alert when the user email is not verified', () => {
@@ -116,16 +94,20 @@ describe('JobDiscoveryComponent job alerts', () => {
   it('creates an alert from the active filter with an auto-suggested name', () => {
     component.selectedCompanyId = 'company-1';
     component.selectedCompanyName = 'Acme';
-    component.searchQuery = 'rust';
-    component.scoreThreshold = 3.5;
-    component.minPreferencesMet = 2;
-    component.remoteOnly = true;
-    component.hideClosed = true;
+    component.activeFilter = {
+      identity_id: identity.id,
+      company_id: 'company-1',
+      search: 'rust',
+      score_threshold: 3.5,
+      min_preferences_met: 2,
+      remote_only: true,
+      hide_closed: true,
+    };
     const created: JobAlert = {
       ...savedAlert,
       id: 'alert-new',
       name: 'platform-eng jobs',
-      filter: component.activeAlertFilter,
+      filter: component.activeFilter,
     };
     jobAlertsServiceSpy.createAlert.and.returnValue(of(created));
     jobAlertsServiceSpy.listAlerts.and.returnValue(of([created]));
@@ -159,7 +141,15 @@ describe('JobDiscoveryComponent job alerts', () => {
 
   it('warns and resets the filter only when replacing filters on edit', () => {
     component.jobAlerts = [savedAlert];
-    component.searchQuery = 'rust';
+    component.activeFilter = {
+      identity_id: identity.id,
+      company_id: '',
+      search: 'rust',
+      score_threshold: 0,
+      min_preferences_met: 0,
+      remote_only: false,
+      hide_closed: false,
+    };
     const updated: JobAlert = { ...savedAlert, filter: { ...savedAlert.filter, search: 'rust' } };
     jobAlertsServiceSpy.updateAlert.and.returnValue(of(updated));
     jobAlertsServiceSpy.listAlerts.and.returnValue(of([updated]));
@@ -202,7 +192,7 @@ describe('JobDiscoveryComponent job alerts', () => {
     });
   });
 
-  it('applies an alert filter through route query parameters', () => {
+  it('emits a normalized alert filter and closes the drawer', () => {
     const alert: JobAlert = {
       ...savedAlert,
       filter: {
@@ -215,27 +205,13 @@ describe('JobDiscoveryComponent job alerts', () => {
         hide_closed: true,
       },
     };
+    let emitted: JobAlertFilter | null = null;
+    component.filterApplied.subscribe((filter) => (emitted = filter));
     component.manageAlertsOpen = true;
 
     component.applyAlertFilter(alert);
 
-    expect(identityContextSpy.setSelectedIdentityId).toHaveBeenCalledWith('identity-2');
-    expect(routerSpy.navigate).toHaveBeenCalledWith(
-      [],
-      jasmine.objectContaining({
-        queryParams: jasmine.objectContaining({
-          identityId: 'identity-2',
-          companyId: 'company-2',
-          search: 'go',
-          score_threshold: 4,
-          min_preferences_met: 2,
-          remote_only: 'true',
-          hide_closed: 'true',
-          page: 1,
-        }),
-        queryParamsHandling: 'merge',
-      }),
-    );
+    expect(emitted!).toEqual(alert.filter);
     expect(component.manageAlertsOpen).toBeFalse();
   });
 

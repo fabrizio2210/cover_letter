@@ -92,6 +92,8 @@ run_frontend_tests() {
     fi
     echo "[gate] Type-checking frontend"
     ./node_modules/.bin/tsc --noEmit
+    echo "[gate] Building frontend for production"
+    npm run build -- --configuration production
     CHROME_BIN="$chrome_bin" npm run test -- --watch=false --browsers=ChromeHeadless
   )
 }

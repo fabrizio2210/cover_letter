@@ -1,0 +1,163 @@
+<button class="ghost-btn" type="button" (click)="openCreateAlertModal()">
+  <span class="material-symbols-outlined">notifications_active</span>
+  Create Alert
+</button>
+<button class="ghost-btn" type="button" (click)="openManageAlerts()">
+  <span class="material-symbols-outlined">notifications</span>
+  Manage Alerts ({{ jobAlerts.length }})
+</button>
+
+<div class="alert-modal-backdrop" *ngIf="alertModalOpen" (click)="closeAlertModal()">
+  <section
+    class="alert-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="alert-modal-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="alert-modal-header">
+      <div>
+        <h2 id="alert-modal-title">{{ alertEditingId ? 'Edit Job Alert' : 'Create Job Alert' }}</h2>
+        <p>Digests are evaluated on a predictable UTC schedule.</p>
+      </div>
+      <button type="button" class="icon-btn" aria-label="Close alert dialog" (click)="closeAlertModal()">×</button>
+    </header>
+
+    <label class="alert-field">
+      <span>Alert name</span>
+      <input
+        type="text"
+        maxlength="120"
+        [ngModel]="alertFormName"
+        (ngModelChange)="alertFormName = $event"
+        placeholder="e.g. Remote Go jobs"
+      />
+    </label>
+
+    <label class="alert-field">
+      <span>Cadence</span>
+      <select [ngModel]="alertFormCadence" (ngModelChange)="alertFormCadence = $event">
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly (Monday)</option>
+      </select>
+    </label>
+
+    <div class="alert-filter-summary">
+      <span class="alert-section-label">{{ alertEditingId && !alertReplaceFilter ? 'Saved filter' : 'Current filter' }}</span>
+      <div class="alert-chip-row">
+        <span class="alert-chip" *ngFor="let chip of alertModalFilterChips">{{ chip }}</span>
+      </div>
+    </div>
+
+    <ng-container *ngIf="alertEditingId">
+      <label class="alert-replace-toggle">
+        <input type="checkbox" [ngModel]="alertReplaceFilter" (ngModelChange)="alertReplaceFilter = $event" />
+        <span>Replace filter with current filters</span>
+      </label>
+      <p class="alert-snapshot-warning" *ngIf="alertFilterWouldReplace">
+        This resets the tracked snapshot to the current matching jobs. Upcoming digests will use this as the new baseline.
+      </p>
+      <p class="alert-snapshot-note" *ngIf="alertReplaceFilter && !alertFilterWouldReplace">
+        Current filters match this alert; the tracked snapshot will not change.
+      </p>
+    </ng-container>
+
+    <div class="alert-verification-notice" *ngIf="!alertEditingId">
+      <ng-container *ngIf="alertSettingsLoading">Checking email verification…</ng-container>
+      <ng-container *ngIf="!alertSettingsLoading && alertSettingsError">{{ alertSettingsError }}</ng-container>
+      <ng-container *ngIf="!alertSettingsLoading && !alertSettingsError && alertEmailVerified">
+        Digest emails will be sent to <strong>{{ alertSettings?.email }}</strong>.
+      </ng-container>
+      <ng-container *ngIf="!alertSettingsLoading && !alertSettingsError && !alertEmailVerified">
+        Verify an email in <a routerLink="/dashboard/settings" (click)="closeAlertModal()">Settings</a> before creating job alerts.
+      </ng-container>
+    </div>
+
+    <div class="alert-verification-notice" *ngIf="alertEditingId && !alertSettingsLoading && !alertSettingsError && !alertEmailVerified">
+      Email verification is currently required before this alert can be resumed.
+      <a routerLink="/dashboard/settings" (click)="closeAlertModal()">Open Settings</a>
+    </div>
+
+    <footer class="alert-modal-actions">
+      <button type="button" class="ghost-btn" [disabled]="alertSaving" (click)="closeAlertModal()">Cancel</button>
+      <button type="button" class="primary-btn" [disabled]="!canSaveAlert" (click)="saveAlert()">
+        {{ alertSaving ? 'Saving...' : alertEditingId ? 'Save Changes' : 'Create Alert' }}
+      </button>
+    </footer>
+  </section>
+</div>
+
+<div class="alert-drawer-backdrop" *ngIf="manageAlertsOpen" (click)="closeManageAlerts()">
+  <aside
+    class="alert-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="alert-drawer-title"
+    (click)="$event.stopPropagation()"
+  >
+    <header class="alert-drawer-header">
+      <div>
+        <h2 id="alert-drawer-title">Manage Job Alerts ({{ jobAlerts.length }})</h2>
+        <p>Create alerts from the current discovery filters and manage scheduled digests.</p>
+      </div>
+      <button type="button" class="icon-btn" aria-label="Close alerts drawer" (click)="closeManageAlerts()">×</button>
+    </header>
+
+    <p class="alert-drawer-notice" *ngIf="alertDrawerNotice">
+      {{ alertDrawerNotice }}
+      <a routerLink="/dashboard/settings" (click)="closeManageAlerts()">Open Settings</a>
+    </p>
+
+    <div class="alert-empty-state" *ngIf="jobAlerts.length === 0">
+      No job alerts yet. Use <strong>Create Alert</strong> to save the current filters.
+    </div>
+
+    <article class="alert-card" *ngFor="let alert of jobAlerts; trackBy: trackAlertById">
+      <header class="alert-card-header">
+        <div>
+          <h3>{{ alert.name }}</h3>
+          <div class="alert-badges">
+            <span class="alert-badge">{{ alert.cadence === 'weekly' ? 'Weekly' : 'Daily' }}</span>
+            <span class="alert-badge" [class.alert-badge-paused]="!alert.enabled">
+              {{ alert.enabled ? 'Active' : 'Paused' }}
+            </span>
+          </div>
+        </div>
+        <span class="alert-tracked-count">{{ alert.tracked_job_count }} tracked</span>
+      </header>
+
+      <div class="alert-chip-row">
+        <span class="alert-chip" *ngFor="let chip of describeAlertFilter(alert.filter)">{{ chip }}</span>
+      </div>
+
+      <p class="alert-meta-line">
+        Last checked: {{ formatAlertTimestamp(alert.last_checked_at) }} ·
+        Last notified: {{ formatAlertTimestamp(alert.last_notified_at) }}
+      </p>
+      <p class="alert-meta-line" *ngIf="alert.next_run_at">
+        Next run: {{ formatAlertTimestamp(alert.next_run_at) }}
+      </p>
+
+      <div class="alert-card-actions">
+        <button type="button" class="ghost-btn" (click)="applyAlertFilter(alert)">Apply Filter</button>
+        <button
+          type="button"
+          class="ghost-btn"
+          [disabled]="alertActionId === alert.id"
+          (click)="toggleAlertEnabled(alert)"
+        >
+          {{ alert.enabled ? 'Pause' : 'Resume' }}
+        </button>
+        <button type="button" class="ghost-btn" (click)="openEditAlertModal(alert)">Edit</button>
+        <button
+          type="button"
+          class="ghost-btn danger-btn"
+          [disabled]="alertActionId === alert.id"
+          (click)="deleteAlert(alert)"
+        >
+          Delete
+        </button>
+      </div>
+    </article>
+  </aside>
+</div>

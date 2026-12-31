@@ -1,1 +1,29 @@
 /* You can add global styles to this file, and also import other style files */
+
+.primary-btn,
+.ghost-btn {
+  border: none;
+  border-radius: 0.8rem;
+  padding: 0.65rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-btn {
+  background: linear-gradient(135deg, #3e72ff 0%, #0053db 100%);
+  color: #ffffff;
+}
+
+.primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ghost-btn {
+  background: #ffffff;
+  color: #2c3d5b;
+  border: 1px solid #d5dff5;
+}

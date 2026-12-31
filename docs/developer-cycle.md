@@ -48,7 +48,7 @@ bash scripts/test-gate.sh --mode full
 - `fast`
   - Go unit tests (`go test ./...` in `src/go/cmd/api`)
   - Python tests (`unittest discover` in `src/python` and `tests`)
-  - Frontend tests (`npm run test -- --watch=false --browsers=ChromeHeadless` in `src/js/coverletter-frontend`)
+  - Frontend type-check (`tsc --noEmit`), production build (`npm run build -- --configuration production`), and tests (`npm run test -- --watch=false --browsers=ChromeHeadless`) in `src/js/coverletter-frontend`
 - `full`
   - Everything in `fast`
   - E2E suites via `tests/e2e/run_e2e_suites.sh` (in order):

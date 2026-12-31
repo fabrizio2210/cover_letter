@@ -16,6 +16,8 @@ describe('JobDiscoveryComponent identity filtering', () => {
   let component: JobDiscoveryComponent;
   let apiServiceSpy: jasmine.SpyObj<ApiService>;
   let feedbackServiceSpy: jasmine.SpyObj<FeedbackService>;
+  let identityContextStub: jasmine.SpyObj<IdentityContextService>;
+  let routerStub: jasmine.SpyObj<Router>;
 
   beforeEach(() => {
     apiServiceSpy = jasmine.createSpyObj('ApiService', [
@@ -35,13 +37,13 @@ describe('JobDiscoveryComponent identity filtering', () => {
 
     feedbackServiceSpy = jasmine.createSpyObj('FeedbackService', ['showFeedback']);
 
-    const identityContextStub = jasmine.createSpyObj('IdentityContextService', [
+    identityContextStub = jasmine.createSpyObj('IdentityContextService', [
       'getSelectedIdentityId',
       'setSelectedIdentityId',
       'ensureValidIdentityId',
     ]);
 
-    const routerStub = jasmine.createSpyObj('Router', ['navigate']);
+    routerStub = jasmine.createSpyObj('Router', ['navigate']);
 
     TestBed.configureTestingModule({
       imports: [JobDiscoveryComponent],
@@ -74,6 +76,36 @@ describe('JobDiscoveryComponent identity filtering', () => {
 
     const fixture = TestBed.createComponent(JobDiscoveryComponent);
     component = fixture.componentInstance;
+  });
+
+  it('applies an alert filter through route query parameters', () => {
+    component.applyAlertFilter({
+      identity_id: 'identity-2',
+      company_id: 'company-2',
+      search: 'go',
+      score_threshold: 4,
+      min_preferences_met: 2,
+      remote_only: true,
+      hide_closed: true,
+    });
+
+    expect(identityContextStub.setSelectedIdentityId).toHaveBeenCalledWith('identity-2');
+    expect(routerStub.navigate).toHaveBeenCalledWith(
+      [],
+      jasmine.objectContaining({
+        queryParams: jasmine.objectContaining({
+          identityId: 'identity-2',
+          companyId: 'company-2',
+          search: 'go',
+          score_threshold: 4,
+          min_preferences_met: 2,
+          remote_only: 'true',
+          hide_closed: 'true',
+          page: 1,
+        }),
+        queryParamsHandling: 'merge',
+      }),
+    );
   });
 
   it('keeps unscored jobs visible when score is missing', () => {
