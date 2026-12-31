@@ -412,6 +412,20 @@ func GetActivitySummary(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
+// Admin telemetry handlers reuse the same read-only crawler telemetry logic
+// behind the admin JWT middleware. They are intentionally identity-agnostic.
+func GetAdminActivitySummary(c *gin.Context) {
+	GetActivitySummary(c)
+}
+
+func GetAdminLastRunWorkflowStats(c *gin.Context) {
+	GetLastRunWorkflowStats(c)
+}
+
+func GetAdminWorkflowCumulativeJobs(c *gin.Context) {
+	GetWorkflowCumulativeJobs(c)
+}
+
 func StreamCrawlProgress(c *gin.Context) {
 	ensureCrawlProgressBridge()
 

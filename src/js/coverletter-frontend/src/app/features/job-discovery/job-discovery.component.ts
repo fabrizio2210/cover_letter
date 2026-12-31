@@ -8,7 +8,7 @@ import { debounceTime, distinctUntilChanged, tap } from 'rxjs/operators';
 import { ApiService } from '../../core/services/api.service';
 import { FeedbackService } from '../../core/services/feedback.service';
 import { IdentityContextService } from '../../core/services/identity-context.service';
-import { CrawlProgress, Identity, JobPreferenceScore, JobUpdateEvent, PreferenceScore, ScoredJobDescription, ScoringProgress, ActivitySummaryResponse, JobAlertFilter } from '../../shared/models/models';
+import { CrawlProgress, Identity, JobPreferenceScore, JobUpdateEvent, PreferenceScore, ScoredJobDescription, ScoringProgress, JobAlertFilter } from '../../shared/models/models';
 import { getCrawlSnapshotKey, getCrawlStatusRank, getWorkflowLabel } from '../../shared/utils/workflow-utils';
 import { JobDiscoveryAlertsComponent } from './job-discovery-alerts.component';
 
@@ -59,6 +59,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
   selectedIdentityId = '';
   private routeIdentityId = '';
+  private routeJobId = '';
   selectedCompanyId = '';
   selectedCompanyName = '';
   searchQuery = '';
@@ -67,26 +68,16 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   readonly scorePresetValues = [0, 1, 2, 3, 4, 5];
   remoteOnly = false;
   hideClosed = false;
-  aiSkillGapAnalysis = false;
   private searchQueryInput$ = new Subject<string>();
   private crawlStreamSubscription?: Subscription;
   private scoringStreamSubscription?: Subscription;
   private jobUpdateStreamSubscription?: Subscription;
   private searchDebounceSubscription?: Subscription;
-  private activitySummaryRefreshTimeout?: ReturnType<typeof setTimeout>;
   private pendingViewCheckedStart: number | null = null;
   private crawlSnapshotsByKey = new Map<string, CrawlProgress>();
   private scoringSnapshotsByIdentity = new Map<string, ScoringProgress>();
   private completedProgressEvents = new Set<string>();
   private checkedJobIds = new Set<string>();
-  activitySummary: ActivitySummaryResponse | null = null;
-  activitySummaryLoading = false;
-
-  get visibleActivityWorkflows() {
-    return (this.activitySummary?.active_workflows || []).filter(
-      (workflow) => workflow.workflow_id !== 'enrichment_retiring_jobs',
-    );
-  }
 
   @ViewChild('companyDetailsPanel') private companyDetailsPanel?: ElementRef<HTMLElement>;
   @ViewChild('selectedOpportunitySection') private selectedOpportunitySection?: ElementRef<HTMLElement>;
@@ -123,6 +114,12 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       const sharedIdentityId = this.identityContext.getSelectedIdentityId();
       this.selectedIdentityId = this.routeIdentityId || sharedIdentityId;
 
+      const jobId = (params.get('jobId') || '').trim();
+      this.routeJobId = jobId;
+      if (jobId) {
+        this.selectedJobId = jobId;
+      }
+
       if (this.routeIdentityId && this.routeIdentityId !== sharedIdentityId) {
         this.identityContext.setSelectedIdentityId(this.routeIdentityId);
       }
@@ -150,10 +147,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.scoringStreamSubscription?.unsubscribe();
     this.jobUpdateStreamSubscription?.unsubscribe();
     this.searchDebounceSubscription?.unsubscribe();
-    if (this.activitySummaryRefreshTimeout) {
-      clearTimeout(this.activitySummaryRefreshTimeout);
-      this.activitySummaryRefreshTimeout = undefined;
-    }
   }
 
   loadData(): void {
@@ -237,7 +230,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
         logPerf('applyScoresToJobs done', { scoredJobs: this.jobs.length });
         this.checkDisplayedJobs();
         logPerf('checkDisplayedJobs done');
-        this.loadActivitySummary();
 
         this.loading = false;
         logPerf('loadData state ready', { filteredJobs: this.filteredJobs.length });
@@ -247,33 +239,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
         logPerf('loadData error');
         this.loading = false;
         this.feedbackService.showFeedback('Failed to load Job Discovery data.', true);
-      }
-    });
-  }
-
-  private loadActivitySummary(silent = false): void {
-    const summaryStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const summaryElapsedMs = (): string => {
-      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      return (now - summaryStart).toFixed(1);
-    };
-    // Keep current card mounted during background refreshes to avoid UI flicker.
-    if (!silent || !this.activitySummary) {
-      this.activitySummaryLoading = true;
-    }
-    this.api.getActivitySummary(this.selectedIdentityId).subscribe({
-      next: (summary) => {
-        console.debug(`[jobs-perf] activity-summary done elapsed=${summaryElapsedMs()}ms workflows=${summary?.active_workflows?.length || 0}`);
-        this.activitySummary = summary;
-        this.activitySummaryLoading = false;
-      },
-      error: () => {
-        console.debug(`[jobs-perf] activity-summary error elapsed=${summaryElapsedMs()}ms`);
-        // Preserve previous data on background refresh failures.
-        if (!silent) {
-          this.activitySummary = null;
-        }
-        this.activitySummaryLoading = false;
       }
     });
   }
@@ -431,7 +396,23 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   }
 
   get activeIdentityName(): string {
-    return this.identities.find((identity) => identity.id === this.selectedIdentityId)?.name || 'No identity selected';
+    const identity = this.identities.find((candidate) => candidate.id === this.selectedIdentityId);
+    if (!identity) {
+      return 'No Job Profile selected';
+    }
+    return identity.name || identity.identity || 'Job Profile';
+  }
+
+  get selectedIdentityScoringActive(): boolean {
+    return this.selectedIdentityScoringProgress?.status === 'running';
+  }
+
+  get selectedIdentityHasActiveProgress(): boolean {
+    return this.selectedIdentityHasActiveCrawl || this.selectedIdentityScoringActive;
+  }
+
+  get searchStatusLabel(): string {
+    return this.selectedIdentityHasActiveProgress ? 'Active' : 'Ready';
   }
 
   get selectedIdentityCrawlProgress(): CrawlProgress | null {
@@ -505,23 +486,20 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   }
 
   get crawlActionLabel(): string {
-    if (this.triggeringCrawl) {
-      return 'Queueing Crawl...';
+    if (this.triggeringCrawl || this.selectedIdentityHasActiveCrawl) {
+      return 'Finding Jobs…';
     }
-    if (this.selectedIdentityHasActiveCrawl) {
-      return 'Crawl Running';
-    }
-    return 'Start Crawl';
+    return 'Find Jobs';
   }
 
   triggerCrawl(): void {
     if (!this.selectedIdentityId) {
-      this.feedbackService.showFeedback('Select an identity before starting a crawl.', true);
+      this.feedbackService.showFeedback('Select a Job Profile before finding jobs.', true);
       return;
     }
 
     if (this.selectedIdentityHasActiveCrawl) {
-      this.feedbackService.showFeedback(`A crawl is already active for ${this.activeIdentityName}.`, true);
+      this.feedbackService.showFeedback(`A job search is already active for ${this.activeIdentityName}.`, true);
       return;
     }
 
@@ -547,11 +525,11 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
           reason: '',
         };
         this.crawlSnapshotsByKey.set(getCrawlSnapshotKey(queuedProgress), queuedProgress);
-        this.feedbackService.showFeedback(`Crawl queued for ${this.activeIdentityName}.`);
+        this.feedbackService.showFeedback(`Job search started for ${this.activeIdentityName}.`);
       },
       error: (error) => {
         this.triggeringCrawl = false;
-        const apiMessage = error?.error?.error || 'Failed to queue crawl.';
+        const apiMessage = error?.error?.error || 'Failed to start job search.';
         this.feedbackService.showFeedback(apiMessage, true);
       },
     });
@@ -563,13 +541,13 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
   rerankVisibleJobs(): void {
     if (!this.selectedIdentityId) {
-      this.feedbackService.showFeedback('Select an identity before queueing scoring.', true);
+      this.feedbackService.showFeedback('Select a Job Profile before re-scoring.', true);
       return;
     }
 
     const jobsToScore = this.filteredJobs.slice(0, 20);
     if (jobsToScore.length === 0) {
-      this.feedbackService.showFeedback('No visible jobs to rerank.', true);
+      this.feedbackService.showFeedback('No visible jobs to re-score.', true);
       return;
     }
 
@@ -597,13 +575,13 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
   rerankSingleJob(job: ScoredJobDescription): void {
     if (!this.selectedIdentityId) {
-      this.feedbackService.showFeedback('Select an identity before queueing scoring.', true);
+      this.feedbackService.showFeedback('Select a Job Profile before re-scoring.', true);
       return;
     }
 
     this.api.scoreJobDescription(job.id, this.selectedIdentityId).subscribe({
-      next: () => this.feedbackService.showFeedback(`Scoring queued for ${job.title}.`),
-      error: () => this.feedbackService.showFeedback(`Failed to queue scoring for ${job.title}.`, true)
+      next: () => this.feedbackService.showFeedback(`Re-scoring queued for ${job.title}.`),
+      error: () => this.feedbackService.showFeedback(`Failed to queue re-scoring for ${job.title}.`, true)
     });
   }
 
@@ -621,6 +599,11 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   selectJob(job: ScoredJobDescription): void {
     this.selectedJobId = job.id;
     this.focusSelectedOpportunity();
+  }
+
+  goToJobProfiles(event?: Event): void {
+    event?.preventDefault();
+    void this.router.navigate(['/dashboard/identities']);
   }
 
   isSelectedJob(job: ScoredJobDescription): boolean {
@@ -661,6 +644,16 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
   formatScore(score?: number): string {
     return (score ?? 0).toFixed(1);
+  }
+
+  formatWeightedScore(score?: JobPreferenceScore | null): string {
+    if (!score || score.weighted_score_available === false) {
+      return 'N/A';
+    }
+    if (typeof score.weighted_score !== 'number' || Number.isNaN(score.weighted_score)) {
+      return 'N/A';
+    }
+    return score.weighted_score.toFixed(1);
   }
 
   isClosed(job?: ScoredJobDescription | null): boolean {
@@ -924,8 +917,14 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       .filter((score): score is JobPreferenceScore => !!score);
 
     if (this.jobs.length > 0) {
-      if (!this.selectedJobId || !this.jobs.some((job) => job.id === this.selectedJobId)) {
+      const preferredJobId =
+        this.routeJobId && this.jobs.some((job) => job.id === this.routeJobId)
+          ? this.routeJobId
+          : this.selectedJobId;
+      if (!preferredJobId || !this.jobs.some((job) => job.id === preferredJobId)) {
         this.selectedJobId = this.jobs[0].id;
+      } else {
+        this.selectedJobId = preferredJobId;
       }
       return;
     }
@@ -937,11 +936,11 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.reranking = false;
 
     if (failed === 0) {
-      this.feedbackService.showFeedback(`Queued reranking for ${completed} jobs.`);
+      this.feedbackService.showFeedback(`Re-scoring queued for ${completed} jobs.`);
       return;
     }
 
-    this.feedbackService.showFeedback(`Queued ${completed} jobs, ${failed} failed.`, failed > 0);
+    this.feedbackService.showFeedback(`Re-scoring queued for ${completed} jobs, ${failed} failed.`, failed > 0);
   }
 
   private updateIdentityQueryParam(identityId: string): void {
@@ -961,7 +960,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.crawlStreamSubscription = this.api.subscribeToCrawlProgress().subscribe({
       next: (progress) => {
         this.crawlSnapshotsByKey.set(getCrawlSnapshotKey(progress), progress);
-        this.scheduleActivitySummaryRefresh();
 
         if (progress.identity_id !== this.selectedIdentityId) {
           return;
@@ -990,7 +988,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.scoringStreamSubscription = this.api.subscribeToScoringProgress().subscribe({
       next: (progress) => {
         this.scoringSnapshotsByIdentity.set(progress.identity_id, progress);
-        this.scheduleActivitySummaryRefresh();
 
         if (progress.identity_id === this.selectedIdentityId && progress.status === 'completed') {
           this.feedbackService.showFeedback(`Scoring completed for ${this.activeIdentityName}.`);
@@ -1006,17 +1003,6 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
         this.feedbackService.showFeedback('Lost scoring progress stream connection.', true);
       },
     });
-  }
-
-  private scheduleActivitySummaryRefresh(): void {
-    if (this.activitySummaryRefreshTimeout) {
-      return;
-    }
-
-    this.activitySummaryRefreshTimeout = setTimeout(() => {
-      this.activitySummaryRefreshTimeout = undefined;
-      this.loadActivitySummary(true);
-    }, 1000);
   }
 
   private setCrawlSnapshots(snapshots: CrawlProgress[]): void {
@@ -1185,15 +1171,5 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       },
       error: () => {},
     });
-  }
-
-  isQueueEmpty(queueDepth: any): boolean {
-    return queueDepth.crawler_trigger === 0 &&
-      queueDepth.crawler_ycombinator === 0 &&
-      queueDepth.crawler_ats_job_extraction === 0 &&
-      queueDepth.crawler_levelsfyi === 0 &&
-      queueDepth.crawler_4dayweek === 0 &&
-      queueDepth.crawler_enrichment_ats === 0 &&
-      queueDepth.job_scoring === 0;
   }
 }

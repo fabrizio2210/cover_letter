@@ -54,6 +54,9 @@ func main() {
 	{
 		admin.GET("/settings/scheduler", facade.GetCrawlerSchedulerSettings)
 		admin.PUT("/settings/scheduler", facade.UpdateCrawlerSchedulerSettings)
+		admin.GET("/crawls/activity-summary", facade.GetAdminActivitySummary)
+		admin.GET("/crawls/last-run/workflow-stats", facade.GetAdminLastRunWorkflowStats)
+		admin.GET("/crawls/workflow-cumulative-jobs", facade.GetAdminWorkflowCumulativeJobs)
 	}
 
 	auth := r.Group("/api")

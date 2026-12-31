@@ -218,11 +218,9 @@
 
 .card-subtitle {
   margin: 0.2rem 0 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #64748b;
 }
 
 .card-actions {
@@ -298,6 +296,12 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #0f172a;
+}
+
+.section-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  color: #64748b;
 }
 
 /* ── Tags ─────────────────────────────────────────────────────────────────── */
@@ -586,4 +590,93 @@
 .scheduled-crawl-toggle input {
   width: 1.2rem;
   height: 1.2rem;
+}
+
+/* ── Quick-add preferences in create modal ────────────────────────────────── */
+
+.form-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.quick-add-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.quick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #d5dff5;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.quick-chip .material-symbols-outlined {
+  font-size: 1rem;
+}
+
+.quick-chip:hover {
+  border-color: #9ab8f3;
+  background: #eef4ff;
+}
+
+.quick-chip.is-selected {
+  border-color: #497cff;
+  background: #e8f0ff;
+  color: #1648b3;
+}
+
+.quick-add-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+  padding: 0.65rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+}
+
+.quick-add-preview-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.quick-add-pref-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.quick-add-key {
+  font-family: 'Courier New', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0053db;
+}
+
+.quick-add-guidance {
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+.quick-add-weight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
 }

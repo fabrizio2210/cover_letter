@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { CrawlerSchedulerStatus } from '../../shared/models/models';
+import {
+  ActivitySummaryResponse,
+  CrawlerSchedulerStatus,
+  LastRunWorkflowStatsResponse,
+  WorkflowCumulativeJobsResponse,
+} from '../../shared/models/models';
 
 @Injectable({ providedIn: 'root' })
 export class AdminSchedulerService {
@@ -15,5 +20,17 @@ export class AdminSchedulerService {
     return this.http.put<CrawlerSchedulerStatus>('/api/admin/settings/scheduler', {
       scheduled_crawl_enabled: scheduledCrawlEnabled,
     });
+  }
+
+  getActivitySummary(): Observable<ActivitySummaryResponse> {
+    return this.http.get<ActivitySummaryResponse>('/api/admin/crawls/activity-summary');
+  }
+
+  getLastRunWorkflowStats(): Observable<LastRunWorkflowStatsResponse> {
+    return this.http.get<LastRunWorkflowStatsResponse>('/api/admin/crawls/last-run/workflow-stats');
+  }
+
+  getWorkflowCumulativeJobs(): Observable<WorkflowCumulativeJobsResponse> {
+    return this.http.get<WorkflowCumulativeJobsResponse>('/api/admin/crawls/workflow-cumulative-jobs');
   }
 }

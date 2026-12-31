@@ -14,6 +14,38 @@ const ICON_COLORS = [
   { bg: '#ffddb3', text: '#8b4000' },
 ];
 
+export interface QuickAddPreferenceOption {
+  id: string;
+  label: string;
+  key: string;
+  guidance: string;
+  weight: number;
+}
+
+const QUICK_ADD_PREFERENCES: QuickAddPreferenceOption[] = [
+  {
+    id: 'remote-work',
+    label: 'Remote work',
+    key: 'remote_work',
+    guidance: 'Remote or flexible working arrangements',
+    weight: 4,
+  },
+  {
+    id: 'tech-stack',
+    label: 'Tech stack',
+    key: 'tech_stack',
+    guidance: 'Tech stack and tools I enjoy working with',
+    weight: 4,
+  },
+  {
+    id: 'salary-stage',
+    label: 'Salary / Company stage',
+    key: 'salary_company_stage',
+    guidance: 'Salary expectations and company stage fit',
+    weight: 3,
+  },
+];
+
 @Component({
   selector: 'app-identities',
   standalone: true,
@@ -38,10 +70,12 @@ export class IdentitiesComponent implements OnInit {
 
   // Create modal state
   showCreateModal = false;
-  newIdentityId = '';
   newName = '';
   newDescription = '';
   newRolesInput = '';
+  readonly quickAddPreferenceOptions = QUICK_ADD_PREFERENCES;
+  selectedQuickAddIds = new Set<string>();
+  quickAddWeights: Record<string, number> = {};
 
   readonly dotRange = [1, 2, 3, 4, 5];
 
@@ -49,7 +83,7 @@ export class IdentitiesComponent implements OnInit {
     this.loading = true;
     this.http.get<Identity[]>('/api/identities').subscribe({
       next: (identities) => { this.identities = identities || []; },
-      error: (err) => this.showFeedback('Failed to load data.', true, err),
+      error: (err) => this.showFeedback('Failed to load Job Profiles.', true, err),
     }).add(() => { this.loading = false; });
   }
 
@@ -65,6 +99,10 @@ export class IdentitiesComponent implements OnInit {
 
   getIconColor(i: number): string {
     return ICON_COLORS[i % ICON_COLORS.length].text;
+  }
+
+  displayName(identity: Identity): string {
+    return (identity.name || identity.identity || 'Job Profile').trim();
   }
 
   normalizeRoles(roles?: string[]): string[] {
@@ -91,23 +129,28 @@ export class IdentitiesComponent implements OnInit {
       next: () => {
         identity.scheduled_crawl_enabled = enabled;
         this.savingScheduledCrawlIds.delete(identity.id);
-        this.showFeedback(enabled ? 'Scheduled crawl enabled for this identity.' : 'Scheduled crawl disabled for this identity.');
+        this.showFeedback(
+          enabled
+            ? 'Automatic job search enabled for this profile.'
+            : 'Automatic job search disabled for this profile.'
+        );
       },
       error: (err) => {
         identity.scheduled_crawl_enabled = previous;
         this.savingScheduledCrawlIds.delete(identity.id);
-        this.showFeedback('Failed to update scheduled crawl setting.', true, err);
+        this.showFeedback('Failed to update automatic job search setting.', true, err);
       },
     });
   }
 
-  // ─── Identity CRUD ──────────────────────────────────────────────────────────
+  // ─── Job Profile CRUD ───────────────────────────────────────────────────────
 
   openCreateModal(): void {
-    this.newIdentityId = '';
     this.newName = '';
     this.newDescription = '';
     this.newRolesInput = '';
+    this.selectedQuickAddIds = new Set<string>();
+    this.quickAddWeights = {};
     this.showCreateModal = true;
   }
 
@@ -115,32 +158,102 @@ export class IdentitiesComponent implements OnInit {
     this.showCreateModal = false;
   }
 
-  createIdentity(): void {
-    if (!this.newIdentityId.trim()) {
-      this.showFeedback('Identity slug is required.', true);
+  slugifyProfileName(name: string): string {
+    return (name || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  toggleQuickAddPreference(optionId: string): void {
+    if (this.selectedQuickAddIds.has(optionId)) {
+      this.selectedQuickAddIds.delete(optionId);
       return;
     }
+    this.selectedQuickAddIds.add(optionId);
+  }
+
+  isQuickAddPreferenceSelected(optionId: string): boolean {
+    return this.selectedQuickAddIds.has(optionId);
+  }
+
+  get selectedQuickAddOptions(): QuickAddPreferenceOption[] {
+    return this.quickAddPreferenceOptions.filter((option) =>
+      this.isQuickAddPreferenceSelected(option.id)
+    );
+  }
+
+  get selectedQuickAddPreferences(): IdentityPreference[] {
+    return this.selectedQuickAddOptions.map((option) => ({
+      key: option.key,
+      guidance: option.guidance,
+      weight: this.getQuickAddWeight(option),
+      enabled: true,
+    }));
+  }
+
+  getQuickAddWeight(option: QuickAddPreferenceOption): number {
+    return this.quickAddWeights[option.id] ?? option.weight;
+  }
+
+  setQuickAddWeight(optionId: string, weight: number): void {
+    const normalized = Math.max(1, Math.min(5, Math.round(weight)));
+    this.quickAddWeights[optionId] = normalized;
+  }
+
+  createIdentity(): void {
+    const profileName = this.newName.trim();
+    if (!profileName) {
+      this.showFeedback('Profile name is required.', true);
+      return;
+    }
+
+    const slug = this.slugifyProfileName(profileName);
+    if (!slug) {
+      this.showFeedback('Please enter a valid profile name.', true);
+      return;
+    }
+
     const roles = this.parseRolesInput(this.newRolesInput);
-    const payload: Record<string, unknown> = { identity: this.newIdentityId.trim() };
-    if (this.newName.trim()) payload['name'] = this.newName.trim();
+    const payload: Record<string, unknown> = {
+      identity: slug,
+      name: profileName,
+    };
     if (this.newDescription.trim()) payload['description'] = this.newDescription.trim();
     if (roles.length > 0) payload['roles'] = roles;
 
-    this.http.post('/api/identities', payload).subscribe({
-      next: () => {
-        this.showFeedback('Identity created.');
-        this.closeCreateModal();
-        this.reloadIdentities();
+    const quickPreferences = this.selectedQuickAddPreferences;
+
+    this.http.post<Identity>('/api/identities', payload).subscribe({
+      next: (created) => {
+        const createdId = created?.id || (created as (Identity & { _id?: string }) | null)?._id;
+        if (quickPreferences.length > 0 && createdId) {
+          this.http.put(`/api/identities/${createdId}/preferences`, {
+            preferences: quickPreferences,
+          }).subscribe({
+            next: () => this.finishCreateProfile(),
+            error: (err) => {
+              this.showFeedback('Job Profile created, but preferences could not be saved.', true, err);
+              this.closeCreateModal();
+              this.reloadIdentities();
+            },
+          });
+          return;
+        }
+        this.finishCreateProfile();
       },
-      error: (err) => this.showFeedback('Failed to create identity.', true, err),
+      error: (err) => this.showFeedback('Failed to create Job Profile.', true, err),
     });
   }
 
   confirmDelete(identity: Identity): void {
-    if (window.confirm(`Delete identity "${identity.identity}"?`)) {
+    if (window.confirm(`Delete Job Profile "${this.displayName(identity)}"?`)) {
       this.http.delete(`/api/identities/${identity.id}`).subscribe({
-        next: () => { this.showFeedback('Identity deleted.'); this.reloadIdentities(); },
-        error: (err) => this.showFeedback('Failed to delete identity.', true, err),
+        next: () => { this.showFeedback('Job Profile deleted.'); this.reloadIdentities(); },
+        error: (err) => this.showFeedback('Failed to delete Job Profile.', true, err),
       });
     }
   }
@@ -192,11 +305,11 @@ export class IdentitiesComponent implements OnInit {
 
     try {
       await Promise.all(ops);
-      this.showFeedback('Identity updated.');
+      this.showFeedback('Job Profile updated.');
       this.cancelEdit();
       this.reloadIdentities();
     } catch (err) {
-      this.showFeedback('Failed to update identity.', true, err as HttpErrorResponse);
+      this.showFeedback('Failed to update Job Profile.', true, err as HttpErrorResponse);
     }
   }
 
@@ -231,10 +344,16 @@ export class IdentitiesComponent implements OnInit {
 
   // ─── Private helpers ─────────────────────────────────────────────────────────
 
+  private finishCreateProfile(): void {
+    this.showFeedback('Job Profile created.');
+    this.closeCreateModal();
+    this.reloadIdentities();
+  }
+
   private reloadIdentities(): void {
     this.http.get<Identity[]>('/api/identities').subscribe({
       next: (data) => { this.identities = data || []; },
-      error: (err) => this.showFeedback('Failed to reload identities.', true, err),
+      error: (err) => this.showFeedback('Failed to reload Job Profiles.', true, err),
     });
   }
 

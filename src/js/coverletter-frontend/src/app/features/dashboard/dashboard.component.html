@@ -21,16 +21,16 @@
 
     <nav class="sidebar-nav">
       <a [routerLink]="['/dashboard']" routerLinkActive="nav-active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item">
-        <span class="material-symbols-outlined">dashboard</span>
-        <span>Dashboard</span>
+        <span class="material-symbols-outlined">home</span>
+        <span>Home</span>
       </a>
-      <a [routerLink]="['/dashboard', 'job-discovery']" routerLinkActive="nav-active" class="nav-item">
+      <a [routerLink]="['/dashboard', 'job-discovery']" routerLinkActive="nav-active" class="nav-item" data-tour="nav-job-discovery">
         <span class="material-symbols-outlined">search_insights</span>
         <span>Job Discovery</span>
       </a>
-      <a [routerLink]="['/dashboard', 'identities']" routerLinkActive="nav-active" class="nav-item">
+      <a [routerLink]="['/dashboard', 'identities']" routerLinkActive="nav-active" class="nav-item" data-tour="nav-job-profiles">
         <span class="material-symbols-outlined">person_search</span>
-        <span>Identities</span>
+        <span>Job Profiles</span>
       </a>
     </nav>
 
@@ -39,6 +39,10 @@
         <span class="material-symbols-outlined">settings</span>
         <span>Settings</span>
       </a>
+      <button type="button" class="nav-item-secondary guided-tour-item" title="Guided Tour" (click)="startGuidedTour()">
+        <span class="material-symbols-outlined">help_outline</span>
+        <span>Guided Tour</span>
+      </button>
       <button type="button" class="nav-item-secondary logout-item" title="Logout" (click)="logout()">
         <span class="material-symbols-outlined">logout</span>
         <span>Logout</span>
@@ -51,26 +55,19 @@
     <!-- Top App Bar -->
     <header class="top-app-bar">
       <div class="top-bar-left">
-        <h2 class="top-bar-title">The Digital Curator</h2>
-        <nav class="breadcrumb">
-          <span>Home</span>
-          <span class="material-symbols-outlined">chevron_right</span>
-          <span class="current">Dashboard</span>
-        </nav>
+        <h2 class="top-bar-title">{{ pageTitle }}</h2>
       </div>
       <div class="top-bar-right">
-        <div class="search-box">
-          <span class="material-symbols-outlined">search</span>
-          <input type="text" placeholder="Global Search..." />
-        </div>
-        <div class="top-bar-actions">
-          <button class="icon-button" title="Notifications">
-            <span class="material-symbols-outlined">notifications</span>
-          </button>
-          <button class="icon-button" title="History">
-            <span class="material-symbols-outlined">history</span>
-          </button>
-        </div>
+        <button
+          class="icon-button top-bar-tour-button"
+          type="button"
+          title="Guided Tour"
+          aria-label="Guided Tour"
+          (click)="startGuidedTour()"
+        >
+          <span class="material-symbols-outlined">help_outline</span>
+          <span class="tour-button-text">Guided Tour</span>
+        </button>
       </div>
     </header>
 
@@ -86,5 +83,6 @@
       <router-outlet></router-outlet>
     </div>
   </main>
-</div>
 
+  <app-onboarding-overlay></app-onboarding-overlay>
+</div>

@@ -1,0 +1,84 @@
+@if (welcomeOpen) {
+  <div class="onboarding-modal-backdrop" role="presentation" (click)="skipWelcome()">
+    <section
+      class="welcome-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <button type="button" class="welcome-close-button" aria-label="Close" (click)="closeWelcome()">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+      <div class="welcome-icon" aria-hidden="true">
+        <span class="material-symbols-outlined">auto_awesome</span>
+      </div>
+      <p class="welcome-eyebrow">Welcome to The Curator</p>
+      <h2 id="welcome-modal-title">Your job search, curated for you</h2>
+      <div class="welcome-steps">
+        <div class="welcome-step">
+          <span class="step-number">1</span>
+          <div>
+            <strong>Create a Job Profile</strong>
+            <p>Tell us your target roles and what matters most to you with AI preferences.</p>
+          </div>
+        </div>
+        <div class="welcome-step">
+          <span class="step-number">2</span>
+          <div>
+            <strong>Find Jobs</strong>
+            <p>Click Find Jobs to search and rank matches automatically.</p>
+          </div>
+        </div>
+      </div>
+      <div class="welcome-actions">
+        <button type="button" class="secondary-button" (click)="skipWelcome()">Skip for now</button>
+        <button type="button" class="primary-button" (click)="startQuickTour()">Start Quick Tour</button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (tourActive && currentStep) {
+  <div class="tour-root">
+    <div class="tour-backdrop" *ngIf="!targetRect" role="presentation"></div>
+    <div
+      class="tour-highlight"
+      *ngIf="targetRect"
+      [style.top.px]="targetRect.top"
+      [style.left.px]="targetRect.left"
+      [style.width.px]="targetRect.width"
+      [style.height.px]="targetRect.height"
+      aria-hidden="true"
+    ></div>
+
+    <section
+      class="tour-popover"
+      [ngStyle]="popoverStyle"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tour-step-title"
+    >
+      <p class="tour-counter">{{ currentStepIndex + 1 }} of {{ onboarding.steps.length }}</p>
+      <h3 id="tour-step-title">{{ currentStep.title }}</h3>
+      <p class="tour-body">{{ currentStep.body }}</p>
+
+      <div class="tour-actions">
+        <button type="button" class="tour-skip-button" (click)="skipTour()">Skip</button>
+        <div class="tour-nav-buttons">
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="currentStepIndex === 0"
+            (click)="back()"
+          >
+            Back
+          </button>
+          <button type="button" class="primary-button" (click)="next()">
+            {{ nextButtonLabel }}
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+}

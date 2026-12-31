@@ -1,173 +1,143 @@
-<!-- Stats Grid - Bento Layout -->
+<!-- Getting Started Checklist -->
+<section class="getting-started-section" *ngIf="showGettingStarted">
+  <div class="getting-started-card">
+    <div class="section-header checklist-header">
+      <div>
+        <p class="eyebrow">Getting Started</p>
+        <h2>Set up your first job search</h2>
+        <p class="section-subtitle">Three quick steps to find and rank your best matches.</p>
+      </div>
+      <button type="button" class="dismiss-button" (click)="dismissChecklist()">Dismiss</button>
+    </div>
+
+    <div class="checklist-steps">
+      <article class="checklist-step" [class.is-complete]="hasProfileStepComplete">
+        <span class="step-status" aria-hidden="true">
+          <span class="material-symbols-outlined">{{ hasProfileStepComplete ? 'check_circle' : 'radio_button_unchecked' }}</span>
+        </span>
+        <div class="step-copy">
+          <h3>Create a Job Profile</h3>
+          <p>Add the job titles you want and what matters most to you.</p>
+        </div>
+        <a href="/dashboard/identities" class="step-cta" (click)="navigateTo('/dashboard/identities', $event)">
+          {{ hasProfileStepComplete ? 'Manage profiles' : 'Create a Job Profile' }}
+        </a>
+      </article>
+
+      <article class="checklist-step" [class.is-complete]="hasSearchStepComplete">
+        <span class="step-status" aria-hidden="true">
+          <span class="material-symbols-outlined">{{ hasSearchStepComplete ? 'check_circle' : 'radio_button_unchecked' }}</span>
+        </span>
+        <div class="step-copy">
+          <h3>Run your first job search</h3>
+          <p>Click Find Jobs to search and score fresh matches automatically.</p>
+        </div>
+        <a href="/dashboard/job-discovery" class="step-cta" (click)="navigateTo('/dashboard/job-discovery', $event)">
+          {{ hasSearchStepComplete ? 'View Job Discovery' : 'Find Jobs' }}
+        </a>
+      </article>
+
+      <article class="checklist-step" [class.is-complete]="hasAlertStepComplete">
+        <span class="step-status" aria-hidden="true">
+          <span class="material-symbols-outlined">{{ hasAlertStepComplete ? 'check_circle' : 'radio_button_unchecked' }}</span>
+        </span>
+        <div class="step-copy">
+          <h3>Set up a job alert <span class="optional-tag">optional</span></h3>
+          <p>Get a daily or weekly email when new matching jobs appear.</p>
+        </div>
+        <a href="/dashboard/job-discovery" class="step-cta" (click)="navigateTo('/dashboard/job-discovery', $event)">
+          {{ hasAlertStepComplete ? 'Manage alerts' : 'Set up an alert' }}
+        </a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Search Status Strip -->
+<section class="search-status-section">
+  <div class="search-status-strip" [class.is-active]="hasActiveSearch">
+    <div class="status-copy">
+      <span class="status-icon material-symbols-outlined" aria-hidden="true">
+        {{ hasActiveSearch ? 'progress_activity' : 'check_circle' }}
+      </span>
+      <div>
+        <p class="status-label">Search Status</p>
+        <p class="status-line">{{ searchStatusLine }}</p>
+      </div>
+    </div>
+    <a
+      [href]="findJobsHref"
+      class="primary-action-link"
+      (click)="navigateTo('/dashboard/job-discovery', $event, preferredProfileId ? { identityId: preferredProfileId } : undefined)"
+    >
+      <span class="material-symbols-outlined">travel_explore</span>
+      Find Jobs
+    </a>
+  </div>
+</section>
+
+<!-- Summary Metric Strip -->
 <section class="stats-section">
   <div class="stats-grid">
-    <!-- Total Jobs Scraped Card -->
+    <div class="stat-card">
+      <div class="stat-header">
+        <span class="material-symbols-outlined stat-icon">person_search</span>
+      </div>
+      <h3 class="stat-label">Job Profiles</h3>
+      <p class="stat-value">{{ identities.length }}</p>
+    </div>
+
     <div class="stat-card">
       <div class="stat-header">
         <span class="material-symbols-outlined stat-icon">dataset</span>
-        <span class="stat-badge">ALL TIME</span>
       </div>
-      <h3 class="stat-label">Total Jobs Scraped</h3>
+      <h3 class="stat-label">Jobs Analyzed</h3>
       <p class="stat-value">{{ totalJobsScrapedCount }}</p>
     </div>
 
-    <!-- Top AI-Scored Card (Featured) -->
     <div class="stat-card stat-card-featured">
       <div class="stat-header">
         <span class="material-symbols-outlined stat-icon">auto_awesome</span>
         <span class="stat-badge-featured">AI Insight</span>
       </div>
-      <h3 class="stat-label">Top AI-Scored Jobs</h3>
+      <h3 class="stat-label">Top Matches</h3>
       <p class="stat-value">{{ topAiScoredCount }}</p>
     </div>
-
   </div>
 </section>
 
-<section class="stats-section">
-  <div class="section-header workflow-visibility-header">
-    <div>
-      <h2>Cumulative Discoveries by Workflow</h2>
-      <p>All-time persisted counters grouped by crawler workflow (jobs for crawler workflows, companies for company discovery).</p>
-    </div>
-  </div>
-
-  <div class="stats-grid" *ngIf="!loadingWorkflowCumulativeJobs; else cumulativeJobsLoading">
-    <div class="stat-card" *ngFor="let workflow of workflowCumulativeJobsRows">
-      <div class="stat-header">
-        <span class="material-symbols-outlined stat-icon">bar_chart</span>
-        <span class="stat-badge">{{ workflow.workflow_id }}</span>
-      </div>
-      <h3 class="stat-label">{{ getWorkflowLabel(workflow.workflow_id) }} • {{ getCumulativeCounterLabel(workflow.workflow_id) }}</h3>
-      <p class="stat-value">{{ workflow.discovered_jobs_cumulative }}</p>
-    </div>
-  </div>
-
-  <ng-template #cumulativeJobsLoading>
-    <div class="loading-placeholder">Loading cumulative workflow jobs...</div>
-  </ng-template>
-</section>
-
-<section class="crawler-overview-section">
-  <div class="crawler-overview-card" *ngIf="activitySummary && !activitySummaryLoading">
-    <p class="crawler-eyebrow">Crawler & Scoring Activity</p>
-    <h3>{{ activitySummary.active_workflows.length > 0 ? 'Active Workflows' : 'No Active Workflows' }}</h3>
-    
-    <div *ngIf="activitySummary.active_workflows.length > 0" class="active-workflows-list-dashboard">
-      <div *ngFor="let workflow of activitySummary.active_workflows" class="workflow-item-dashboard">
-        <span class="workflow-status-badge-dashboard" [class.workflow-status-running]="workflow.status === 'running'">
-          {{ workflow.status }}
-        </span>
-        <span class="workflow-name">{{ workflow.workflow_id }}</span>
-        <span *ngIf="workflow.message" class="workflow-message">{{ workflow.message }}</span>
-      </div>
-    </div>
-
-    <p *ngIf="activitySummary.active_workflows.length === 0" class="no-active-text">No active crawl or scoring workflows</p>
-
-    <div class="queue-depth-summary-dashboard">
-      <h4 class="queue-header">Global Queue Backlog</h4>
-      <p class="queue-note">Global counts across all identities</p>
-      <div class="queue-items-dashboard">
-        <div *ngIf="activitySummary.global_queue_depth.crawler_trigger > 0" class="queue-item-dashboard">
-          <span>Crawler triggers:</span> <strong>{{ activitySummary.global_queue_depth.crawler_trigger }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.crawler_ycombinator > 0" class="queue-item-dashboard">
-          <span>YC discovery:</span> <strong>{{ activitySummary.global_queue_depth.crawler_ycombinator }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.crawler_hackernews > 0" class="queue-item-dashboard">
-          <span>HN discovery:</span> <strong>{{ activitySummary.global_queue_depth.crawler_hackernews }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.crawler_ats_job_extraction > 0" class="queue-item-dashboard">
-          <span>ATS extraction:</span> <strong>{{ activitySummary.global_queue_depth.crawler_ats_job_extraction }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.crawler_levelsfyi > 0" class="queue-item-dashboard">
-          <span>LevelsFyi crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_levelsfyi }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.crawler_4dayweek > 0" class="queue-item-dashboard">
-          <span>4DayWeek crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_4dayweek }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.crawler_enrichment_ats > 0" class="queue-item-dashboard">
-          <span>Enrichment:</span> <strong>{{ activitySummary.global_queue_depth.crawler_enrichment_ats }}</strong>
-        </div>
-        <div *ngIf="activitySummary.global_queue_depth.job_scoring > 0" class="queue-item-dashboard">
-          <span>Job scoring:</span> <strong>{{ activitySummary.global_queue_depth.job_scoring }}</strong>
-        </div>
-        <div *ngIf="isQueueEmpty(activitySummary.global_queue_depth)" class="queue-item-dashboard">
-          <span class="queue-empty">No pending work</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="crawler-overview-card" *ngIf="activitySummaryLoading">
-    <p class="crawler-eyebrow">Crawler & Scoring Activity</p>
-    <p>Loading activity status...</p>
-  </div>
-</section>
-
-<section class="workflow-visibility-section">
-  <div class="section-header workflow-visibility-header">
-    <div>
-      <h2>Last Completed Run per Workflow</h2>
-      <p *ngIf="lastRunCompletedAtLabel">Completed {{ lastRunCompletedAtLabel }}</p>
-      <p *ngIf="!lastRunCompletedAtLabel && !loadingWorkflowStats">Workflow visibility from the latest completed run.</p>
-    </div>
-    <a routerLink="/dashboard/job-discovery" class="view-all-link">Open Job Discovery</a>
-  </div>
-
-  <div class="workflow-grid" *ngIf="!loadingWorkflowStats && hasWorkflowStats; else workflowStatsState">
-    <article class="workflow-card" *ngFor="let workflow of workflowStatsRows">
-      <div class="workflow-card-header">
-        <h3>{{ getWorkflowLabel(workflow.workflow_id) }}</h3>
-        <span class="workflow-chip">{{ workflow.workflow_id }}</span>
-      </div>
-
-      <div class="workflow-stat-row">
-        <span>Discovered jobs</span>
-        <strong>{{ workflow.discovered_jobs }}</strong>
-      </div>
-
-      <div class="workflow-stat-row">
-        <span>Discovered companies</span>
-        <strong>{{ workflow.discovered_companies }}</strong>
-      </div>
-    </article>
-  </div>
-
-  <ng-template #workflowStatsState>
-    <div class="workflow-empty-state" *ngIf="!loadingWorkflowStats; else workflowStatsLoading">
-      No completed crawl run is available yet.
-    </div>
-  </ng-template>
-
-  <ng-template #workflowStatsLoading>
-    <div class="loading-placeholder">Loading workflow visibility...</div>
-  </ng-template>
-</section>
-
-<!-- Top Scored Opportunities Section -->
+<!-- Top Matches Feed -->
 <section class="opportunities-section">
   <div class="section-header">
-    <h2>Top Scored Opportunities</h2>
-    <a routerLink="/dashboard/job-discovery" class="view-all-link">View All</a>
+    <div>
+      <h2>Top Matches</h2>
+      <p class="section-subtitle">Your highest-scoring opportunities, ranked by AI fit.</p>
+    </div>
+    <a href="/dashboard/job-discovery" class="view-all-link" (click)="navigateTo('/dashboard/job-discovery', $event)">View All</a>
   </div>
 
-  <div class="jobs-feed" *ngIf="!loadingJobs && topScoredJobs.length > 0; else jobsLoading">
-    <div class="job-card" *ngFor="let job of topScoredJobs">
+  <div class="jobs-feed" *ngIf="!loadingJobs && !loadingIdentities && topScoredJobs.length > 0; else topMatchesState">
+    <article
+      class="job-card"
+      tabindex="0"
+      role="link"
+      *ngFor="let job of topScoredJobs"
+      (click)="openTopMatch(job)"
+      (keydown.enter)="openTopMatch(job)"
+    >
       <div class="job-card-header">
         <div class="company-avatar">{{ getCompanyInitials(job.company_name || '') }}</div>
         <div class="job-details">
           <div class="job-title-row">
             <h4 class="job-title">{{ job.title }}</h4>
-            <span class="job-badge" *ngIf="(job.score?.weighted_score ?? 0) >= 4.5">New</span>
+            <span class="job-badge" *ngIf="(job.score?.weighted_score ?? 0) >= 4.5">Top fit</span>
           </div>
           <p class="job-company">{{ job.company_name }} • {{ job.location }}</p>
         </div>
         <div class="job-score">
           <div class="score-display">
             <span class="material-symbols-outlined">star</span>
-            <span class="score-value">{{ job.score?.weighted_score | number: '1.1-1' }}</span>
+            <span class="score-value">{{ formatMatchScore(job) }}</span>
           </div>
           <p class="score-label">AI FIT SCORE</p>
         </div>
@@ -177,10 +147,26 @@
           <span class="tag" *ngFor="let tag of getJobTags(job)">{{ tag }}</span>
         </div>
       </div>
-    </div>
+    </article>
   </div>
 
-  <ng-template #jobsLoading>
-    <div class="loading-placeholder">{{ loadingJobs ? 'Loading opportunities...' : 'No scored opportunities yet.' }}</div>
+  <ng-template #topMatchesState>
+    <div class="loading-placeholder" *ngIf="loadingJobs || loadingIdentities">
+      Loading matches...
+    </div>
+
+    <div class="empty-state-card" *ngIf="!loadingJobs && !loadingIdentities && identities.length === 0">
+      <span class="material-symbols-outlined empty-icon">person_search</span>
+      <h3>Create a Job Profile to see matches</h3>
+      <p>Add the roles and preferences that matter to you, then we'll find and score jobs for you.</p>
+      <a href="/dashboard/identities" class="primary-action-link" (click)="navigateTo('/dashboard/identities', $event)">Create a Job Profile</a>
+    </div>
+
+    <div class="empty-state-card" *ngIf="!loadingJobs && !loadingIdentities && identities.length > 0 && topScoredJobs.length === 0">
+      <span class="material-symbols-outlined empty-icon">search_insights</span>
+      <h3>No matches scored yet</h3>
+      <p>Run a job search for your Job Profile and AI-scored matches will appear here automatically.</p>
+      <a href="/dashboard/job-discovery" class="primary-action-link" (click)="navigateTo('/dashboard/job-discovery', $event)">Open Job Discovery</a>
+    </div>
   </ng-template>
 </section>

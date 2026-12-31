@@ -56,26 +56,35 @@ export class AuthService {
     return Boolean(this.getToken());
   }
 
-  // Client-side navigation hint only; the API validates the token and admin role.
-  isAdmin(): boolean {
+  getSubject(): string | null {
+    const payload = this.getTokenPayload();
+    const sub = payload?.['sub'];
+    return typeof sub === 'string' && sub.trim() ? sub.trim() : null;
+  }
+
+  private getTokenPayload(): Record<string, unknown> | null {
     const token = this.getToken();
     if (!token) {
-      return false;
+      return null;
     }
 
     const parts = token.split('.');
     if (parts.length !== 3) {
-      return false;
+      return null;
     }
 
     try {
       const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
       const padded = base64.padEnd(base64.length + (4 - (base64.length % 4)) % 4, '=');
-      const payload = JSON.parse(atob(padded)) as { role?: unknown };
-      return payload.role === 'admin';
+      return JSON.parse(atob(padded)) as Record<string, unknown>;
     } catch {
-      return false;
+      return null;
     }
+  }
+
+  // Client-side navigation hint only; the API validates the token and admin role.
+  isAdmin(): boolean {
+    return this.getTokenPayload()?.['role'] === 'admin';
   }
 
   logout(redirectToLogin = true): void {

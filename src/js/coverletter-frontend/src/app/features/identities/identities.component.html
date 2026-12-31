@@ -4,26 +4,26 @@
   <header class="page-header">
     <div>
       <p class="eyebrow">The Curator</p>
-      <h3>Curated Personas</h3>
-      <p class="page-description">Define multiple professional identities to tailor your job discovery scope and fine-tune cover letter intelligence based on your specific career objectives.</p>
+      <h3>Job Profiles</h3>
+      <p class="page-description">Tell us which job titles you want and what matters most to you. Your Job Profiles power search and AI scoring.</p>
     </div>
-    <button class="primary-button" type="button" (click)="openCreateModal()">
+    <button class="primary-button" type="button" data-tour="new-profile-btn" (click)="openCreateModal()">
       <span class="material-symbols-outlined">person_add</span>
-      <span>Add Identity</span>
+      <span>New Profile</span>
     </button>
   </header>
 
   <!-- Loading state -->
   <div *ngIf="loading" class="empty-state">
     <span class="material-symbols-outlined spin">progress_activity</span>
-    <p>Loading identities&hellip;</p>
+    <p>Loading Job Profiles&hellip;</p>
   </div>
 
   <!-- Empty state -->
   <div *ngIf="!loading && identities.length === 0" class="empty-state">
     <span class="material-symbols-outlined">person_search</span>
-    <p>No identities yet. Create one to get started.</p>
-    <button class="primary-button" type="button" (click)="openCreateModal()">Create your first identity</button>
+    <p>No Job Profiles yet. Create one to start finding jobs.</p>
+    <button class="primary-button" type="button" (click)="openCreateModal()">Create your first Job Profile</button>
   </div>
 
   <!-- Bento Grid -->
@@ -46,8 +46,8 @@
             <span class="material-symbols-outlined">{{ getIdentityIcon(i) }}</span>
           </div>
           <div>
-            <h4 class="card-title">{{ identity.identity }}</h4>
-            <p class="card-subtitle">{{ identity.name || '—' }}</p>
+            <h4 class="card-title">{{ displayName(identity) }}</h4>
+            <p class="card-subtitle" *ngIf="identity.description">{{ identity.description }}</p>
           </div>
         </div>
         <div class="card-actions">
@@ -70,30 +70,31 @@
           >
             <span class="material-symbols-outlined">{{ getIdentityIcon(i) }}</span>
           </div>
-          <h4 class="card-title">{{ identity.identity }}</h4>
+          <h4 class="card-title">{{ displayName(identity) }}</h4>
         </div>
         <div class="edit-fields">
           <div class="edit-row">
-            <input [(ngModel)]="editName" type="text" placeholder="Full name" class="field-input" />
+            <input [(ngModel)]="editName" type="text" placeholder="Profile Name" class="field-input" />
           </div>
-          <textarea [(ngModel)]="editDescription" placeholder="Description" rows="2" class="field-input full-width"></textarea>
+          <textarea [(ngModel)]="editDescription" placeholder="Short bio or focus" rows="2" class="field-input full-width"></textarea>
         </div>
       </div>
 
-      <!-- ── Body grid: Scope + Stats ── -->
+      <!-- ── Body grid: Target Roles ── -->
       <div class="body-grid">
 
-        <!-- Discovery Scope -->
+        <!-- Target Roles -->
         <div class="scope-section">
           <div class="section-title-row">
-            <h5 class="section-title">Discovery Scope</h5>
+            <h5 class="section-title">Target Roles</h5>
             <button
               *ngIf="editCardIndex !== i"
               type="button"
               class="link-btn"
               (click)="startEdit(i)"
-            >Manage Tags</button>
+            >Edit roles</button>
           </div>
+          <p class="section-hint">Roles control which jobs are searched for.</p>
 
           <!-- View mode tags -->
           <div *ngIf="editCardIndex !== i" class="tag-list">
@@ -102,7 +103,7 @@
               class="role-tag"
             >{{ role }}</span>
             <span *ngIf="normalizeRoles(identity.roles).length === 0" class="empty-hint">
-              No roles defined.
+              No target roles yet.
             </span>
           </div>
 
@@ -115,7 +116,7 @@
               <input
                 [(ngModel)]="editRoles[rIdx]"
                 type="text"
-                placeholder="Role"
+                placeholder="e.g. Backend Engineer"
                 class="field-input"
               />
               <button type="button" class="icon-btn danger small" (click)="removeRole(rIdx)" title="Remove">
@@ -128,49 +129,37 @@
           </div>
         </div>
 
-        <!-- Quick Stats -->
-        <div class="quick-stats">
-          <div class="stat-item">
-            <p class="stat-value">—</p>
-            <p class="stat-label">Matches</p>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat-item">
-            <p class="stat-value">—</p>
-            <p class="stat-label">Affinity</p>
-          </div>
-        </div>
-
       </div>
 
-      <!-- ── Scheduled Crawl ── -->
+      <!-- ── Automatic job search ── -->
       <label class="scheduled-crawl-toggle">
         <span>
-          <strong>Scheduled crawls</strong>
-          <small>Allow the scheduler to discover jobs for this identity.</small>
+          <strong>Automatic job search</strong>
+          <small>Automatically check for new matching jobs on a schedule.</small>
         </span>
         <input
           type="checkbox"
           [checked]="scheduledCrawlEnabled(identity)"
           [disabled]="isSavingScheduledCrawl(identity)"
           (change)="toggleScheduledCrawl(identity, $any($event.target).checked)"
-          [attr.aria-label]="'Enable scheduled crawls for ' + identity.identity"
+          [attr.aria-label]="'Enable automatic job search for ' + displayName(identity)"
         />
       </label>
 
       <!-- ── Preferences & Weights ── -->
       <div class="preferences-section">
         <div class="section-title-row">
-          <h5 class="section-title">Preferences &amp; Weights</h5>
+          <h5 class="section-title">What Matters to You (AI Scoring Preferences)</h5>
           <button
             *ngIf="editCardIndex === i"
             type="button"
             class="link-btn"
             (click)="addPreference()"
           >
-            <span class="material-symbols-outlined">add_circle</span> Add Preference
+            <span class="material-symbols-outlined">add_circle</span> Add preference
           </button>
         </div>
+        <p class="section-hint">Preferences and weights (1–5) control how the AI scores each job.</p>
 
         <!-- View mode preferences -->
         <div *ngIf="editCardIndex !== i" class="pref-list">
@@ -193,7 +182,7 @@
             </div>
           </div>
           <p *ngIf="!identity.preferences || identity.preferences.length === 0" class="empty-hint">
-            No preferences defined.
+            No preferences yet.
           </p>
         </div>
 
@@ -201,7 +190,7 @@
         <div *ngIf="editCardIndex === i" class="pref-edit-list">
           <div *ngFor="let pref of editPreferences; let pIdx = index" class="pref-edit-row">
             <input [(ngModel)]="pref.key" type="text" placeholder="key" class="field-input pref-key-input" />
-            <input [(ngModel)]="pref.guidance" type="text" placeholder="Guidance" class="field-input pref-label-input" />
+            <input [(ngModel)]="pref.guidance" type="text" placeholder="What matters" class="field-input pref-label-input" />
             <div class="weight-dots editable">
               <div
                 *ngFor="let dot of dotRange"
@@ -231,46 +220,81 @@
 
 </section>
 
-<!-- ── Create Identity Modal ── -->
+<!-- ── Create Job Profile Modal ── -->
 <div *ngIf="showCreateModal" class="modal-backdrop" (click)="closeCreateModal()">
   <div class="modal" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
     <div class="modal-header">
-      <h4 id="create-modal-title">New Identity</h4>
+      <h4 id="create-modal-title">New Job Profile</h4>
       <button type="button" class="icon-btn" (click)="closeCreateModal()" aria-label="Close">
         <span class="material-symbols-outlined">close</span>
       </button>
     </div>
     <div class="modal-body">
       <div class="form-group">
-        <label class="form-label">Identity slug <span class="required">*</span></label>
+        <label class="form-label">Profile Name <span class="required">*</span></label>
         <input
-          [(ngModel)]="newIdentityId"
+          [(ngModel)]="newName"
           type="text"
-          placeholder="e.g. backend-eng"
+          placeholder="e.g. Backend Engineer"
           class="field-input full-width"
         />
       </div>
       <div class="form-group">
-        <label class="form-label">Full name</label>
-        <input [(ngModel)]="newName" type="text" placeholder="Your name" class="field-input full-width" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Description</label>
-        <textarea [(ngModel)]="newDescription" rows="2" placeholder="Brief description" class="field-input full-width"></textarea>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Roles <span class="hint">(comma-separated)</span></label>
+        <label class="form-label">Target Roles <span class="hint">(comma-separated)</span></label>
         <input
           [(ngModel)]="newRolesInput"
           type="text"
           placeholder="backend engineer, golang developer"
           class="field-input full-width"
         />
+        <p class="form-hint">These roles tell us which jobs to search for.</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Short bio / focus <span class="hint">(optional)</span></label>
+        <textarea [(ngModel)]="newDescription" rows="2" placeholder="A short note about what you're looking for" class="field-input full-width"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Quick-add AI preferences <span class="hint">(optional)</span></label>
+        <p class="form-hint">Pick any that matter to you. Each has a guidance note and a weight you can adjust below.</p>
+        <div class="quick-add-chips">
+          <button
+            type="button"
+            class="quick-chip"
+            *ngFor="let option of quickAddPreferenceOptions"
+            [class.is-selected]="isQuickAddPreferenceSelected(option.id)"
+            [attr.aria-pressed]="isQuickAddPreferenceSelected(option.id)"
+            (click)="toggleQuickAddPreference(option.id)"
+          >
+            <span class="material-symbols-outlined">{{ isQuickAddPreferenceSelected(option.id) ? 'check' : 'add' }}</span>
+            {{ option.label }}
+          </button>
+        </div>
+
+        <div *ngIf="selectedQuickAddOptions.length > 0" class="quick-add-preview">
+          <div *ngFor="let option of selectedQuickAddOptions" class="quick-add-preview-row">
+            <div class="quick-add-pref-copy">
+              <span class="quick-add-key">{{ option.key }}</span>
+              <span class="quick-add-guidance">{{ option.guidance }}</span>
+            </div>
+            <div class="quick-add-weight">
+              <div class="weight-dots editable">
+                <div
+                  *ngFor="let dot of dotRange"
+                  class="weight-dot"
+                  [class.is-filled]="dot <= getQuickAddWeight(option)"
+                  (click)="setQuickAddWeight(option.id, dot)"
+                  [attr.title]="'Set weight ' + dot"
+                ></div>
+              </div>
+              <span class="weight-number">{{ getQuickAddWeight(option) }}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
       <button type="button" class="secondary-button" (click)="closeCreateModal()">Cancel</button>
-      <button type="button" class="primary-button" (click)="createIdentity()">Create Identity</button>
+      <button type="button" class="primary-button" (click)="createIdentity()">Create Profile</button>
     </div>
   </div>
 </div>

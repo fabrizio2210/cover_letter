@@ -1,24 +1,235 @@
-/* ===================== PAGE CONTENT ===================== */
-.stats-section {
-  margin-bottom: 3rem;
+/* ===================== SHARED ===================== */
+.getting-started-section,
+.search-status-section,
+.stats-section,
+.opportunities-section {
+  margin-bottom: 2rem;
 }
 
+.eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.section-subtitle {
+  margin: 0.35rem 0 0;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+/* ===================== GETTING STARTED ===================== */
+.getting-started-card {
+  background: #ffffff;
+  border: 1px solid #dfe8fa;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 6px 22px rgba(18, 38, 74, 0.05);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.section-header h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+.checklist-header {
+  align-items: flex-start;
+}
+
+.dismiss-button {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.25rem;
+}
+
+.dismiss-button:hover {
+  color: #0f172a;
+  text-decoration: underline;
+}
+
+.checklist-steps {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.checklist-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  background: #f8fafc;
+}
+
+.checklist-step.is-complete {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.step-status .material-symbols-outlined {
+  font-size: 1.45rem;
+  color: #94a3b8;
+}
+
+.checklist-step.is-complete .step-status .material-symbols-outlined {
+  color: #16a34a;
+}
+
+.step-copy h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.step-copy p {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.optional-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748b;
+  background: #e2e8f0;
+  border-radius: 999px;
+  padding: 0.15rem 0.45rem;
+}
+
+.step-cta {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0053db;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.step-cta:hover {
+  text-decoration: underline;
+}
+
+/* ===================== SEARCH STATUS ===================== */
+.search-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid #d8e3ff;
+  background: linear-gradient(120deg, #f4f7ff 0%, #edf2ff 100%);
+}
+
+.search-status-strip.is-active {
+  border-color: #b8cfff;
+  box-shadow: 0 8px 24px rgba(22, 72, 179, 0.1);
+}
+
+.status-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.status-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.search-status-strip.is-active .status-icon {
+  color: #0053db;
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.status-label {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.status-line {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.primary-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #497cff, #0053db);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(0, 83, 219, 0.2);
+  white-space: nowrap;
+}
+
+.primary-action-link:hover {
+  transform: translateY(-1px);
+}
+
+.primary-action-link .material-symbols-outlined {
+  font-size: 1.05rem;
+}
+
+/* ===================== STATS ===================== */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1.5rem;
-}
-
-@media (min-width: 1024px) {
-  .stats-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.25rem;
 }
 
 .stat-card {
   background-color: #ffffff;
-  border-radius: 0.75rem;
-  padding: 1.5rem;
+  border-radius: 0.85rem;
+  padding: 1.35rem;
   border: 1px solid #e2e8f0;
   transition: all 0.2s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -42,7 +253,7 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .stat-icon {
@@ -51,22 +262,6 @@
 }
 
 .stat-card-featured .stat-icon {
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.stat-badge {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #94a3b8;
-  background-color: #f1f5f9;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  text-transform: uppercase;
-}
-
-.stat-card-featured .stat-badge {
-  background-color: rgba(255, 255, 255, 0.2);
   color: rgba(255, 255, 255, 0.9);
 }
 
@@ -87,7 +282,7 @@
   letter-spacing: 0.05em;
   color: #64748b;
   text-transform: uppercase;
-  margin: 0.5rem 0 0.75rem 0;
+  margin: 0.25rem 0 0.6rem 0;
 }
 
 .stat-card-featured .stat-label {
@@ -105,165 +300,14 @@
   color: #ffffff;
 }
 
-.crawler-overview-section {
-  margin-bottom: 2rem;
-}
-
-.crawler-overview-card {
-  border-radius: 1rem;
-  padding: 1.25rem;
-  color: #eff4ff;
-  background: linear-gradient(145deg, #0d2c70 0%, #1d3e89 100%);
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.12);
-}
-
-.crawler-eyebrow {
-  margin: 0;
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #8ec3ff;
-  font-weight: 700;
-}
-
-.crawler-overview-card h3 {
-  margin: 0.5rem 0;
-  font-size: 1.2rem;
-}
-
-.crawler-overview-card p {
-  margin: 0;
-  color: #c8daff;
-  font-size: 0.9rem;
-}
-
-.crawler-progress-row {
-  margin-top: 0.95rem;
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: #d6e5ff;
-}
-
-.crawler-progress-track {
-  margin-top: 0.45rem;
-  background: rgba(255, 255, 255, 0.2);
-  height: 0.42rem;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.crawler-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #66b4ff 0%, #9dd1ff 100%);
-  transition: width 0.2s ease;
-}
-
-.workflow-visibility-section {
-  margin-bottom: 2rem;
-}
-
-.workflow-visibility-header {
-  margin-bottom: 1rem;
-}
-
-.workflow-visibility-header p {
-  margin: 0.35rem 0 0;
-  color: #64748b;
-  font-size: 0.9rem;
-}
-
-.workflow-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
-}
-
-.workflow-card {
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.9rem;
-  padding: 1.1rem;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-}
-
-.workflow-card-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  align-items: flex-start;
-  margin-bottom: 1rem;
-}
-
-.workflow-card-header h3 {
-  margin: 0;
-  font-size: 0.95rem;
-  color: #0f172a;
-}
-
-.workflow-chip {
-  flex-shrink: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #475569;
-  background-color: #e2e8f0;
-  border-radius: 999px;
-  padding: 0.25rem 0.55rem;
-}
-
-.workflow-stat-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding-top: 0.75rem;
-  margin-top: 0.75rem;
-  border-top: 1px solid #e2e8f0;
-  color: #475569;
-  font-size: 0.9rem;
-}
-
-.workflow-stat-row strong {
-  color: #0f172a;
-  font-size: 1rem;
-}
-
-.workflow-empty-state {
-  background-color: #ffffff;
-  border: 1px dashed #cbd5e1;
-  border-radius: 0.9rem;
-  padding: 1.5rem;
-  text-align: center;
-  color: #64748b;
-}
-
-/* ===================== OPPORTUNITIES SECTION ===================== */
-.opportunities-section {
-  margin-top: 3rem;
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-}
-
-.section-header h2 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1a1a1a;
-  margin: 0;
-}
-
+/* ===================== TOP MATCHES ===================== */
 .view-all-link {
   font-size: 0.875rem;
   font-weight: 600;
   color: #2563eb;
   text-decoration: none;
   transition: color 0.2s ease;
+  white-space: nowrap;
 }
 
 .view-all-link:hover {
@@ -281,16 +325,19 @@
 
 .job-card {
   background-color: #ffffff;
-  border-radius: 0.75rem;
+  border-radius: 0.85rem;
   padding: 1.25rem;
   border: 1px solid #e2e8f0;
-  margin-bottom: 1rem;
   transition: all 0.2s ease;
+  cursor: pointer;
 }
 
-.job-card:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+.job-card:hover,
+.job-card:focus-visible {
+  border-color: #b8cfff;
+  box-shadow: 0 8px 20px rgba(18, 38, 74, 0.1);
+  transform: translateY(-1px);
+  outline: none;
 }
 
 .job-card-header {
@@ -411,24 +458,6 @@
   border-radius: 0.375rem;
 }
 
-.draft-button {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #1a1a1a;
-  background-color: transparent;
-  border: none;
-  cursor: pointer;
-  transition: color 0.2s ease;
-  padding: 0;
-  margin: 0;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.draft-button:hover {
-  color: #2563eb;
-}
-
 .loading-placeholder {
   text-align: center;
   padding: 2rem;
@@ -436,121 +465,54 @@
   font-style: italic;
 }
 
-.active-workflows-list-dashboard {
-  margin: 0.8rem 0;
+.empty-state-card {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 0.5rem;
+  padding: 2rem;
+  text-align: center;
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 1rem;
+  color: #64748b;
 }
 
-.workflow-item-dashboard {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.8rem;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 0.6rem;
-  font-size: 0.85rem;
-  color: #d6e5ff;
+.empty-state-card .empty-icon {
+  font-size: 2.25rem;
+  color: #94a3b8;
 }
 
-.workflow-status-badge-dashboard {
-  display: inline-block;
-  padding: 0.15rem 0.4rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.15);
-  color: #c8daff;
+.empty-state-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #0f172a;
 }
 
-.workflow-status-running {
-  background: rgba(255, 235, 130, 0.2);
-  color: #ffeb82;
+.empty-state-card p {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  max-width: 32rem;
 }
 
-.workflow-name {
-  font-weight: 600;
-  color: #eff4ff;
-}
-
-.workflow-message {
-  color: #b8d4ff;
-  font-size: 0.75rem;
-  margin-left: auto;
-}
-
-.no-active-text {
-  color: #c8daff;
-}
-
-.queue-depth-summary-dashboard {
-  margin-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-  padding-top: 1rem;
-}
-
-.queue-header {
-  margin: 0 0 0.3rem;
-  color: #eff4ff;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.queue-note {
-  margin: 0 0 0.6rem;
-  color: #b8d4ff;
-  font-size: 0.75rem;
-  font-style: italic;
-}
-
-.queue-items-dashboard {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.queue-item-dashboard {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.3rem 0.4rem;
-  font-size: 0.8rem;
-  color: #d6e5ff;
-}
-
-.queue-item-dashboard strong {
-  color: #a8d8ff;
-  font-weight: 700;
-  margin-left: 0.5rem;
-}
-
-.queue-empty {
-  color: #b8d4ff;
-  font-style: italic;
-}
-
-/* ===================== RESPONSIVE ===================== */
 @media (max-width: 768px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .checklist-step {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .step-cta {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding-left: 2.3rem;
   }
 
   .job-card-header,
-  .job-card-footer,
-  .workflow-card-header {
+  .job-card-footer {
     flex-direction: column;
     align-items: flex-start;
   }
 
   .job-score {
     text-align: left;
-  }
-}
-
-@media (min-width: 1920px) {
-  .stats-grid {
-    grid-template-columns: repeat(4, 1fr);
   }
 }

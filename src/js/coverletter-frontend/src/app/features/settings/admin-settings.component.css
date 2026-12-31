@@ -108,3 +108,232 @@
   justify-content: space-between;
   gap: 1rem;
 }
+
+.telemetry-section {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.section-intro h4 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.section-intro p {
+  margin: 0.3rem 0 0;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.telemetry-card h5 {
+  margin: 0;
+  font-size: 1rem;
+  color: #0f172a;
+}
+
+.telemetry-card .card-header p {
+  margin: 0.25rem 0 0;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.telemetry-subsection {
+  margin-top: 1rem;
+}
+
+.telemetry-subsection h6 {
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.active-workflows-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.workflow-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.6rem;
+  background: #f7f9ff;
+  font-size: 0.82rem;
+  color: #3a4d6f;
+}
+
+.workflow-status-badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #dbe8ff;
+  color: #1648b3;
+}
+
+.workflow-status-running {
+  background: #fff8e8;
+  color: #b8860b;
+}
+
+.workflow-name {
+  font-weight: 600;
+  color: #1f3355;
+}
+
+.workflow-id {
+  font-size: 0.72rem;
+  color: #64748b;
+  background: #e2e8f0;
+  border-radius: 999px;
+  padding: 0.1rem 0.45rem;
+}
+
+.workflow-message {
+  color: #7c8ea8;
+  font-size: 0.76rem;
+  margin-left: auto;
+}
+
+.queue-note {
+  margin: 0 0 0.5rem;
+  color: #7c8ea8;
+  font-size: 0.76rem;
+  font-style: italic;
+}
+
+.queue-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.queue-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.45rem;
+  background: #f8fafc;
+  font-size: 0.84rem;
+  color: #3a4d6f;
+}
+
+.queue-item strong {
+  color: #2f63da;
+  font-weight: 700;
+}
+
+.queue-empty {
+  color: #7c8ea8;
+  font-style: italic;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.telemetry-metric-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  padding: 1rem;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.telemetry-metric-card h6 {
+  margin: 0.6rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.telemetry-metric-card p {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #2563eb;
+}
+
+.metric-chip {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+  background: #e2e8f0;
+  border-radius: 999px;
+  padding: 0.2rem 0.5rem;
+}
+
+.workflow-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.55rem;
+  margin-top: 0.55rem;
+  border-top: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 0.84rem;
+}
+
+.workflow-stat-row strong {
+  color: #0f172a;
+}
+
+.telemetry-muted {
+  margin: 1rem 0 0;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.telemetry-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.7rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.84rem;
+}
+
+.link-button {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.telemetry-empty {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 0.85rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.85rem;
+}

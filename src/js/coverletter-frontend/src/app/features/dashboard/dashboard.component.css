@@ -417,6 +417,22 @@ button.nav-item-secondary.logout-item:hover {
   font-size: 1.5rem;
 }
 
+.top-bar-tour-button {
+  width: auto;
+  gap: 0.35rem;
+  padding: 0 0.75rem;
+}
+
+.top-bar-tour-button .material-symbols-outlined {
+  font-size: 1.25rem;
+}
+
+.tour-button-text {
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ===================== TOAST FEEDBACK ===================== */
 .toast-container {
   position: fixed;

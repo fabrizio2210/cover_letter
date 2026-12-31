@@ -235,7 +235,7 @@ describe('JobDiscoveryComponent identity filtering', () => {
     component.rerankVisibleJobs();
 
     expect(apiServiceSpy.scoreJobDescription).not.toHaveBeenCalled();
-    expect(feedbackServiceSpy.showFeedback).toHaveBeenCalledWith('Select an identity before queueing scoring.', true);
+    expect(feedbackServiceSpy.showFeedback).toHaveBeenCalledWith('Select a Job Profile before re-scoring.', true);
   });
 
   it('rerankSingleJob sends selected identity_id in scoring requests', () => {
@@ -272,7 +272,7 @@ describe('JobDiscoveryComponent identity filtering', () => {
     component.rerankSingleJob(job);
 
     expect(apiServiceSpy.scoreJobDescription).not.toHaveBeenCalled();
-    expect(feedbackServiceSpy.showFeedback).toHaveBeenCalledWith('Select an identity before queueing scoring.', true);
+    expect(feedbackServiceSpy.showFeedback).toHaveBeenCalledWith('Select a Job Profile before re-scoring.', true);
   });
 });
 
@@ -416,26 +416,28 @@ describe('JobDiscoveryComponent refreshJobsOnTerminalProgress', () => {
     expect(apiServiceSpy.getJobDescriptions).toHaveBeenCalledTimes(1);
   });
 
-  it('filters enrichment_retiring_jobs from visible activity workflows', () => {
-    component.activitySummary = {
-      active_workflows: [
-        { workflow_id: 'crawler_4dayweek', status: 'running', message: '' },
-        { workflow_id: 'enrichment_retiring_jobs', status: 'running', message: '' },
-      ],
-      global_queue_depth: {
-        crawler_trigger: 0,
-        crawler_ycombinator: 0,
-        crawler_hackernews: 0,
-        crawler_ats_job_extraction: 0,
-        crawler_levelsfyi: 0,
-        crawler_4dayweek: 0,
-        crawler_enrichment_ats: 0,
-        job_scoring: 0,
-      },
-    } as any;
+  it('shows plain-English profile-scoped search status', () => {
+    component.identities = [{ id: 'identity-1', identity: 'platform-eng', name: 'Platform Engineer' }];
+    component.selectedIdentityId = 'identity-1';
 
-    expect(component.visibleActivityWorkflows.length).toBe(1);
-    expect(component.visibleActivityWorkflows[0].workflow_id).toBe('crawler_4dayweek');
+    expect(component.searchStatusLabel).toBe('Ready');
+    expect(component.selectedIdentityHasActiveProgress).toBeFalse();
+
+    (component as any).setCrawlSnapshots([{
+      run_id: 'run-1',
+      identity_id: 'identity-1',
+      status: 'running',
+      workflow: 'crawler_4dayweek',
+      workflow_id: 'crawler_4dayweek',
+      estimated_total: 10,
+      completed: 2,
+      percent: 20,
+      updated_at: { seconds: 10, nanos: 0 },
+    }]);
+
+    expect(component.searchStatusLabel).toBe('Active');
+    expect(component.selectedIdentityHasActiveProgress).toBeTrue();
+    expect(component.activeIdentityName).toBe('Platform Engineer');
   });
 
   it('does not treat enrichment_retiring_jobs as an active crawl blocker', () => {
@@ -834,6 +836,203 @@ describe('JobDiscoveryComponent source URL display', () => {
 
     expect(sourceLink).toBeNull();
     expect(fallback?.textContent || '').toContain('Source URL not available for this job.');
+  });
+});
+
+describe('JobDiscoveryComponent external-user UX', () => {
+  let fixture: ComponentFixture<JobDiscoveryComponent>;
+  let component: JobDiscoveryComponent;
+  let apiServiceSpy: jasmine.SpyObj<ApiService>;
+  let feedbackServiceSpy: jasmine.SpyObj<FeedbackService>;
+  let identityContextStub: jasmine.SpyObj<IdentityContextService>;
+  let routerStub: jasmine.SpyObj<Router>;
+
+  const emptyPage = {
+    items: [],
+    page: 1,
+    page_size: 25,
+    total_count: 0,
+    total_pages: 0,
+    has_next_page: false,
+    has_prev_page: false,
+  };
+
+  beforeEach(() => {
+    apiServiceSpy = jasmine.createSpyObj('ApiService', [
+      'getJobDescriptions',
+      'getJobPreferenceScores',
+      'getIdentities',
+      'getActiveCrawls',
+      'getActiveScoring',
+      'getActivitySummary',
+      'subscribeToCrawlProgress',
+      'subscribeToScoringProgress',
+      'subscribeToJobUpdates',
+      'scoreJobDescription',
+      'checkJobDescription',
+      'getJobDescription',
+    ]);
+    apiServiceSpy.getJobDescriptions.and.returnValue(of(emptyPage));
+    apiServiceSpy.getJobPreferenceScores.and.returnValue(of([]));
+    apiServiceSpy.getIdentities.and.returnValue(of([]));
+    apiServiceSpy.getActiveCrawls.and.returnValue(of([]));
+    apiServiceSpy.getActiveScoring.and.returnValue(of([]));
+    apiServiceSpy.subscribeToCrawlProgress.and.returnValue(of());
+    apiServiceSpy.subscribeToScoringProgress.and.returnValue(of());
+    apiServiceSpy.subscribeToJobUpdates.and.returnValue(of());
+    apiServiceSpy.scoreJobDescription.and.returnValue(of({ message: 'queued' }));
+    apiServiceSpy.checkJobDescription.and.returnValue(of({ message: 'ok' }));
+    apiServiceSpy.getJobDescription.and.returnValue(of({} as any));
+
+    feedbackServiceSpy = jasmine.createSpyObj('FeedbackService', ['showFeedback']);
+    identityContextStub = jasmine.createSpyObj('IdentityContextService', [
+      'getSelectedIdentityId',
+      'setSelectedIdentityId',
+      'ensureValidIdentityId',
+    ]);
+    identityContextStub.getSelectedIdentityId.and.returnValue('');
+    identityContextStub.ensureValidIdentityId.and.callFake((ids: string[]) => ids[0] || '');
+
+    routerStub = jasmine.createSpyObj('Router', ['navigate', 'createUrlTree', 'serializeUrl']);
+    routerStub.navigate.and.returnValue(Promise.resolve(true));
+    routerStub.createUrlTree.and.returnValue({} as any);
+    routerStub.serializeUrl.and.returnValue('/dashboard/identities');
+
+    TestBed.configureTestingModule({
+      imports: [JobDiscoveryComponent],
+      providers: [
+        { provide: ApiService, useValue: apiServiceSpy },
+        {
+          provide: JobAlertsService,
+          useValue: {
+            listAlerts: () => of([]),
+            createAlert: () => of({} as any),
+            updateAlert: () => of({} as any),
+            deleteAlert: () => of({ message: 'ok' }),
+          },
+        },
+        {
+          provide: UserSettingsService,
+          useValue: { getSettings: () => of({ email: 'owner@example.com', email_verified: true }) },
+        },
+        { provide: FeedbackService, useValue: feedbackServiceSpy },
+        { provide: IdentityContextService, useValue: identityContextStub },
+        { provide: Router, useValue: routerStub },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParamMap: of(convertToParamMap({})),
+          },
+        },
+      ],
+    });
+  });
+
+  function createFixture(): void {
+    fixture = TestBed.createComponent(JobDiscoveryComponent);
+    component = fixture.componentInstance;
+  }
+
+  it('shows a cold-start empty state with a Job Profiles CTA when there are no profiles', () => {
+    createFixture();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Create a Job Profile first');
+    expect(text).not.toContain('No jobs match the current filters.');
+    const cta = fixture.nativeElement.querySelector('.onboarding-empty-state a') as HTMLAnchorElement | null;
+    expect(cta).not.toBeNull();
+    expect(cta?.getAttribute('href')).toBe('/dashboard/identities');
+  });
+
+  it('removes dead controls, global queue backlog, and raw workflow IDs', () => {
+    apiServiceSpy.getIdentities.and.returnValue(of([
+      { id: 'identity-1', identity: 'backend-engineer', name: 'Backend Engineer', roles: ['Backend Engineer'] },
+    ]));
+    createFixture();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).not.toContain('Filter Options');
+    expect(text).not.toContain('AI Skill Gap Analysis');
+    expect(text).not.toContain('Global Queue Backlog');
+    expect(text).not.toContain('crawler_');
+    expect(text).toContain('Search Status');
+    expect(text).toContain('Job Profile');
+    expect(text).toContain('Find Jobs');
+    expect(text).toContain('Re-score Jobs');
+    const findJobsButton = fixture.nativeElement.querySelector('[data-tour="find-jobs-btn"]') as HTMLElement | null;
+    expect(findJobsButton).not.toBeNull();
+    expect(findJobsButton?.textContent).toContain('Find Jobs');
+  });
+
+  it('selects a deep-linked job from the jobId query param', () => {
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: { queryParamMap: of(convertToParamMap({ jobId: 'job-42', identityId: 'identity-1' })) },
+    });
+    apiServiceSpy.getIdentities.and.returnValue(of([
+      { id: 'identity-1', identity: 'backend-engineer', name: 'Backend Engineer', roles: ['Backend Engineer'] },
+    ]));
+    apiServiceSpy.getJobDescriptions.and.returnValue(of({
+      items: [
+        {
+          id: 'job-1',
+          title: 'Other Role',
+          description: 'Other',
+          location: 'Remote',
+          platform: 'ashby',
+          external_job_id: 'ext-1',
+          source_url: 'https://example.com/1',
+        },
+        {
+          id: 'job-42',
+          title: 'Deep Linked Role',
+          description: 'Deep link description',
+          location: 'Remote',
+          platform: 'ashby',
+          external_job_id: 'ext-42',
+          source_url: 'https://example.com/42',
+        },
+      ],
+      page: 1,
+      page_size: 25,
+      total_count: 2,
+      total_pages: 1,
+      has_next_page: false,
+      has_prev_page: false,
+    }));
+
+    createFixture();
+    fixture.detectChanges();
+
+    expect(component.selectedJobId).toBe('job-42');
+    const detailsTitle = fixture.nativeElement.querySelector('.details-title') as HTMLElement | null;
+    expect(detailsTitle?.textContent).toContain('Deep Linked Role');
+  });
+
+  it('renders active plain-English search status for the selected profile', () => {
+    apiServiceSpy.getIdentities.and.returnValue(of([
+      { id: 'identity-1', identity: 'backend-engineer', name: 'Backend Engineer', roles: ['Backend Engineer'] },
+    ]));
+    apiServiceSpy.getActiveCrawls.and.returnValue(of([{
+      run_id: 'run-1',
+      identity_id: 'identity-1',
+      status: 'running',
+      workflow: 'crawler_4dayweek',
+      workflow_id: 'crawler_4dayweek',
+      estimated_total: 10,
+      completed: 4,
+      percent: 40,
+      updated_at: { seconds: 10, nanos: 0 },
+    }]));
+
+    createFixture();
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Finding jobs… AI scoring runs automatically');
+    expect(text).toContain('Finding Jobs…');
+    expect(text).not.toContain('crawler_4dayweek');
   });
 });
 

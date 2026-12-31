@@ -22,12 +22,12 @@ const workflowLabels: Record<WorkflowKey, string> = {
   finalizing: 'Finalizing',
 };
 
-export function getWorkflowLabel(workflow?: WorkflowKey | null): string {
+export function getWorkflowLabel(workflow?: string | null): string {
   if (!workflow) {
     return 'Queued';
   }
 
-  return workflowLabels[workflow] || 'Queued';
+  return workflowLabels[workflow as WorkflowKey] || 'Queued';
 }
 
 export function getCrawlSnapshotKey(progress: Pick<CrawlProgress, 'workflow_run_id' | 'run_id' | 'identity_id' | 'workflow_id' | 'workflow'>): string {

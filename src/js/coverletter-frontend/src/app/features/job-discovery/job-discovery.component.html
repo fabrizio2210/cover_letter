@@ -4,11 +4,11 @@
       <h4>Discovery Settings</h4>
 
       <label>
-        Identity View
+        Job Profile
         <select [ngModel]="selectedIdentityId" (ngModelChange)="onIdentityChange($event)">
-          <option value="" disabled>Select identity</option>
+          <option value="" disabled>Select a Job Profile</option>
           <option *ngFor="let identity of identities" [value]="identity.id">
-            {{ identity.identity }}
+            {{ identity.name || identity.identity }}
           </option>
         </select>
       </label>
@@ -73,79 +73,29 @@
         <input type="checkbox" [ngModel]="hideClosed" (ngModelChange)="onHideClosedChange($event)" />
       </label>
 
-      <label class="toggle-row">
-        <span>AI Skill Gap Analysis</span>
-        <input type="checkbox" [(ngModel)]="aiSkillGapAnalysis" />
-      </label>
-
-      <div class="crawl-status-card" *ngIf="activitySummary && !activitySummaryLoading">
-        <div class="crawl-status-header">
-          <strong>Crawler & Scoring Activity</strong>
-          <span class="crawl-status-badge">
-            {{ visibleActivityWorkflows.length > 0 ? 'active' : 'idle' }}
-          </span>
+      <div class="search-status-card" [class.is-active]="selectedIdentityHasActiveProgress">
+        <div class="search-status-header">
+          <strong>Search Status</strong>
+          <span class="search-status-badge">{{ searchStatusLabel }}</span>
         </div>
 
-        <p *ngIf="visibleActivityWorkflows.length > 0">
-          {{ visibleActivityWorkflows.length }} workflow(s) running
-        </p>
-        <p *ngIf="visibleActivityWorkflows.length === 0">
-          No active crawl or scoring workflows
-        </p>
+        <p *ngIf="identities.length === 0">Create a Job Profile to start searching for jobs.</p>
 
-        <div *ngIf="visibleActivityWorkflows.length > 0" class="active-workflows-list">
-          <div *ngFor="let workflow of visibleActivityWorkflows" class="workflow-item">
-            <span class="workflow-status-badge" [class.workflow-status-running]="workflow.status === 'running'">
-              {{ workflow.status }}
-            </span>
-            <span class="workflow-name">{{ workflow.workflow_id }}</span>
-            <span *ngIf="workflow.message" class="workflow-message">{{ workflow.message }}</span>
-          </div>
-        </div>
+        <ng-container *ngIf="identities.length > 0">
+          <p class="search-status-profile">{{ activeIdentityName }}</p>
+          <p *ngIf="selectedIdentityHasActiveProgress">Finding jobs… AI scoring runs automatically</p>
+          <p *ngIf="!selectedIdentityHasActiveProgress">Ready to find jobs for this Job Profile.</p>
 
-        <div class="queue-depth-summary">
-          <div class="queue-info">
-            <strong>Global Queue Backlog</strong>
-            <p class="queue-note">Global counts across all identities</p>
-          </div>
-          <div class="queue-items">
-            <div *ngIf="activitySummary.global_queue_depth.crawler_trigger > 0" class="queue-item">
-              <span>Crawler triggers:</span> <strong>{{ activitySummary.global_queue_depth.crawler_trigger }}</strong>
+          <div class="search-progress" *ngIf="selectedIdentityHasActiveProgress && selectedIdentityActiveProgress as progress">
+            <div class="crawl-progress-row">
+              <span>{{ progress.source === 'crawl' ? 'Finding jobs' : 'AI scoring' }}</span>
+              <span>{{ progress.percent }}%</span>
             </div>
-            <div *ngIf="activitySummary.global_queue_depth.crawler_ycombinator > 0" class="queue-item">
-              <span>YC discovery:</span> <strong>{{ activitySummary.global_queue_depth.crawler_ycombinator }}</strong>
-            </div>
-            <div *ngIf="activitySummary.global_queue_depth.crawler_hackernews > 0" class="queue-item">
-              <span>HN discovery:</span> <strong>{{ activitySummary.global_queue_depth.crawler_hackernews }}</strong>
-            </div>
-            <div *ngIf="activitySummary.global_queue_depth.crawler_ats_job_extraction > 0" class="queue-item">
-              <span>ATS extraction:</span> <strong>{{ activitySummary.global_queue_depth.crawler_ats_job_extraction }}</strong>
-            </div>
-            <div *ngIf="activitySummary.global_queue_depth.crawler_levelsfyi > 0" class="queue-item">
-              <span>LevelsFyi crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_levelsfyi }}</strong>
-            </div>
-            <div *ngIf="activitySummary.global_queue_depth.crawler_4dayweek > 0" class="queue-item">
-              <span>4DayWeek crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_4dayweek }}</strong>
-            </div>
-            <div *ngIf="activitySummary.global_queue_depth.crawler_enrichment_ats > 0" class="queue-item">
-              <span>Enrichment:</span> <strong>{{ activitySummary.global_queue_depth.crawler_enrichment_ats }}</strong>
-            </div>
-            <div *ngIf="activitySummary.global_queue_depth.job_scoring > 0" class="queue-item">
-              <span>Job scoring:</span> <strong>{{ activitySummary.global_queue_depth.job_scoring }}</strong>
-            </div>
-            <div *ngIf="isQueueEmpty(activitySummary.global_queue_depth)" class="queue-item">
-              <span class="queue-empty">No pending work</span>
+            <div class="crawl-progress-track">
+              <div class="crawl-progress-fill" [style.width.%]="progress.percent"></div>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div class="crawl-status-card" *ngIf="activitySummaryLoading">
-        <div class="crawl-status-header">
-          <strong>Crawler & Scoring Activity</strong>
-          <span class="crawl-status-badge">loading</span>
-        </div>
-        <p>Loading activity status...</p>
+        </ng-container>
       </div>
     </section>
   </aside>
@@ -170,17 +120,19 @@
         [selectedCompanyName]="selectedCompanyName"
         (filterApplied)="applyAlertFilter($event)"
       ></app-job-discovery-alerts>
-      <button class="ghost-btn" type="button">
-        <span class="material-symbols-outlined">tune</span>
-        Filter Options
-      </button>
-      <button class="primary-btn" type="button" [disabled]="triggeringCrawl || selectedIdentityHasActiveCrawl" (click)="triggerCrawl()">
+      <button
+        class="primary-btn"
+        type="button"
+        data-tour="find-jobs-btn"
+        [disabled]="triggeringCrawl || selectedIdentityHasActiveCrawl"
+        (click)="triggerCrawl()"
+      >
         <span class="material-symbols-outlined">travel_explore</span>
         {{ crawlActionLabel }}
       </button>
-      <button class="primary-btn" type="button" [disabled]="reranking" (click)="rerankVisibleJobs()">
+      <button class="ghost-btn" type="button" [disabled]="reranking" (click)="rerankVisibleJobs()">
         <span class="material-symbols-outlined">bolt</span>
-        {{ reranking ? 'Queueing...' : 'Re-Rank Visible' }}
+        {{ reranking ? 'Re-scoring…' : 'Re-score Jobs' }}
       </button>
     </div>
   </header>
@@ -201,7 +153,7 @@
             <p>{{ job.company_info?.name || job.company_name || 'Unknown company' }}</p>
           </div>
           <div class="score-block">
-            <strong>{{ formatScore(job.score?.weighted_score) }}</strong>
+            <strong>{{ formatWeightedScore(job.score) }}</strong>
             <small>AI Match</small>
             <span class="prefs-met-badge" *ngIf="getTotalPreferencesCount(job.score) > 0">{{ formatPreferencesMet(job.score) }}</span>
           </div>
@@ -228,11 +180,18 @@
 
         <div class="job-actions">
           <button type="button" class="ghost-btn" (click)="markAsNotInterested(job); $event.stopPropagation()">Mark as Not Interested</button>
-          <button type="button" class="ghost-btn" (click)="rerankSingleJob(job); $event.stopPropagation()">Queue Score</button>
+          <button type="button" class="ghost-btn" (click)="rerankSingleJob(job); $event.stopPropagation()">Re-score</button>
         </div>
       </article>
 
-      <div class="empty-state" *ngIf="filteredJobs.length === 0">
+      <div class="empty-state onboarding-empty-state" *ngIf="filteredJobs.length === 0 && identities.length === 0">
+        <span class="material-symbols-outlined">person_search</span>
+        <h3>Create a Job Profile first</h3>
+        <p>Job searches and AI scoring are based on your Job Profile. Add your target roles and preferences to get started.</p>
+        <a class="primary-btn" href="/dashboard/identities" (click)="goToJobProfiles($event)">Create a Job Profile</a>
+      </div>
+
+      <div class="empty-state" *ngIf="filteredJobs.length === 0 && identities.length > 0">
         No jobs match the current filters.
       </div>
 
@@ -288,6 +247,12 @@
         <h4>Selected Opportunity</h4>
         <p class="details-title">{{ job.title }}</p>
         <p>{{ job.location || 'Location not set' }} • {{ job.platform || 'Unknown platform' }}</p>
+        <p class="details-score">AI Fit Score: <strong>{{ formatWeightedScore(job.score) }}</strong></p>
+        <div class="details-preference-scores" *ngIf="getPreferenceScores(job.score).length > 0">
+          <span *ngFor="let preferenceScore of getPreferenceScores(job.score)">
+            <strong>{{ preferenceScore.preference_key }}</strong>: {{ formatPreferenceScore(preferenceScore) }}
+          </span>
+        </div>
         <div class="closed-notice" *ngIf="isClosed(job)">
           This job posting has been closed
           <span *ngIf="formatClosedAt(job)">(retired on {{ formatClosedAt(job) }})</span>.
