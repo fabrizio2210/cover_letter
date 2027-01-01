@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
 	"github.com/gin-gonic/gin"
@@ -508,6 +509,7 @@ func StreamCrawlProgress(c *gin.Context) {
 	}
 	identityID := c.Query("identity_id")
 
+	middleware.PrepareSSE(c)
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")
 	c.Writer.Header().Set("Connection", "keep-alive")
@@ -567,6 +569,7 @@ func StreamScoringProgress(c *gin.Context) {
 	}
 	identityID := c.Query("identity_id")
 
+	middleware.PrepareSSE(c)
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")
 	c.Writer.Header().Set("Connection", "keep-alive")

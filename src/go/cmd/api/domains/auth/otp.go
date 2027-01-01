@@ -93,6 +93,9 @@ func NewOTPHandlers(store OTPStore, queue emailqueue.Queue, jwtSecret []byte, al
 func (h *OTPHandlers) Request(c *gin.Context) {
 	var request models.AuthOTPRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
+		if middleware.RespondBindError(c, err) {
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
@@ -168,6 +171,9 @@ func (h *OTPHandlers) Request(c *gin.Context) {
 func (h *OTPHandlers) VerifyCode(c *gin.Context) {
 	var request models.AuthOTPVerifyCodeRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
+		if middleware.RespondBindError(c, err) {
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
@@ -241,6 +247,9 @@ func (h *OTPHandlers) VerifyCode(c *gin.Context) {
 func (h *OTPHandlers) VerifyLink(c *gin.Context) {
 	var request models.AuthOTPVerifyLinkRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
+		if middleware.RespondBindError(c, err) {
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": invalidLinkMessage})
 		return
 	}

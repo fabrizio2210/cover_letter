@@ -1,8 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	alertsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/alerts"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/identities"
@@ -47,17 +53,20 @@ func main() {
 	if err := middleware.ConfigureTrustedProxies(r, os.Getenv("TRUSTED_PROXY_CIDRS")); err != nil {
 		log.Fatalf("invalid proxy configuration: %v", err)
 	}
-	r.Use(middleware.RequestID(), middleware.Metrics())
+	r.Use(middleware.RequestID(), middleware.Metrics(), middleware.BodyLimit())
 
-	r.GET("/api/auth/config", facade.AuthConfig)
-	r.POST("/api/auth/otp/request", otpHandlers.Request)
-	r.POST("/api/auth/otp/verify", otpHandlers.VerifyCode)
-	r.POST("/api/auth/otp/verify-link", otpHandlers.VerifyLink)
-	r.POST("/api/login", facade.Login(jwtSecret, authGuard))
-	r.POST("/api/admin/login", facade.AdminLogin(adminJWTSecret, authGuard))
+	rateLimiter := middleware.NewRedisAPIRateLimiter(redisClient, middleware.LoadRateLimitConfig(), jwtSecret)
+	rateLimit := middleware.APIRateLimit(rateLimiter)
+
+	r.GET("/api/auth/config", rateLimit, facade.AuthConfig)
+	r.POST("/api/auth/otp/request", rateLimit, otpHandlers.Request)
+	r.POST("/api/auth/otp/verify", rateLimit, otpHandlers.VerifyCode)
+	r.POST("/api/auth/otp/verify-link", rateLimit, otpHandlers.VerifyLink)
+	r.POST("/api/login", rateLimit, facade.Login(jwtSecret, authGuard))
+	r.POST("/api/admin/login", rateLimit, facade.AdminLogin(adminJWTSecret, authGuard))
 
 	admin := r.Group("/api/admin")
-	admin.Use(middleware.Admin(adminJWTSecret))
+	admin.Use(middleware.Admin(adminJWTSecret), rateLimit)
 	{
 		admin.GET("/settings/scheduler", facade.GetCrawlerSchedulerSettings)
 		admin.PUT("/settings/scheduler", facade.UpdateCrawlerSchedulerSettings)
@@ -76,7 +85,7 @@ func main() {
 	}
 
 	auth := r.Group("/api")
-	auth.Use(middleware.JWT(jwtSecret))
+	auth.Use(middleware.JWT(jwtSecret), rateLimit)
 	{
 		auth.GET("/identities", facade.GetIdentities)
 		auth.POST("/identities", facade.CreateIdentity)
@@ -117,5 +126,47 @@ func main() {
 		auth.GET("/scoring/stream", facade.StreamScoringProgress)
 	}
 
-	r.Run(":8080")
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := serveHTTP(ctx, newHTTPServer(":8080", r)); err != nil {
+		log.Fatalf("api server error: %v", err)
+	}
+}
+
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 * 1024,
+	}
+}
+
+func serveHTTP(ctx context.Context, server *http.Server) error {
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- server.ListenAndServe()
+	}()
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			_ = server.Close()
+			return err
+		}
+		err := <-serveErr
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	}
 }

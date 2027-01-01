@@ -44,6 +44,8 @@ func Admin(adminJWTSecret []byte) gin.HandlerFunc {
 			return
 		}
 
+		c.Set("userId", sub)
+		c.Set("role", role)
 		c.Next()
 	}
 }

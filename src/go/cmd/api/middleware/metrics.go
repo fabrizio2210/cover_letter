@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"strconv"
 	"sync"
 	"time"
@@ -18,7 +20,10 @@ func isSSEStreamRoute(route string) bool {
 	}
 }
 
-const requestIDHeader = "X-Request-ID"
+const (
+	requestIDHeader    = "X-Request-ID"
+	maxRequestIDLength = 64
+)
 
 var (
 	metricsOnce             sync.Once
@@ -29,13 +34,40 @@ var (
 	httpRequestsTotalWindow = &rollingWindow{}
 )
 
-// RequestID propagates a caller-supplied request identifier or generates a new
-// one. The identifier is echoed in the response and available in Gin context.
+func isSafeRequestID(value string) bool {
+	if len(value) == 0 || len(value) > maxRequestIDLength {
+		return false
+	}
+	for index := 0; index < len(value); index++ {
+		ch := value[index]
+		switch {
+		case ch >= 'a' && ch <= 'z':
+		case ch >= 'A' && ch <= 'Z':
+		case ch >= '0' && ch <= '9':
+		case ch == '.', ch == '_', ch == ':', ch == '-':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func newRequestID() string {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err == nil {
+		return hex.EncodeToString(raw)
+	}
+	return strconv.FormatInt(time.Now().UnixNano(), 36)
+}
+
+// RequestID propagates a valid caller-supplied request identifier or generates a
+// new safe identifier. The sanitized identifier is echoed in the response and
+// available in Gin context.
 func RequestID() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestID := c.GetHeader(requestIDHeader)
-		if requestID == "" {
-			requestID = strconv.FormatInt(time.Now().UnixNano(), 36)
+		if !isSafeRequestID(requestID) {
+			requestID = newRequestID()
 		}
 		c.Set("requestId", requestID)
 		c.Writer.Header().Set(requestIDHeader, requestID)

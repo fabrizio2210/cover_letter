@@ -49,6 +49,9 @@ func adminLoginHandler(adminJWTSecret []byte, guard PasswordAttemptGuard, client
 			Password string `json:"password"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
+			if middleware.RespondBindError(c, err) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 			return
 		}

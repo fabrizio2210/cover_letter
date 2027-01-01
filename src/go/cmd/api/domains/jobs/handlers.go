@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/validation"
@@ -1087,6 +1088,9 @@ func CheckJobDescription(c *gin.Context) {
 	if c.Request != nil && c.Request.Body != nil {
 		decodeErr := json.NewDecoder(c.Request.Body).Decode(&req)
 		if decodeErr != nil && !errors.Is(decodeErr, io.EOF) {
+			if middleware.RespondBindError(c, decodeErr) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 			return
 		}
@@ -1178,6 +1182,9 @@ func ScoreJobDescription(c *gin.Context) {
 	if c.Request != nil && c.Request.Body != nil {
 		decodeErr := json.NewDecoder(c.Request.Body).Decode(&req)
 		if decodeErr != nil && !errors.Is(decodeErr, io.EOF) {
+			if middleware.RespondBindError(c, decodeErr) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 			return
 		}
@@ -1251,6 +1258,7 @@ func ScoreJobDescription(c *gin.Context) {
 // StreamJobUpdates streams job update events as server-sent events to the client.
 func StreamJobUpdates(c *gin.Context) {
 	ensureJobUpdateBridge()
+	middleware.PrepareSSE(c)
 
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/middleware"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/models"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/emailqueue"
 	"github.com/gin-gonic/gin"
@@ -144,6 +145,9 @@ func (h *EmailVerificationHandlers) VerifyCode(c *gin.Context) {
 
 	var request models.VerifyEmailCodeRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
+		if middleware.RespondBindError(c, err) {
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}

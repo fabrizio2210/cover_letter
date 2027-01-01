@@ -578,6 +578,12 @@ services:
       SCORING_RATE_LIMIT_PER_DAY: "100"
       RETIREMENT_CHECK_RATE_LIMIT_PER_HOUR: "15"
       RETIREMENT_CHECK_COOLDOWN_SECONDS: "3600"
+      API_RATE_LIMIT_AUTH_PER_MINUTE: "30"
+      API_RATE_LIMIT_READ_PER_MINUTE: "120"
+      API_RATE_LIMIT_WRITE_PER_MINUTE: "60"
+      API_RATE_LIMIT_SEARCH_PER_MINUTE: "30"
+      API_RATE_LIMIT_ASYNC_PER_MINUTE: "20"
+      API_RATE_LIMIT_IP_PER_MINUTE: "300"
       JOB_UPDATE_CHANNEL_NAME: job_update_channel
     secrets:
       - COVERLETTER_ADMIN_PASSWORD
@@ -591,15 +597,27 @@ services:
         <<: *portainer-access-labels
         traefik.docker.network: traefik_backends
         traefik.enable: "true"
-        # 1. Define the Rate Limit Middleware
+        # Traefik is directly internet-facing (no trusted upstream proxy), so
+        # depth 0 uses the direct connection address instead of spoofable XFF.
+        # Update all depth labels together if an upstream proxy is introduced.
+        # 1. General API edge guardrails
+        traefik.http.middlewares.coverletter-api-rate.ratelimit.average: 100
+        traefik.http.middlewares.coverletter-api-rate.ratelimit.period: 1s
+        traefik.http.middlewares.coverletter-api-rate.ratelimit.burst: 200
+        traefik.http.middlewares.coverletter-api-rate.ratelimit.sourcecriterion.ipstrategy.depth: 0
+        traefik.http.middlewares.coverletter-api-inflight.inflightreq.amount: 50
+        traefik.http.middlewares.coverletter-api-inflight.inflightreq.sourcecriterion.ipstrategy.depth: 0
+        traefik.http.middlewares.coverletter-api-buffer.buffering.maxRequestBodyBytes: 262144
+        # 2. Strict login throttle
         traefik.http.middlewares.coverletter-limit-login.ratelimit.average: 1
-        traefik.http.middlewares.coverletter-limit-login.ratelimit.sourcecriterion.ipstrategy.depth: 1
-        # 2. Router normal routes
+        traefik.http.middlewares.coverletter-limit-login.ratelimit.sourcecriterion.ipstrategy.depth: 0
+        # 3. Router normal routes
         traefik.http.routers.coverletter_api.rule: "Host(`coverletter.no-ip.dynu.net`) && PathPrefix(`/api`)"
+        traefik.http.routers.coverletter_api.middlewares: coverletter-api-rate,coverletter-api-inflight,coverletter-api-buffer
         traefik.http.services.coverletter_api-service.loadbalancer.server.port: 8080
-        # 3. Router for Login (With Throttling)
+        # 4. Router for Login (general guardrails plus strict throttling)
         traefik.http.routers.coverletter-login.rule: Host(`coverletter.no-ip.dynu.net`) && Method(`POST`) && (Path(`/api/login`) || Path(`/api/admin/login`) || Path(`/api/auth/otp/request`) || Path(`/api/auth/otp/verify`) || Path(`/api/auth/otp/verify-link`))
-        traefik.http.routers.coverletter-login.middlewares: coverletter-limit-login
+        traefik.http.routers.coverletter-login.middlewares: coverletter-api-rate,coverletter-api-inflight,coverletter-api-buffer,coverletter-limit-login
         # Set higher priority to ensure this router catches the traffictack
         traefik.http.routers.coverletter-login.priority: 100
     restart: unless-stopped

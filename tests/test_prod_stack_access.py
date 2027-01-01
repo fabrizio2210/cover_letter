@@ -200,6 +200,47 @@ class ProductionMongoReplicaTests(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("docker"), "Docker CLI is not installed")
+class ProductionEdgeGuardrailTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rendered_stack = render_stack()
+        cls.services = rendered_service_blocks(cls.rendered_stack)
+
+    def test_api_router_has_general_edge_guardrails(self):
+        block = self.services["coverletter-api"]
+        for fragment in (
+            'traefik.http.middlewares.coverletter-api-rate.ratelimit.average: "100"',
+            "traefik.http.middlewares.coverletter-api-rate.ratelimit.period: 1s",
+            'traefik.http.middlewares.coverletter-api-rate.ratelimit.burst: "200"',
+            'traefik.http.middlewares.coverletter-api-inflight.inflightreq.amount: "50"',
+            'traefik.http.middlewares.coverletter-api-buffer.buffering.maxRequestBodyBytes: "262144"',
+            "traefik.http.routers.coverletter_api.middlewares: coverletter-api-rate,coverletter-api-inflight,coverletter-api-buffer",
+        ):
+            self.assertIn(fragment, block)
+
+    def test_login_router_inherits_general_guardrails_and_strict_limit(self):
+        block = self.services["coverletter-api"]
+        self.assertIn(
+            "traefik.http.routers.coverletter-login.middlewares: "
+            "coverletter-api-rate,coverletter-api-inflight,coverletter-api-buffer,coverletter-limit-login",
+            block,
+        )
+        self.assertIn(
+            'traefik.http.middlewares.coverletter-limit-login.ratelimit.average: "1"',
+            block,
+        )
+
+    def test_edge_ip_strategy_matches_direct_traefik_exposure(self):
+        block = self.services["coverletter-api"]
+        self.assertNotIn("ipstrategy.depth: 1", block)
+        self.assertGreaterEqual(block.count('ipstrategy.depth: "0"'), 3)
+        self.assertIn(
+            "Traefik is directly internet-facing (no trusted upstream proxy)",
+            STACK_FILE.read_text(),
+        )
+
+
+@unittest.skipUnless(shutil.which("docker"), "Docker CLI is not installed")
 class ProductionRedisSentinelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -58,6 +58,9 @@ func loginHandler(jwtSecret []byte, guard PasswordAttemptGuard, clientIP func(*g
 
 		var request models.PasswordLoginRequest
 		if err := c.ShouldBindJSON(&request); err != nil {
+			if middleware.RespondBindError(c, err) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 			return
 		}

@@ -30,7 +30,7 @@ Ownership rule:
 | Database | MongoDB (official Go driver) |
 | Cache and Queue | Redis (go-redis) |
 | Auth | JWT HS256 (golang-jwt) |
-| Server port | `:8080` |
+| Server port | `:8080` (explicit `http.Server`: `ReadHeaderTimeout=5s`, `ReadTimeout=15s`, `WriteTimeout=30s`, `IdleTimeout=60s`, `MaxHeaderBytes=64 KiB`) |
 | Metrics/health port | `METRICS_ADDR` (default `:9090`) |
 | Entry point | `main.go` |
 
@@ -101,6 +101,12 @@ Per-user collections:
 | `ALERT_MAX_TRACKED_JOBS` | `500` | No | Alerts domain maximum tracked jobs persisted per alert snapshot (invalid/non-positive falls back to `500`) |
 | `ALERT_SNAPSHOT_RATE_LIMIT_PER_MINUTE` | `10` | No | Alerts domain per-user snapshot-scan rate limit per minute |
 | `ALERT_SNAPSHOT_RATE_LIMIT_PER_DAY` | `100` | No | Alerts domain per-user snapshot-scan rate limit per day |
+| `API_RATE_LIMIT_AUTH_PER_MINUTE` | `30` | No | Shared API middleware per-IP auth endpoint limit |
+| `API_RATE_LIMIT_READ_PER_MINUTE` | `120` | No | Shared API middleware per-user/read limit |
+| `API_RATE_LIMIT_WRITE_PER_MINUTE` | `60` | No | Shared API middleware per-user/write limit |
+| `API_RATE_LIMIT_SEARCH_PER_MINUTE` | `30` | No | Shared API middleware per-user expensive-search limit |
+| `API_RATE_LIMIT_ASYNC_PER_MINUTE` | `20` | No | Shared API middleware per-user async-trigger limit |
+| `API_RATE_LIMIT_IP_PER_MINUTE` | `300` | No | Shared API middleware broad authenticated per-IP safety limit |
 | `METRICS_ADDR` | `:9090` | No | Internal `/metrics`, `/healthz`, `/readyz` server bind address |
 | `APP_VERSION` | `dev` | No | Value exported in `coverletter_build_info` |
 | `SERVICE_NAME` | `api` | No | Default service label |
@@ -112,7 +118,7 @@ The API exposes an internal observability server (not routed through Traefik):
 - `GET /metrics` — Prometheus text exposition with HTTP RED metrics, readiness/dependency gauges, queue depths/ages, active crawls, and scheduler heartbeat/status gauges.
 - `GET /healthz` — process liveness.
 - `GET /readyz` — Mongo/Redis dependency check returning 200 or 503.
-- `X-Request-ID` is accepted or generated per request and echoed in the response.
+- Incoming `X-Request-ID` is accepted only when it is `1..64` characters of safe ASCII `[A-Za-z0-9._:-]`; invalid, control-character, non-ASCII, or oversized values are replaced with a generated safe ID before being stored/echoed.
 - Route labels use normalized Gin route templates; status is grouped by class. Auth failures are counted without user identifiers.
 - Metric details and naming rules are owned by `docs/observability/SPEC.md`.
 
@@ -123,6 +129,10 @@ The API exposes an internal observability server (not routed through Traefik):
 Base path prefix: `/api`
 
 - All request bodies are JSON (`Content-Type: application/json`).
+- Shared Redis-backed API rate limiting applies tiered fixed windows (`auth`, `read`, `write`, `search`, `async`) with a broad authenticated per-IP safety cap; denied requests return `429` with `Retry-After` and `retry_after_seconds`, and Redis failures fail open. Rate-limit keys carry 60s TTLs and never contain raw IP addresses.
+- Request bodies are bounded by `http.MaxBytesReader`: `256 KiB` default and `16 KiB` for `/api/login`, `/api/admin/login`, `/api/auth/*`, and `/api/settings/email/verify`; oversized bodies return `413 Request Entity Too Large`.
+- The explicit HTTP server has read-header/read/write/idle timeouts and a `64 KiB` header cap; SSE stream handlers clear write deadlines with `http.ResponseController` so long-lived streams remain compatible with the global write timeout.
+- Production Traefik edge guardrails apply general API rate limiting, per-client in-flight request limits, and `256 KiB` request-body buffering to the API router, with login routes inheriting these plus the stricter login throttle. Edge source-IP strategy is configured for the direct Traefik exposure (no trusted upstream proxy) to prevent XFF spoofing.
 - `200` for successful non-create operations.
 - `201` for create operations.
 - `202` for accepted asynchronous operations.
