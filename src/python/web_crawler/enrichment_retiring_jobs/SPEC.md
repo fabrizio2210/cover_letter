@@ -61,6 +61,8 @@ Queue messages are `JobRetireEvent` proto messages serialized as JSON (see `src/
 
 Serialization helpers: `workflow_messages.job_retire_event_to_json` / `parse_job_retire_event`.
 
+Producer contract: producers (`POST /api/job-descriptions/:id/check` and the Go `alerter`) enqueue through a shared atomic Redis Lua helper that checks `coverletter:retirement-check:cooldown:<job_id>` with `PTTL`. If positive, no message is pushed; otherwise the payload is `RPUSH`ed and the cooldown key is set for `RETIREMENT_CHECK_COOLDOWN_SECONDS` (default `3600`). This deduplicates pending checks and enforces the per-job check cooldown.
+
 ---
 
 ## 5. Responsibilities

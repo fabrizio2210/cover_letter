@@ -179,9 +179,13 @@ func identityOwnershipCollection() *mockMongoCollection {
 }
 
 func setQueuePushProviderForTest(provider func(ctx context.Context, queueName string, payload []byte) error) func() {
-	orig := queuePush
+	origQueue := queuePush
+	origRetirement := retirementCheckEnqueue
 	SetQueuePushProvider(provider)
-	return func() { queuePush = orig }
+	return func() {
+		queuePush = origQueue
+		retirementCheckEnqueue = origRetirement
+	}
 }
 
 func setScoringQueuePushProviderForTest(provider func(ctx context.Context, queueName string, payload []byte) error) func() {

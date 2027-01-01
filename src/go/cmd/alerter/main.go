@@ -84,7 +84,11 @@ func run() int {
 
 	repo := NewMongoRepository(mongoClient)
 	emailQueue := emailqueue.NewRedisQueue(redisClient, cfg.EmailQueueName)
-	retirements := NewRedisRetirementPublisher(redisClient, cfg.RetirementQueueName)
+	retirements := NewRedisRetirementPublisher(
+		redisClient,
+		cfg.RetirementQueueName,
+		time.Duration(cfg.RetirementCheckCooldownSeconds)*time.Second,
+	)
 	worker := NewWorker(cfg, repo, emailQueue, retirements, logger)
 
 	if *once {

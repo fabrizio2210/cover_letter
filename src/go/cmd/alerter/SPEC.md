@@ -47,6 +47,7 @@ The alerter exposes `/metrics`, `/healthz`, and `/readyz` (Mongo/Redis) on `METR
 | `ALERT_MAX_EMAIL_ITEMS` | `25` | Maximum items displayed across a digest; totals remain accurate and overflow is noted |
 | `ALERT_MAX_TRACKED_JOBS` | `500` | Positive cap on stored snapshot jobs and retirement-check fan-out per alert evaluation |
 | `MAX_PREFERENCES_PER_IDENTITY` | `20` | Upper bound used when validating stored filters with jobfilter (invalid/non-positive falls back to `20`) |
+| `RETIREMENT_CHECK_COOLDOWN_SECONDS` | `3600` | Per-job retirement-check Redis dedup/cooldown TTL used by the publisher |
 | `ALERT_ENQUEUE_RETIREMENT_CHECKS` | `1` | `1`/`true` enables retirement-check enqueueing, `0`/`false` disables |
 
 ## Scheduling

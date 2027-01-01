@@ -80,7 +80,11 @@ Per-user collections:
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Crawls domain SSE relay |
 | `SCORING_PROGRESS_CHANNEL_NAME` | `scoring_progress_channel` | No | Crawls domain SSE relay |
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
-| `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
+| `SCORING_RATE_LIMIT_PER_HOUR` | `20` | No | Jobs domain per-user manual scoring request hourly limit |
+| `SCORING_RATE_LIMIT_PER_DAY` | `100` | No | Jobs domain per-user manual scoring request daily limit |
+| `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain retirement check queue |
+| `RETIREMENT_CHECK_RATE_LIMIT_PER_HOUR` | `15` | No | Jobs domain per-user retirement-check request hourly limit |
+| `RETIREMENT_CHECK_COOLDOWN_SECONDS` | `3600` | No | Jobs domain per-job retirement-check dedup/cooldown TTL |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
 | `MAX_IDENTITIES_PER_USER` | `10` | No | Identities domain per-user identity quota (invalid/non-positive falls back to `10`) |
 | `MAX_PREFERENCES_PER_IDENTITY` | `20` | No | Identities domain preference-list cap (invalid/non-positive falls back to `20`) |

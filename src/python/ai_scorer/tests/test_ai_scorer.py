@@ -37,6 +37,7 @@ from src.python.ai_scorer.ai_scorer import (
 from src.python.ai_scorer.decision_api.parsing import parse_decisions_response
 from src.python.ai_scorer.decision_api.types import JobBatch, PreferenceCase
 from src.python.ai_scorer.decision_api.prompts import build_decisions_request
+from src.python.ai_scorer.gemini_budget import GeminiBudgetExceeded
 from src.python.ai_scorer.decision_api.providers import (
     GeminiDecisionsProvider,
     MissingCredentialsError,
@@ -1212,6 +1213,72 @@ class AiScorerUnitTests(unittest.TestCase):
         stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
         self.assertEqual(stored.get("scoring_status"), "failed")
 
+
+    def test_process_scoring_job_defers_without_failing_on_budget_exception(self):
+        jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()
+        provider = FailingProvider(GeminiBudgetExceeded("request_budget_exhausted", 60))
+
+        with self.assertRaises(GeminiBudgetExceeded):
+            process_scoring_job(
+                job_id=str(job_id),
+                job_descriptions_col=jobs,
+                companies_col=companies,
+                identities_col=identities,
+                job_preference_scores_col=score_docs,
+                redis_client=FakeRedisClient(),
+                scoring_progress_channel="ch",
+                scoring_run_manager=manager,
+                decision_provider=provider,
+                test_mode=False,
+                identity_id=str(identity_id),
+            )
+
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        self.assertEqual(stored.get("scoring_status"), "queued")
+
+    def test_process_scoring_job_deferral_preserves_existing_scores(self):
+        jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()
+        existing_scores = [
+            {
+                "preference_key": "remote",
+                "preference_guidance": "Old guidance",
+                "preference_weight": 2.0,
+                "score": 5,
+                "score_available": True,
+                "scored_at": {"seconds": 100, "nanos": 0},
+            },
+        ]
+        score_docs.docs.append(
+            {
+                "job_id": str(job_id),
+                "identity_id": str(identity_id),
+                "scoring_status": "scored",
+                "preference_scores": existing_scores,
+                "weighted_score": 5.0,
+                "weighted_score_available": True,
+            }
+        )
+        provider = FailingProvider(GeminiBudgetExceeded("token_budget_exhausted", 60))
+
+        with self.assertRaises(GeminiBudgetExceeded):
+            process_scoring_job(
+                job_id=str(job_id),
+                job_descriptions_col=jobs,
+                companies_col=companies,
+                identities_col=identities,
+                job_preference_scores_col=score_docs,
+                redis_client=FakeRedisClient(),
+                scoring_progress_channel="ch",
+                scoring_run_manager=manager,
+                decision_provider=provider,
+                test_mode=False,
+                identity_id=str(identity_id),
+            )
+
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        self.assertEqual(stored.get("scoring_status"), "scored")
+        self.assertEqual(stored.get("preference_scores"), existing_scores)
+        self.assertEqual(stored.get("weighted_score"), 5.0)
 
     def test_scoring_progress_includes_user_id(self):
         jobs, companies, identities, score_docs, _, job_id, identity_id = self._scoring_fixture()

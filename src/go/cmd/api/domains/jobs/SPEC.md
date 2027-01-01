@@ -235,6 +235,7 @@ Behavior:
 - `identity_id` is mandatory and must be a valid MongoDB hex ObjectID string.
 - `identity_id` must exist in the authenticated user's per-user `identities` collection. If it is absent (including another tenant's identity), return `404` with `{ "error": "Identity not found" }` and do not enqueue. If the ownership lookup fails, return `500` and do not enqueue.
 - The validated `identity_id` is always forwarded in the `job_scoring_queue` payload and canonical sorted-set member.
+- Per-user Redis fixed-window rate limits apply before enqueueing: `SCORING_RATE_LIMIT_PER_HOUR` (default `20`) and `SCORING_RATE_LIMIT_PER_DAY` (default `100`). Denied requests return `429 Too Many Requests` with `Retry-After`, `retry_after_seconds`, and `{ "error": "Scoring rate limit exceeded" }` without enqueueing. Guard errors fail open; queue errors still fail with `500`.
 - The handler enqueues with `ZADD NX`; an already-waiting identical message is idempotent and still returns `200`.
 
 Response `200`:
@@ -259,6 +260,10 @@ Request body (JSON):
 
 Required fields: `identity_id` (valid hex ObjectID). Returns `400` if missing or invalid.
 The identity must exist in the authenticated user's per-user `identities` collection; otherwise return `404` with `{ "error": "Identity not found" }` and do not enqueue. Ownership lookup failures return `500` and do not enqueue.
+
+Per-user Redis fixed-window rate limiting applies before enqueueing: `RETIREMENT_CHECK_RATE_LIMIT_PER_HOUR` (default `15`). Denied requests return `429 Too Many Requests` with `Retry-After`, `retry_after_seconds`, and `{ "error": "Retirement check rate limit exceeded" }` without enqueueing. Guard errors fail open; queue errors still fail with `500`.
+
+Queueing is deduplicated with a per-job Redis cooldown key `coverletter:retirement-check:cooldown:<job_id>` set atomically with the `RPUSH` for `RETIREMENT_CHECK_COOLDOWN_SECONDS` (default `3600`). A request for a job whose cooldown TTL is positive is a no-op and still returns `202`.
 
 Response `202`:
 
@@ -348,6 +353,7 @@ Rules:
 - Jobs missing scoring prerequisites may be marked `skipped` and not enqueued.
 - Queue depth reporting for this key uses `ZCARD`, not `LLEN`.
 - Scoring worker derives per-user DB name from `user_id` and reads global job/company data from `cover_letter_global`.
+- API scoring rate-limit keys: `coverletter:job-scoring:rate:hour:<user_id>` and `coverletter:job-scoring:rate:day:<user_id>` (both with window TTLs). Retirement-check rate key: `coverletter:retirement-check:rate:hour:<user_id>` (hour TTL).
 
 ### Queue: `enrichment_retiring_jobs_queue`
 
@@ -366,6 +372,9 @@ Payload:
 	"identity_id": "<hex ObjectID>"
 }
 ```
+
+Produces rules:
+- Producers (`POST /api/job-descriptions/:id/check` and `alerter` retirement-check publishing) use an atomic Redis Lua operation: if the per-job cooldown key exists with a positive TTL, no message is pushed; otherwise the payload is `RPUSH`ed and the cooldown key is set with TTL `RETIREMENT_CHECK_COOLDOWN_SECONDS` (default `3600`). Thus duplicate pending checks and checks within the cooldown window are suppressed.
 
 Worker rules:
 - Missing `user_id`, `job_id`, or `identity_id` makes the message invalid and it is dropped with a warning log.

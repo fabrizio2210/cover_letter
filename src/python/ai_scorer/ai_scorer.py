@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import queue
@@ -34,6 +35,12 @@ from .decision_api.types import (
     PreferenceCase,
 )
 from .description_normalization import normalize_description_markdown
+from .gemini_budget import (
+    GeminiBudgetExceeded,
+    GeminiBudgetGuard,
+    resolve_gemini_daily_request_limit,
+    resolve_gemini_daily_token_limit,
+)
 from .top_jobs import (
     DEFAULT_TOP_JOBS_LIMIT,
     TOP_JOB_LISTS_COLLECTION,
@@ -519,6 +526,8 @@ def build_decision_provider(config: dict[str, Any], client=None) -> GeminiDecisi
         timeout=float(config.get("timeout") or DEFAULT_GEMINI_DECISION_TIMEOUT_SECONDS),
         max_retries=int(config.get("max_retries") or 0),
         client=client,
+        before_request=config.get("before_request"),
+        on_usage=config.get("on_usage"),
     )
 
 
@@ -1183,6 +1192,7 @@ def process_scoring_job(
     existing_doc = job_preference_scores_col.find_one(
         {"job_id": job_id_str, "identity_id": identity_id_str}
     )
+    existing_doc_copy = copy.deepcopy(existing_doc) if existing_doc else None
     if existing_doc:
         for entry in (existing_doc.get("preference_scores") or []):
             pref_key = entry.get("preference_key", "")
@@ -1337,6 +1347,25 @@ def process_scoring_job(
         record_scorer_job("scored", metric_started)
         print(f"info: Successfully scored job '{job_id}'.")
 
+    except GeminiBudgetExceeded:
+        if existing_doc_copy:
+            restored = copy.deepcopy(existing_doc_copy)
+            restored.pop("_id", None)
+            job_preference_scores_col.update_one(
+                {"job_id": job_id_str, "identity_id": identity_id_str},
+                {"$set": restored},
+                upsert=True,
+            )
+        else:
+            upsert_identity_score_doc(
+                job_preference_scores_col,
+                job_id_str,
+                identity_id_str,
+                status=common_pb2.SCORING_STATUS_QUEUED,
+                preference_scores=[],
+                weighted_score_available=False,
+            )
+        raise
     except Exception as exc:
         record_scorer_job("failed", metric_started)
         upsert_identity_score_doc(
@@ -1528,6 +1557,27 @@ def scoring_worker_loop(
                     max_guidance_chars=scoring_config.get("max_guidance_chars", DEFAULT_AI_SCORER_MAX_GUIDANCE_CHARS),
                     top_jobs_limit=scoring_config.get("top_jobs_limit", DEFAULT_TOP_JOBS_LIMIT),
                 )
+            except GeminiBudgetExceeded as exc:
+                queue_name = scoring_config.get("queue_name", "job_scoring_queue")
+                requeued = requeue_deferred_scoring_item(
+                    redis_client,
+                    queue_name,
+                    {
+                        "job_id": str(job_id),
+                        "user_id": user_id,
+                        "identity_id": identity_id or "",
+                        "raw_payload": item.get("raw_payload"),
+                    },
+                )
+                if requeued:
+                    print(
+                        f"warn: Worker {worker_id} deferred job '{job_id}' due to Gemini budget: "
+                        f"{exc.reason} retry_after={exc.retry_after_seconds}s"
+                    )
+                else:
+                    print(
+                        f"error: Worker {worker_id} failed to requeue deferred job '{job_id}'"
+                    )
             except Exception as exc:
                 print(
                     f"error: Worker {worker_id} failed while processing job '{job_id}': "
@@ -1539,6 +1589,41 @@ def scoring_worker_loop(
     finally:
         if http_client is not None:
             http_client.close()
+
+
+def requeue_deferred_scoring_item(redis_client, queue_name, item):
+    raw_payload = item.get("raw_payload")
+    if isinstance(raw_payload, (bytes, bytearray)):
+        raw_payload = raw_payload.decode("utf-8", errors="replace")
+    if not raw_payload:
+        raw_payload = json.dumps(
+            {
+                "job_id": str(item.get("job_id") or ""),
+                "user_id": str(item.get("user_id") or ""),
+                "identity_id": str(item.get("identity_id") or ""),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+    try:
+        redis_client.zadd(
+            queue_name,
+            {raw_payload: int(time.time() * 1000)},
+            nx=True,
+        )
+        return True
+    except Exception as exc:
+        print(f"error: Failed to requeue deferred scoring item: {type(exc).__name__}: {exc}")
+        return False
+
+
+def gemini_budget_backpressure_delay(gemini_budget, max_sleep=30.0):
+    if gemini_budget is None:
+        return 0.0
+    blocked, retry_after = gemini_budget.check_blocked()
+    if not blocked:
+        return 0.0
+    return min(max(1.0, float(retry_after)), float(max_sleep))
 
 
 def dequeue_scoring_message(redis_client, queue_name, timeout=30):
@@ -1597,6 +1682,12 @@ def main():
     )
     worker_pool_size = parse_worker_pool_size(environ.get("AI_SCORER_PARALLELISM", "1"))
     top_jobs_limit = resolve_top_jobs_limit(environ.get(TOP_JOBS_LIMIT_ENV))
+    gemini_daily_request_limit = resolve_gemini_daily_request_limit(
+        environ.get("AI_SCORER_GEMINI_DAILY_REQUEST_LIMIT")
+    )
+    gemini_daily_token_limit = resolve_gemini_daily_token_limit(
+        environ.get("AI_SCORER_GEMINI_DAILY_TOKEN_LIMIT")
+    )
 
     scoring_config = {
         "test_mode": test_mode,
@@ -1611,6 +1702,7 @@ def main():
         "max_preferences": max_preferences,
         "max_guidance_chars": max_guidance_chars,
         "top_jobs_limit": top_jobs_limit,
+        "queue_name": queue_name,
     }
 
     client = build_mongo_client(mongo_uri)
@@ -1619,6 +1711,15 @@ def main():
     global_db["companies"]
 
     redis_client = build_redis_client(redis_host, redis_port, redis_sentinels, redis_master_name)
+    gemini_budget = None
+    if not test_mode:
+        gemini_budget = GeminiBudgetGuard(
+            redis_client,
+            gemini_daily_request_limit,
+            gemini_daily_token_limit,
+        )
+        scoring_config["before_request"] = gemini_budget.reserve_request
+        scoring_config["on_usage"] = gemini_budget.record_usage
 
     user_managers: dict[str, ScoringRunManager] = {}
     user_managers_lock = threading.Lock()
@@ -1660,10 +1761,16 @@ def main():
     print(f"info: AI_SCORER_MAX_PREFERENCES = {max_preferences}")
     print(f"info: AI_SCORER_MAX_GUIDANCE_CHARS = {max_guidance_chars}")
     print(f"info: TOP_JOBS_LIMIT = {top_jobs_limit}")
+    print(f"info: AI_SCORER_GEMINI_DAILY_REQUEST_LIMIT = {gemini_daily_request_limit}")
+    print(f"info: AI_SCORER_GEMINI_DAILY_TOKEN_LIMIT = {gemini_daily_token_limit}")
 
     try:
         while True:
             try:
+                delay = gemini_budget_backpressure_delay(gemini_budget)
+                if delay > 0:
+                    time.sleep(delay)
+                    continue
                 data = dequeue_scoring_message(redis_client, queue_name, timeout=30)
                 if data is None:
                     continue
@@ -1692,7 +1799,14 @@ def main():
                     print("error: Missing required field 'identity_id'.")
                     continue
 
-                work_queue.put({"job_id": str(job_id), "user_id": user_id, "identity_id": identity_id})
+                work_queue.put(
+                    {
+                        "job_id": str(job_id),
+                        "user_id": user_id,
+                        "identity_id": identity_id,
+                        "raw_payload": raw_payload,
+                    }
+                )
 
             except Exception as exc:
                 print(f"error: Error while consuming queue: {exc}")

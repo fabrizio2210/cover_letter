@@ -19,6 +19,7 @@ import (
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/redisutil"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/validation"
 	"github.com/fabrizio2210/cover_letter/src/go/internal/jobfilter"
+	"github.com/fabrizio2210/cover_letter/src/go/internal/retirementqueue"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
 	"go.mongodb.org/mongo-driver/bson"
@@ -109,6 +110,12 @@ func SetQueuePushProvider(provider func(ctx context.Context, queueName string, p
 		return
 	}
 	queuePush = provider
+	retirementCheckEnqueue = func(ctx context.Context, queueName string, jobID string, payload []byte, cooldown time.Duration) (retirementqueue.Result, error) {
+		if err := provider(ctx, queueName, payload); err != nil {
+			return retirementqueue.Result{}, err
+		}
+		return retirementqueue.Result{Enqueued: true}, nil
+	}
 }
 
 // SetScoringQueuePushProvider allows wrappers/tests to inject scoring queue behavior.
@@ -1112,13 +1119,27 @@ func CheckJobDescription(c *gin.Context) {
 		return
 	}
 
+	userIDRaw, _ := c.Get("userId")
+	userIDStr, _ := userIDRaw.(string)
+
+	reservation, guardErr := reserveJobAction(
+		c.Request.Context(),
+		retirementCheckRateKeyPrefix,
+		userIDStr,
+		resolveRetirementCheckRateLimitPerHour(),
+		0,
+	)
+	if guardErr != nil {
+		log.Printf("retirement check rate limit error (failing open): %v", guardErr)
+	} else if !reservation.Allowed {
+		respondJobRateLimited(c, "Retirement check rate limit exceeded", reservation.RetryAfter)
+		return
+	}
+
 	queueName := os.Getenv("CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME")
 	if queueName == "" {
 		queueName = "enrichment_retiring_jobs_queue"
 	}
-
-	userIDRaw, _ := c.Get("userId")
-	userIDStr, _ := userIDRaw.(string)
 
 	payloadBytes, err := json.Marshal(map[string]string{"job_id": id, "user_id": userIDStr, "identity_id": identityID})
 	if err != nil {
@@ -1126,7 +1147,13 @@ func CheckJobDescription(c *gin.Context) {
 		return
 	}
 
-	if err := queuePush(context.Background(), queueName, payloadBytes); err != nil {
+	if _, err := retirementCheckEnqueue(
+		context.Background(),
+		queueName,
+		id,
+		payloadBytes,
+		resolveRetirementCheckCooldown(),
+	); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to queue check"})
 		return
 	}
@@ -1183,13 +1210,27 @@ func ScoreJobDescription(c *gin.Context) {
 		return
 	}
 
+	userIDRaw, _ := c.Get("userId")
+	userIDStr, _ := userIDRaw.(string)
+
+	reservation, guardErr := reserveJobAction(
+		c.Request.Context(),
+		scoringRateKeyPrefix,
+		userIDStr,
+		resolveScoringRateLimitPerHour(),
+		resolveScoringRateLimitPerDay(),
+	)
+	if guardErr != nil {
+		log.Printf("scoring rate limit error (failing open): %v", guardErr)
+	} else if !reservation.Allowed {
+		respondJobRateLimited(c, "Scoring rate limit exceeded", reservation.RetryAfter)
+		return
+	}
+
 	queueName := os.Getenv("JOB_SCORING_QUEUE_NAME")
 	if queueName == "" {
 		queueName = "job_scoring_queue"
 	}
-
-	userIDRaw, _ := c.Get("userId")
-	userIDStr, _ := userIDRaw.(string)
 
 	payload := map[string]string{"job_id": id, "user_id": userIDStr, "identity_id": identityID}
 

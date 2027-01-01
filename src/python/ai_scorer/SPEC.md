@@ -84,6 +84,8 @@ High-level flow:
 | `AI_SCORER_MAX_PREFERENCES` | `20` | No | Maximum enabled identity preferences scored per job before calling the Decisions API |
 | `AI_SCORER_MAX_GUIDANCE_CHARS` | `500` | No | Maximum preference guidance characters sent to the Decisions API and stored in preference snapshots |
 | `AI_SCORER_PARALLELISM` | `1` | No | Worker-pool size (maximum number of jobs processed in parallel) |
+| `AI_SCORER_GEMINI_DAILY_REQUEST_LIMIT` | `500` | No | Global UTC-day ceiling on Gemini HTTP request attempts across all scorer workers/replicas |
+| `AI_SCORER_GEMINI_DAILY_TOKEN_LIMIT` | `2000000` | No | Global UTC-day Gemini token usage ceiling; future requests are deferred once recorded usage reaches the limit |
 | `AI_SCORER_TEST_MODE` | `0` | No | If `1`, disable real Gemini Decisions API calls and use deterministic fake responses |
 | `TOP_JOBS_LIMIT` | `100` | No | Maximum number of ordered job ids stored per identity in `top-job-lists` |
 
@@ -94,6 +96,7 @@ Rules:
 - `AI_SCORER_MAX_PREFERENCES` and `AI_SCORER_MAX_GUIDANCE_CHARS` must be positive integers; invalid values are a startup error.
 - Enabled preferences beyond `AI_SCORER_MAX_PREFERENCES` are ignored, and guidance longer than `AI_SCORER_MAX_GUIDANCE_CHARS` is truncated before prompt construction and snapshot persistence/cache comparison.
 - `AI_SCORER_PARALLELISM` must be an integer greater than zero; invalid values fall back to `1`.
+- `AI_SCORER_GEMINI_DAILY_REQUEST_LIMIT` and `AI_SCORER_GEMINI_DAILY_TOKEN_LIMIT` must be positive integers; invalid values are a startup error.
 - `GEMINI_DECISION_TIMEOUT_SECONDS` must be a positive number and `GEMINI_DECISION_MAX_RETRIES` must be a non-negative integer.
 - Queue-level worker assignment remains per job payload when `AI_SCORER_PARALLELISM > 1`; parallelism scales by concurrent jobs, while preferences within a job are batched into a single Decisions API request.
 - Global reads use `cover_letter_global` (`job-descriptions`, `companies`).
@@ -428,6 +431,8 @@ The worker should log and skip (or record `scoring_status = skipped` when an ide
 Provider and API failures:
 - Retry transient HTTP `429`, `5xx`, and network timeout errors with bounded exponential backoff up to `GEMINI_DECISION_MAX_RETRIES`.
 - On non-retryable `4xx` responses, exhausted retries, or malformed/incomplete batch responses (any requested preference missing a valid `noul` or `score` answer), record `scoring_status = failed` on the `job-preference-scores` document, publish failure progress when appropriate, log structured diagnostics without exposing `GEMINI_TOKEN` or raw full job descriptions, and continue the main consumer loop.
+- Gemini budget accounting uses shared Redis keys `coverletter:ai-scorer:gemini:daily:requests:<YYYYMMDD>` and `coverletter:ai-scorer:gemini:daily:tokens:<YYYYMMDD>` with TTLs to the next UTC day. Every HTTP attempt (including retries) atomically reserves one request against both request and recorded-token ceilings; successful response usage is added to the token counter. Redis guard failures fail closed by deferring requests.
+- When the global request/token ceiling is reached, the main consumer pauses dequeueing with bounded backoff. If a budget denial happens mid-job (`GeminiBudgetExceeded`), the worker must not mark the score `failed` or overwrite existing preference scores; it leaves the score non-terminal/queued and requeues the canonical queue payload with `ZADD NX` so it can be retried after the daily budget resets. Budget denials are never retried as provider HTTP errors. In `AI_SCORER_TEST_MODE=1`, real budget blocking is bypassed.
 
 Connection or infrastructure failures may temporarily abort processing, but the worker is expected to continue its main loop after retry delay.
 

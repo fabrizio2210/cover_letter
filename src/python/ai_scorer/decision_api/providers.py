@@ -91,6 +91,8 @@ class GeminiDecisionsProvider:
         backoff_seconds: float = 1.0,
         client: Optional[httpx.Client] = None,
         sleep: Callable[[float], None] = time.sleep,
+        before_request: Optional[Callable[[], None]] = None,
+        on_usage: Optional[Callable[[ProviderUsage], None]] = None,
     ):
         self.model = str(model or "").strip()
         if self.model.startswith("models/"):
@@ -111,6 +113,8 @@ class GeminiDecisionsProvider:
         self.backoff_seconds = backoff_seconds
         self.client = client
         self._sleep = sleep
+        self._before_request = before_request
+        self._on_usage = on_usage
 
     def resolve_api_key(self) -> str:
         key = (
@@ -152,6 +156,8 @@ class GeminiDecisionsProvider:
         response: Optional[httpx.Response] = None
         try:
             for attempt in range(attempts):
+                if self._before_request is not None:
+                    self._before_request()
                 try:
                     response = client.post(
                         self.endpoint_url(),
@@ -186,10 +192,13 @@ class GeminiDecisionsProvider:
             raise ProviderError(
                 f"provider returned non-JSON body: {response.text[:500]}"
             ) from exc
+        usage = _normalize_usage(data.get("usage") if isinstance(data, dict) else None)
+        if self._on_usage is not None:
+            self._on_usage(usage)
         return ProviderResponse(
             payload=data,
             raw_text=response.text,
-            usage=_normalize_usage(data.get("usage") if isinstance(data, dict) else None),
+            usage=usage,
             latency_ms=latency_ms,
             request_body=request_body,
             question_map=question_map,

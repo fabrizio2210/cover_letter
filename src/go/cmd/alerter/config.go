@@ -12,38 +12,40 @@ import (
 )
 
 type Config struct {
-	MongoURI                string
-	RedisHost               string
-	RedisPort               string
-	RedisSentinels          string
-	RedisMasterName         string
-	EmailQueueName          string
-	RetirementQueueName     string
-	AppBaseURL              string
-	PollInterval            time.Duration
-	DigestHourUTC           int
-	WeeklyDayUTC            int
-	MaxEmailItems           int
-	MaxTrackedJobs          int
-	EnqueueRetirementChecks bool
+	MongoURI                       string
+	RedisHost                      string
+	RedisPort                      string
+	RedisSentinels                 string
+	RedisMasterName                string
+	EmailQueueName                 string
+	RetirementQueueName            string
+	RetirementCheckCooldownSeconds int
+	AppBaseURL                     string
+	PollInterval                   time.Duration
+	DigestHourUTC                  int
+	WeeklyDayUTC                   int
+	MaxEmailItems                  int
+	MaxTrackedJobs                 int
+	EnqueueRetirementChecks        bool
 }
 
 func LoadConfig(getenv func(string) string) (Config, error) {
 	cfg := Config{
-		MongoURI:                strings.TrimSpace(getenv("MONGO_HOST")),
-		RedisHost:               strings.TrimSpace(getenv("REDIS_HOST")),
-		RedisPort:               strings.TrimSpace(getenv("REDIS_PORT")),
-		RedisSentinels:          strings.TrimSpace(getenv("REDIS_SENTINELS")),
-		RedisMasterName:         strings.TrimSpace(getenv("REDIS_MASTER_NAME")),
-		EmailQueueName:          strings.TrimSpace(getenv("EMAILS_TO_SEND_QUEUE")),
-		RetirementQueueName:     strings.TrimSpace(getenv("CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME")),
-		AppBaseURL:              strings.TrimRight(strings.TrimSpace(getenv("APP_BASE_URL")), "/"),
-		PollInterval:            5 * time.Minute,
-		DigestHourUTC:           8,
-		WeeklyDayUTC:            1,
-		MaxEmailItems:           25,
-		MaxTrackedJobs:          jobfilter.DefaultMaxTrackedJobs,
-		EnqueueRetirementChecks: true,
+		MongoURI:                       strings.TrimSpace(getenv("MONGO_HOST")),
+		RedisHost:                      strings.TrimSpace(getenv("REDIS_HOST")),
+		RedisPort:                      strings.TrimSpace(getenv("REDIS_PORT")),
+		RedisSentinels:                 strings.TrimSpace(getenv("REDIS_SENTINELS")),
+		RedisMasterName:                strings.TrimSpace(getenv("REDIS_MASTER_NAME")),
+		EmailQueueName:                 strings.TrimSpace(getenv("EMAILS_TO_SEND_QUEUE")),
+		RetirementQueueName:            strings.TrimSpace(getenv("CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME")),
+		RetirementCheckCooldownSeconds: 3600,
+		AppBaseURL:                     strings.TrimRight(strings.TrimSpace(getenv("APP_BASE_URL")), "/"),
+		PollInterval:                   5 * time.Minute,
+		DigestHourUTC:                  8,
+		WeeklyDayUTC:                   1,
+		MaxEmailItems:                  25,
+		MaxTrackedJobs:                 jobfilter.DefaultMaxTrackedJobs,
+		EnqueueRetirementChecks:        true,
 	}
 
 	if cfg.MongoURI == "" {
@@ -106,6 +108,13 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 			return Config{}, errors.New("ALERT_MAX_TRACKED_JOBS must be positive")
 		}
 		cfg.MaxTrackedJobs = parsed
+	}
+	if raw := strings.TrimSpace(getenv("RETIREMENT_CHECK_COOLDOWN_SECONDS")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			return Config{}, errors.New("RETIREMENT_CHECK_COOLDOWN_SECONDS must be positive")
+		}
+		cfg.RetirementCheckCooldownSeconds = parsed
 	}
 	if raw := strings.TrimSpace(getenv("ALERT_ENQUEUE_RETIREMENT_CHECKS")); raw != "" {
 		parsed, err := parseEnabled(raw)
