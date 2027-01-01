@@ -17,7 +17,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.PollInterval != 5*time.Minute || cfg.DigestHourUTC != 8 || cfg.WeeklyDayUTC != 1 || cfg.MaxEmailItems != 25 {
+	if cfg.PollInterval != 5*time.Minute || cfg.DigestHourUTC != 8 || cfg.WeeklyDayUTC != 1 || cfg.MaxEmailItems != 25 || cfg.MaxTrackedJobs != 500 {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 	if cfg.EmailQueueName != "emails_to_send" || cfg.RetirementQueueName != "enrichment_retiring_jobs_queue" {
@@ -40,6 +40,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 		"ALERT_DIGEST_HOUR_UTC":           "6",
 		"ALERT_WEEKLY_DAY_UTC":            "3",
 		"ALERT_MAX_EMAIL_ITEMS":           "5",
+		"ALERT_MAX_TRACKED_JOBS":          "250",
 		"ALERT_ENQUEUE_RETIREMENT_CHECKS": "0",
 	}))
 	if err != nil {
@@ -48,7 +49,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 	if cfg.RedisHost != "redis" || cfg.RedisPort != "6380" || cfg.EmailQueueName != "mailq" || cfg.RetirementQueueName != "retireq" {
 		t.Fatalf("unexpected override config: %+v", cfg)
 	}
-	if cfg.PollInterval != 30*time.Second || cfg.DigestHourUTC != 6 || cfg.WeeklyDayUTC != 3 || cfg.MaxEmailItems != 5 {
+	if cfg.PollInterval != 30*time.Second || cfg.DigestHourUTC != 6 || cfg.WeeklyDayUTC != 3 || cfg.MaxEmailItems != 5 || cfg.MaxTrackedJobs != 250 {
 		t.Fatalf("unexpected scheduling config: %+v", cfg)
 	}
 	if cfg.EnqueueRetirementChecks {
@@ -72,6 +73,7 @@ func TestLoadConfigValidatesInputs(t *testing.T) {
 		{"bad hour", func(m map[string]string) { m["ALERT_DIGEST_HOUR_UTC"] = "24" }},
 		{"bad weekday", func(m map[string]string) { m["ALERT_WEEKLY_DAY_UTC"] = "7" }},
 		{"bad max", func(m map[string]string) { m["ALERT_MAX_EMAIL_ITEMS"] = "0" }},
+		{"bad tracked jobs", func(m map[string]string) { m["ALERT_MAX_TRACKED_JOBS"] = "0" }},
 		{"bad bool", func(m map[string]string) { m["ALERT_ENQUEUE_RETIREMENT_CHECKS"] = "maybe" }},
 		{"sentinel without master", func(m map[string]string) { m["REDIS_SENTINELS"] = "sentinel:26379" }},
 	}

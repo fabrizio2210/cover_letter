@@ -198,8 +198,7 @@ func (w *Worker) processAlert(
 	}
 
 	if !verified || email == "" {
-		addRetirementChecks(previous)
-		w.log.Info("skipping alert delivery until email is verified",
+		w.log.Info("skipping alert delivery and retirement checks until email is verified",
 			"database", database.Name,
 			"alert_id", alert.GetId(),
 		)
@@ -208,9 +207,21 @@ func (w *Worker) processAlert(
 
 	filter := jobfilter.FromProto(alert.GetFilter())
 	if err := filter.Validate(); err != nil {
-		return fmt.Errorf("invalid stored filter: %w", err)
+		nextRun, nextErr := alerttime.NextRun(now, alert.GetCadence(), w.cfg.DigestHourUTC, w.cfg.WeeklyDayUTC)
+		if nextErr != nil {
+			return fmt.Errorf("invalid stored filter: %w", err)
+		}
+		if advanceErr := w.repo.AdvanceNextRun(ctx, database.Name, alert.GetId(), nextRun); advanceErr != nil {
+			return fmt.Errorf("advance alert with invalid stored filter: %w", advanceErr)
+		}
+		w.log.Warn("skipping alert with invalid stored filter",
+			"database", database.Name,
+			"alert_id", alert.GetId(),
+			"error", err.Error(),
+		)
+		return nil
 	}
-	evaluation := EvaluateAlert(filter, previous, globalJobs, userScores)
+	evaluation := EvaluateAlert(filter, previous, globalJobs, userScores, w.cfg.MaxTrackedJobs)
 	addRetirementChecks(evaluation.Current)
 
 	nextRun, err := alerttime.NextRun(now, alert.GetCadence(), w.cfg.DigestHourUTC, w.cfg.WeeklyDayUTC)

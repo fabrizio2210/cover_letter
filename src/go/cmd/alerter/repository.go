@@ -30,6 +30,7 @@ type Repository interface {
 	ListDueAlerts(ctx context.Context, databaseName string, now time.Time) ([]*common.JobAlert, error)
 	LoadSnapshot(ctx context.Context, databaseName string, alertID string) (*common.JobAlertSnapshot, error)
 	SaveEvaluation(ctx context.Context, databaseName string, alertID string, snapshot *common.JobAlertSnapshot, sets bson.M) error
+	AdvanceNextRun(ctx context.Context, databaseName string, alertID string, nextRun time.Time) error
 }
 
 type MongoRepository struct {
@@ -166,6 +167,21 @@ func (r *MongoRepository) LoadSnapshot(ctx context.Context, databaseName string,
 		return nil, err
 	}
 	return &snapshot, nil
+}
+
+func (r *MongoRepository) AdvanceNextRun(ctx context.Context, databaseName string, alertID string, nextRun time.Time) error {
+	result, err := r.client.Database(databaseName).Collection("job_alerts").UpdateOne(
+		ctx,
+		bson.M{"_id": alertID},
+		bson.M{"$set": bson.M{"next_run_at": timestamppb.New(nextRun.UTC())}},
+	)
+	if err != nil {
+		return err
+	}
+	if result.MatchedCount == 0 {
+		return errors.New("alert not found while advancing next run")
+	}
+	return nil
 }
 
 func (r *MongoRepository) SaveEvaluation(ctx context.Context, databaseName string, alertID string, snapshot *common.JobAlertSnapshot, sets bson.M) error {

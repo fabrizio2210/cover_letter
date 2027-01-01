@@ -19,6 +19,7 @@ func EvaluateAlert(
 	previous []*common.JobAlertTrackedJob,
 	globalJobs map[string]bson.M,
 	userScores []bson.M,
+	maxTrackedJobs int,
 ) Evaluation {
 	scoreByJobID := jobfilter.BestScoresByJobID(userScores, filter.IdentityID)
 
@@ -68,7 +69,18 @@ func EvaluateAlert(
 	for _, job := range currentByID {
 		current = append(current, job)
 	}
-	sortTrackedJobs(current)
+	current = jobfilter.SortAndCapTrackedJobs(current, maxTrackedJobs)
+	cappedCurrentIDs := make(map[string]struct{}, len(current))
+	for _, job := range current {
+		cappedCurrentIDs[job.GetJobId()] = struct{}{}
+	}
+	cappedNewJobs := make([]*common.JobAlertTrackedJob, 0, len(newJobs))
+	for _, job := range newJobs {
+		if _, ok := cappedCurrentIDs[job.GetJobId()]; ok {
+			cappedNewJobs = append(cappedNewJobs, job)
+		}
+	}
+	newJobs = cappedNewJobs
 	sortTrackedJobs(newJobs)
 	sortTrackedJobs(retired)
 

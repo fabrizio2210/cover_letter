@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/fabrizio2210/cover_letter/src/go/internal/jobfilter"
 )
 
 type Config struct {
@@ -22,6 +24,7 @@ type Config struct {
 	DigestHourUTC           int
 	WeeklyDayUTC            int
 	MaxEmailItems           int
+	MaxTrackedJobs          int
 	EnqueueRetirementChecks bool
 }
 
@@ -39,6 +42,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		DigestHourUTC:           8,
 		WeeklyDayUTC:            1,
 		MaxEmailItems:           25,
+		MaxTrackedJobs:          jobfilter.DefaultMaxTrackedJobs,
 		EnqueueRetirementChecks: true,
 	}
 
@@ -95,6 +99,13 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 			return Config{}, errors.New("ALERT_MAX_EMAIL_ITEMS must be positive")
 		}
 		cfg.MaxEmailItems = parsed
+	}
+	if raw := strings.TrimSpace(getenv("ALERT_MAX_TRACKED_JOBS")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			return Config{}, errors.New("ALERT_MAX_TRACKED_JOBS must be positive")
+		}
+		cfg.MaxTrackedJobs = parsed
 	}
 	if raw := strings.TrimSpace(getenv("ALERT_ENQUEUE_RETIREMENT_CHECKS")); raw != "" {
 		parsed, err := parseEnabled(raw)

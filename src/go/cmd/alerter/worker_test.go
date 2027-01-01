@@ -21,6 +21,13 @@ type fakeRepo struct {
 	alerts    map[string][]*common.JobAlert
 	snapshots map[string]*common.JobAlertSnapshot
 	saved     []savedEvaluation
+	advanced  []advancedAlert
+}
+
+type advancedAlert struct {
+	db      string
+	alertID string
+	nextRun time.Time
 }
 
 type userSetting struct {
@@ -68,6 +75,11 @@ func (f *fakeRepo) SaveEvaluation(_ context.Context, databaseName string, alertI
 	return nil
 }
 
+func (f *fakeRepo) AdvanceNextRun(_ context.Context, databaseName string, alertID string, nextRun time.Time) error {
+	f.advanced = append(f.advanced, advancedAlert{db: databaseName, alertID: alertID, nextRun: nextRun})
+	return nil
+}
+
 type fakeEmailQueue struct {
 	envelopes []emailqueue.EmailEnvelope
 	err       error
@@ -103,6 +115,7 @@ func testWorkerConfig() Config {
 		DigestHourUTC:           8,
 		WeeklyDayUTC:            1,
 		MaxEmailItems:           25,
+		MaxTrackedJobs:          500,
 		EnqueueRetirementChecks: true,
 	}
 }
@@ -259,11 +272,49 @@ func TestRunOnceSkipsUnverifiedUserButKeepsSnapshot(t *testing.T) {
 	if err := worker.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(queue.envelopes) != 0 || len(repo.saved) != 0 {
-		t.Fatalf("unverified user must not receive email or state update: emails=%d saved=%d", len(queue.envelopes), len(repo.saved))
+	if len(queue.envelopes) != 0 || len(repo.saved) != 0 || len(repo.advanced) != 0 {
+		t.Fatalf("unverified user must not receive email or state update: emails=%d saved=%d advanced=%d", len(queue.envelopes), len(repo.saved), len(repo.advanced))
 	}
-	if len(retirements.events) != 1 || retirements.events[0].GetJobId() != "job-a" {
-		t.Fatalf("expected retirement check for tracked open job, got %+v", retirements.events)
+	if len(retirements.events) != 0 {
+		t.Fatalf("unverified alert must not enqueue retirement checks, got %+v", retirements.events)
+	}
+}
+
+func TestRunOnceAdvancesInvalidStoredFilterWithoutSnapshotChange(t *testing.T) {
+	now := time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
+	alert := &common.JobAlert{
+		Id:      "alert-1",
+		Name:    "Go",
+		Filter:  &common.JobAlertFilter{MinPreferencesMet: 21},
+		Cadence: "daily",
+		Enabled: true,
+	}
+	repo := &fakeRepo{
+		databases: []UserDatabase{{Name: "cover_letter_a", UserID: "a"}},
+		settings:  map[string]userSetting{"cover_letter_a": {email: "owner@example.com", verified: true}},
+		alerts:    map[string][]*common.JobAlert{"cover_letter_a": {alert}},
+		snapshots: map[string]*common.JobAlertSnapshot{
+			snapshotKey("cover_letter_a", "alert-1"): {
+				AlertId:     "alert-1",
+				TrackedJobs: []*common.JobAlertTrackedJob{{JobId: "job-a", IsOpen: true}},
+			},
+		},
+	}
+	queue := &fakeEmailQueue{}
+	retirements := &fakeRetirementPublisher{}
+	worker := newTestWorker(repo, queue, retirements, now)
+	if err := worker.RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.saved) != 0 || len(queue.envelopes) != 0 || len(retirements.events) != 0 {
+		t.Fatalf("invalid stored filter must not evaluate/deliver: saved=%d emails=%d retirements=%d", len(repo.saved), len(queue.envelopes), len(retirements.events))
+	}
+	if len(repo.advanced) != 1 || repo.advanced[0].alertID != "alert-1" {
+		t.Fatalf("expected next_run_at advance, got %+v", repo.advanced)
+	}
+	wantNext := time.Date(2026, 1, 6, 8, 0, 0, 0, time.UTC)
+	if !repo.advanced[0].nextRun.Equal(wantNext) {
+		t.Fatalf("next_run_at=%v want %v", repo.advanced[0].nextRun, wantNext)
 	}
 }
 

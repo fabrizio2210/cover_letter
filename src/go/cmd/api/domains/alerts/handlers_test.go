@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,6 +74,8 @@ func (f *fakeStore) GetAlert(_ context.Context, userID string, id string) (*comm
 func (f *fakeStore) InsertAlert(_ context.Context, userID string, alert *common.JobAlert, snapshot *common.JobAlertSnapshot) error {
 	if f.alerts[userID] == nil {
 		f.alerts[userID] = map[string]*common.JobAlert{}
+	}
+	if f.snapshots[userID] == nil {
 		f.snapshots[userID] = map[string]*common.JobAlertSnapshot{}
 	}
 	f.alerts[userID][alert.GetId()] = alert
@@ -141,6 +144,7 @@ func setupAlertsTest(t *testing.T, store *fakeStore, verified bool, tracked []*c
 	prevNow := nowFunc
 	prevID := newAlertID
 	prevBuild := buildSnapshot
+	prevGuard := alertSnapshotGuardFactory
 	buildCalls := 0
 	getStore = func() Store { return store }
 	nowFunc = func() time.Time { return now }
@@ -149,16 +153,51 @@ func setupAlertsTest(t *testing.T, store *fakeStore, verified bool, tracked []*c
 		buildCalls++
 		return tracked, nil
 	}
+	alertSnapshotGuardFactory = func() alertSnapshotGuard {
+		return alertSnapshotGuardFunc(func(context.Context, string, int, int) (alertSnapshotReservation, error) {
+			return alertSnapshotReservation{Allowed: true}, nil
+		})
+	}
 	store.emailChecked["user-a"] = verified
 	t.Cleanup(func() {
 		getStore = prevStore
 		nowFunc = prevNow
 		newAlertID = prevID
 		buildSnapshot = prevBuild
+		alertSnapshotGuardFactory = prevGuard
 	})
 	t.Setenv("ALERT_DIGEST_HOUR_UTC", "8")
 	t.Setenv("ALERT_WEEKLY_DAY_UTC", "1")
 	return now, &buildCalls
+}
+
+type alertSnapshotGuardFunc func(ctx context.Context, userID string, perMinute int, perDay int) (alertSnapshotReservation, error)
+
+func (f alertSnapshotGuardFunc) Reserve(ctx context.Context, userID string, perMinute int, perDay int) (alertSnapshotReservation, error) {
+	return f(ctx, userID, perMinute, perDay)
+}
+
+type alertSnapshotGuardCall struct {
+	userID    string
+	perMinute int
+	perDay    int
+}
+
+func withFakeAlertGuard(t *testing.T, reservation alertSnapshotReservation, reserveErr error) *[]alertSnapshotGuardCall {
+	t.Helper()
+	prev := alertSnapshotGuardFactory
+	calls := &[]alertSnapshotGuardCall{}
+	alertSnapshotGuardFactory = func() alertSnapshotGuard {
+		return alertSnapshotGuardFunc(func(_ context.Context, userID string, perMinute int, perDay int) (alertSnapshotReservation, error) {
+			*calls = append(*calls, alertSnapshotGuardCall{userID: userID, perMinute: perMinute, perDay: perDay})
+			if reserveErr != nil {
+				return alertSnapshotReservation{}, reserveErr
+			}
+			return reservation, nil
+		})
+	}
+	t.Cleanup(func() { alertSnapshotGuardFactory = prev })
+	return calls
 }
 
 func alertTestContext(method, path, body, userID string) (*gin.Context, *httptest.ResponseRecorder) {
@@ -269,6 +308,10 @@ func TestCreateJobAlertValidatesInput(t *testing.T) {
 		{"missing filter", `{"name":"x","cadence":"daily"}`},
 		{"bad identity", `{"name":"x","cadence":"daily","filter":{"identity_id":"bad"}}`},
 		{"bad min prefs", `{"name":"x","cadence":"daily","filter":{"min_preferences_met":-1}}`},
+		{"too many min prefs", `{"name":"x","cadence":"daily","filter":{"min_preferences_met":21}}`},
+		{"bad score threshold high", `{"name":"x","cadence":"daily","filter":{"score_threshold":5.5}}`},
+		{"bad score threshold negative", `{"name":"x","cadence":"daily","filter":{"score_threshold":-1}}`},
+		{"search too long", `{"name":"x","cadence":"daily","filter":{"search":"` + strings.Repeat("a", 201) + `"}}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -492,4 +535,162 @@ type errorStore struct {
 
 func (e *errorStore) UpdateAlert(_ context.Context, _ string, _ string, _ bson.M, _ *common.JobAlertSnapshot) error {
 	return e.updateErr
+}
+
+func TestCreateJobAlertRateLimited(t *testing.T) {
+	store := newFakeStore()
+	_, buildCalls := setupAlertsTest(t, store, true, []*common.JobAlertTrackedJob{{JobId: "job-1"}})
+	calls := withFakeAlertGuard(t, alertSnapshotReservation{Allowed: false, RetryAfter: 42 * time.Second}, nil)
+	body := `{"name":"Remote Go","cadence":"daily","filter":{"search":"go"}}`
+	ctx, rec := alertTestContext(http.MethodPost, "/api/job-alerts", body, "user-a")
+	CreateJobAlert(ctx)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Retry-After") != "42" {
+		t.Fatalf("expected Retry-After=42, got %q", rec.Header().Get("Retry-After"))
+	}
+	payload := decodeAlertResponse(t, rec.Body.Bytes())
+	if payload["error"] != "Job alert updates are temporarily rate limited" || payload["retry_after_seconds"] != float64(42) {
+		t.Fatalf("unexpected response: %#v", payload)
+	}
+	if *buildCalls != 0 {
+		t.Fatalf("rate-limited create must not build snapshot, got %d calls", *buildCalls)
+	}
+	if len(store.alerts["user-a"]) != 0 {
+		t.Fatalf("rate-limited create must not persist alert: %+v", store.alerts["user-a"])
+	}
+	if len(*calls) != 1 || (*calls)[0].userID != "user-a" {
+		t.Fatalf("unexpected guard calls: %#v", *calls)
+	}
+}
+
+func TestCreateJobAlertRateLimitFailsOpen(t *testing.T) {
+	store := newFakeStore()
+	_, buildCalls := setupAlertsTest(t, store, true, []*common.JobAlertTrackedJob{{JobId: "job-1"}})
+	withFakeAlertGuard(t, alertSnapshotReservation{}, errors.New("redis down"))
+	body := `{"name":"Remote Go","cadence":"daily","filter":{"search":"go"}}`
+	ctx, rec := alertTestContext(http.MethodPost, "/api/job-alerts", body, "user-a")
+	CreateJobAlert(ctx)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 when Redis fails open, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if *buildCalls != 1 {
+		t.Fatalf("expected snapshot build, got %d", *buildCalls)
+	}
+}
+
+func TestUpdateJobAlertSnapshotRateLimited(t *testing.T) {
+	store := newFakeStore()
+	now, buildCalls := setupAlertsTest(t, store, true, []*common.JobAlertTrackedJob{{JobId: "new"}})
+	existing := &common.JobAlert{
+		Id:        "alert-1",
+		Name:      "Original",
+		Filter:    &common.JobAlertFilter{Search: "go"},
+		Cadence:   "daily",
+		Enabled:   true,
+		NextRunAt: timestamppb.New(now),
+	}
+	store.alerts["user-a"] = map[string]*common.JobAlert{"alert-1": existing}
+	withFakeAlertGuard(t, alertSnapshotReservation{Allowed: false, RetryAfter: 90 * time.Second}, nil)
+
+	ctx, rec := alertTestContext(http.MethodPut, "/api/job-alerts/alert-1", `{"filter":{"search":"rust"}}`, "user-a")
+	ctx.Params = gin.Params{{Key: "id", Value: "alert-1"}}
+	UpdateJobAlert(ctx)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if rec.Header().Get("Retry-After") != "90" {
+		t.Fatalf("expected Retry-After=90, got %q", rec.Header().Get("Retry-After"))
+	}
+	if *buildCalls != 0 {
+		t.Fatalf("rate-limited update must not build snapshot, got %d", *buildCalls)
+	}
+	if existing.GetFilter().GetSearch() != "go" {
+		t.Fatalf("rate-limited update mutated filter: %+v", existing.GetFilter())
+	}
+}
+
+func TestUpdateJobAlertNonFilterUpdateBypassesRateLimit(t *testing.T) {
+	store := newFakeStore()
+	now, buildCalls := setupAlertsTest(t, store, true, nil)
+	existing := &common.JobAlert{
+		Id:        "alert-1",
+		Name:      "Original",
+		Filter:    &common.JobAlertFilter{Search: "go"},
+		Cadence:   "daily",
+		Enabled:   true,
+		NextRunAt: timestamppb.New(now),
+	}
+	store.alerts["user-a"] = map[string]*common.JobAlert{"alert-1": existing}
+	calls := withFakeAlertGuard(t, alertSnapshotReservation{Allowed: false}, nil)
+
+	ctx, rec := alertTestContext(http.MethodPut, "/api/job-alerts/alert-1", `{"name":"Renamed"}`, "user-a")
+	ctx.Params = gin.Params{{Key: "id", Value: "alert-1"}}
+	UpdateJobAlert(ctx)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for non-filter update, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	if *buildCalls != 0 {
+		t.Fatalf("expected no snapshot build, got %d", *buildCalls)
+	}
+	if len(*calls) != 0 {
+		t.Fatalf("non-filter update must bypass rate guard, got %#v", *calls)
+	}
+}
+
+func TestCreateJobAlertCapIsRaceSafe(t *testing.T) {
+	store := newFakeStore()
+	now, _ := setupAlertsTest(t, store, true, nil)
+	store.alerts["user-a"] = map[string]*common.JobAlert{}
+	for i := 0; i < maxAlertsPerUser-1; i++ {
+		id := "existing-" + string(rune('a'+i))
+		store.alerts["user-a"][id] = &common.JobAlert{Id: id, Name: id, Filter: &common.JobAlertFilter{}, Cadence: "daily", Enabled: true}
+	}
+	_ = now
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	buildSnapshot = func(_ context.Context, _ string, _ jobfilter.Filter) ([]*common.JobAlertTrackedJob, error) {
+		once.Do(func() {
+			close(started)
+			<-release
+		})
+		return nil, nil
+	}
+
+	body := `{"name":"Remote Go","cadence":"daily","filter":{"search":"go"}}`
+	results := make(chan int, 2)
+	go func() {
+		ctx, rec := alertTestContext(http.MethodPost, "/api/job-alerts", body, "user-a")
+		CreateJobAlert(ctx)
+		results <- rec.Code
+	}()
+	<-started
+	go func() {
+		ctx, rec := alertTestContext(http.MethodPost, "/api/job-alerts", body, "user-a")
+		CreateJobAlert(ctx)
+		results <- rec.Code
+	}()
+	close(release)
+
+	codes := []int{<-results, <-results}
+	created, conflicted := 0, 0
+	for _, code := range codes {
+		switch code {
+		case http.StatusCreated:
+			created++
+		case http.StatusConflict:
+			conflicted++
+		default:
+			t.Fatalf("unexpected status in concurrent create: %d", code)
+		}
+	}
+	if created != 1 || conflicted != 1 {
+		t.Fatalf("expected one create and one conflict, got %v", codes)
+	}
+	if got := len(store.alerts["user-a"]); got != maxAlertsPerUser {
+		t.Fatalf("expected alert count at cap, got %d", got)
+	}
 }

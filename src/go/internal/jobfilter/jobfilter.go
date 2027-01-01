@@ -4,13 +4,37 @@ package jobfilter
 
 import (
 	"errors"
+	"fmt"
+	"math"
+	"os"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	common "github.com/fabrizio2210/cover_letter/src/go/internal/proto/common"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
+
+const (
+	maxFilterSearchChars = 200
+	maxFilterScore       = 5.0
+
+	defaultMaxPreferencesPerIdentity = 20
+)
+
+func resolveMaxPreferencesPerIdentity() int {
+	raw := strings.TrimSpace(os.Getenv("MAX_PREFERENCES_PER_IDENTITY"))
+	if raw == "" {
+		return defaultMaxPreferencesPerIdentity
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return defaultMaxPreferencesPerIdentity
+	}
+	return value
+}
 
 // Filter is the canonical alert/discovery filter.
 type Filter struct {
@@ -69,8 +93,18 @@ func (f Filter) Validate() error {
 			return errors.New("Invalid company_id")
 		}
 	}
+	if utf8.RuneCountInString(strings.TrimSpace(f.Search)) > maxFilterSearchChars {
+		return fmt.Errorf("search must be at most %d characters", maxFilterSearchChars)
+	}
+	if math.IsNaN(f.ScoreThreshold) || math.IsInf(f.ScoreThreshold, 0) || f.ScoreThreshold < 0 || f.ScoreThreshold > maxFilterScore {
+		return fmt.Errorf("score_threshold must be between 0 and %.0f", maxFilterScore)
+	}
 	if f.MinPreferencesMet < 0 {
 		return errors.New("Invalid min_preferences_met")
+	}
+	maxPreferences := resolveMaxPreferencesPerIdentity()
+	if f.MinPreferencesMet > maxPreferences {
+		return fmt.Errorf("min_preferences_met must be at most %d", maxPreferences)
 	}
 	return nil
 }

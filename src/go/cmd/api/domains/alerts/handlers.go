@@ -3,8 +3,9 @@ package alerts
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
-	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -116,6 +117,9 @@ func CreateJobAlert(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "Verify your email before creating job alerts"})
 		return
 	}
+	unlock := lockAlertCreate(userID)
+	defer unlock()
+
 	count, err := store.CountAlerts(ctx, userID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to count job alerts"})
@@ -123,6 +127,9 @@ func CreateJobAlert(c *gin.Context) {
 	}
 	if count >= maxAlertsPerUser {
 		c.JSON(http.StatusConflict, gin.H{"error": "Maximum of 20 job alerts reached"})
+		return
+	}
+	if !checkAlertSnapshotRateLimit(c, userID) {
 		return
 	}
 
@@ -263,6 +270,9 @@ func UpdateJobAlert(c *gin.Context) {
 		}
 		existingFilter := jobfilter.FromProto(existing.GetFilter())
 		if !existingFilter.Equal(filter) {
+			if !checkAlertSnapshotRateLimit(c, userID) {
+				return
+			}
 			trackedJobs, err := buildSnapshot(ctx, userID, filter)
 			if err != nil {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to evaluate job alert filter"})
@@ -337,6 +347,33 @@ func RemoveAlertsForIdentity(ctx context.Context, userID string, identityID stri
 		return err
 	}
 	return store.DeleteAlertsByIdentity(ctx, userID, identityID)
+}
+
+func checkAlertSnapshotRateLimit(c *gin.Context, userID string) bool {
+	perMinute := resolveAlertSnapshotRateLimitPerMinute()
+	perDay := resolveAlertSnapshotRateLimitPerDay()
+	reservation, err := reserveAlertSnapshot(c.Request.Context(), userID, perMinute, perDay)
+	if err != nil {
+		log.Printf("alert snapshot rate limit error (failing open): %v", err)
+		return true
+	}
+	if reservation.Allowed {
+		return true
+	}
+	retryAfter := reservation.RetryAfter
+	if retryAfter <= 0 {
+		retryAfter = time.Second
+	}
+	retrySeconds := int((retryAfter + time.Second - 1) / time.Second)
+	if retrySeconds < 1 {
+		retrySeconds = 1
+	}
+	c.Header("Retry-After", strconv.Itoa(retrySeconds))
+	c.JSON(http.StatusTooManyRequests, gin.H{
+		"error":               "Job alert updates are temporarily rate limited",
+		"retry_after_seconds": retrySeconds,
+	})
+	return false
 }
 
 func normalizeAlertName(raw string) (string, bool) {
@@ -440,11 +477,5 @@ func defaultBuildSnapshot(ctx context.Context, userID string, filter jobfilter.F
 	if err := jobsCursor.Err(); err != nil {
 		return nil, err
 	}
-	sort.SliceStable(tracked, func(i, j int) bool {
-		if tracked[i].GetWeightedScore() == tracked[j].GetWeightedScore() {
-			return tracked[i].GetJobId() < tracked[j].GetJobId()
-		}
-		return tracked[i].GetWeightedScore() > tracked[j].GetWeightedScore()
-	})
-	return tracked, nil
+	return jobfilter.SortAndCapTrackedJobs(tracked, resolveAlertMaxTrackedJobs()), nil
 }

@@ -33,7 +33,7 @@ All alert data is scoped by the authenticated JWT `sub` in database `cover_lette
   - Stores tracked job metadata so retired/deleted jobs can still be rendered in digests.
   - Snapshot payloads are omitted from list responses.
 
-`tracked_job_count` on the alert mirrors the current snapshot size and is updated whenever a snapshot is seeded, reset, or evaluated.
+`tracked_job_count` on the alert mirrors the current snapshot size and is updated whenever a snapshot is seeded, reset, or evaluated. Snapshot contents are sorted by weighted score descending (job ID ascending on ties) and capped at `ALERT_MAX_TRACKED_JOBS` (default `500`) top matches so broad filters cannot bloat MongoDB documents or trigger unbounded retirement checks.
 
 ## Endpoints
 
@@ -45,9 +45,10 @@ Lists alerts for the authenticated user ordered by `created_at` descending. Retu
 
 ### `POST /api/job-alerts`
 
-- Validates a non-empty name, cadence, required filter object, and filter fields using the same rules as Job Discovery (`identity_id`/`company_id` ObjectID format, `min_preferences_met >= 0`).
+- Validates a non-empty name, cadence, required filter object, and filter fields using the same rules as Job Discovery (`identity_id`/`company_id` ObjectID format, `search <= 200` characters, finite `score_threshold` in `[0, 5]`, and `min_preferences_met` in `[0, MAX_PREFERENCES_PER_IDENTITY]`).
 - Returns `409 Conflict` when the user has no saved email with `email_verified == true`.
-- Returns `409 Conflict` when the user already has 20 alerts.
+- Returns `409 Conflict` when the user already has 20 alerts. Count and insert are serialized per user with an in-process lock to prevent concurrent creates from exceeding the cap.
+- Returns `429 Too Many Requests` with `Retry-After` and `retry_after_seconds` when the per-user snapshot-scan rate limit is exceeded (`ALERT_SNAPSHOT_RATE_LIMIT_PER_MINUTE` default `10`, `ALERT_SNAPSHOT_RATE_LIMIT_PER_DAY` default `100`). Rate-limit checks fail open on Redis errors.
 - Evaluates the filter immediately against global job descriptions and the user's scores, then stores the alert and initial snapshot.
 - Computes `next_run_at` from the alert cadence, `ALERT_DIGEST_HOUR_UTC` (default `8`), and `ALERT_WEEKLY_DAY_UTC` (default `1`, Monday) in UTC.
 - Returns `201 Created` with the alert.
@@ -58,8 +59,8 @@ Lists alerts for the authenticated user ordered by `created_at` descending. Retu
 - A `false -> true` enable transition re-checks verified email and returns `409 Conflict` if unverified.
 - Enabling recomputes `next_run_at`.
 - Changing cadence recomputes `next_run_at`.
-- Changing any normalized filter field replaces the snapshot immediately, recomputes `tracked_job_count`, and uses the new matches as the baseline.
-- Name-only, cadence-only, or unchanged-filter updates never reset the snapshot.
+- Changing any normalized filter field replaces the snapshot immediately, recomputes `tracked_job_count`, and uses the new matches as the baseline. Filter-changing updates consume the same per-user snapshot-scan budget as creates and return `429` with `Retry-After` before any mutation when limited; Redis errors fail open.
+- Name-only, cadence-only, enabled-only, or unchanged-filter updates never reset the snapshot and bypass the snapshot-scan rate limit.
 - Returns `404` when the alert does not exist in the caller's database.
 
 ### `DELETE /api/job-alerts/:id`
@@ -80,7 +81,11 @@ Snapshot seeding loads all global `job-descriptions` with company lookup and the
 |---|---|---|
 | `ALERT_DIGEST_HOUR_UTC` | `8` | `next_run_at` calculation |
 | `ALERT_WEEKLY_DAY_UTC` | `1` | Weekly `next_run_at` calculation (Go weekday, Monday=1) |
+| `MAX_PREFERENCES_PER_IDENTITY` | `20` | Upper bound for `min_preferences_met` filter validation |
+| `ALERT_MAX_TRACKED_JOBS` | `500` | Maximum tracked jobs persisted per snapshot (invalid/non-positive falls back to `500`) |
+| `ALERT_SNAPSHOT_RATE_LIMIT_PER_MINUTE` | `10` | Per-user alert snapshot-scan rate limit per minute |
+| `ALERT_SNAPSHOT_RATE_LIMIT_PER_DAY` | `100` | Per-user alert snapshot-scan rate limit per day |
 
 ## Tests
 
-`handlers_test.go` covers verified-email and cap guards, validation, snapshot seeding, partial updates, snapshot reset only on filter changes, cadence/enable scheduling, cross-user isolation, list/delete behavior, identity cleanup, authentication, and store errors.
+`handlers_test.go` covers verified-email and cap guards (including concurrent cap safety), validation bounds, snapshot seeding, snapshot-scan rate limiting/fail-open and non-filter bypass, partial updates, snapshot reset only on filter changes, cadence/enable scheduling, cross-user isolation, list/delete behavior, identity cleanup, authentication, and store errors. `snapshot_guard_test.go` covers env resolution and Redis minute/day windows with TTLs using miniredis.

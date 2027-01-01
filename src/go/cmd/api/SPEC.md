@@ -86,6 +86,9 @@ Per-user collections:
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Auth and Settings domains outbound email queue (consumed by the SMTP emailer) |
 | `ALERT_DIGEST_HOUR_UTC` | `8` | No | Alerts domain `next_run_at` calculation |
 | `ALERT_WEEKLY_DAY_UTC` | `1` | No | Alerts domain weekly `next_run_at` calculation (Monday=1) |
+| `ALERT_MAX_TRACKED_JOBS` | `500` | No | Alerts domain maximum tracked jobs persisted per alert snapshot (invalid/non-positive falls back to `500`) |
+| `ALERT_SNAPSHOT_RATE_LIMIT_PER_MINUTE` | `10` | No | Alerts domain per-user snapshot-scan rate limit per minute |
+| `ALERT_SNAPSHOT_RATE_LIMIT_PER_DAY` | `100` | No | Alerts domain per-user snapshot-scan rate limit per day |
 | `METRICS_ADDR` | `:9090` | No | Internal `/metrics`, `/healthz`, `/readyz` server bind address |
 | `APP_VERSION` | `dev` | No | Value exported in `coverletter_build_info` |
 | `SERVICE_NAME` | `api` | No | Default service label |
