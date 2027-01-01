@@ -201,6 +201,7 @@ build_candidate_image "coverletter-crawler-hackernews" "docker/x86_64/Dockerfile
 build_candidate_image "coverletter-crawler-levelsfyi" "docker/x86_64/Dockerfile-crawler-levelsfyi"
 build_candidate_image "coverletter-crawler-ycombinator" "docker/x86_64/Dockerfile-crawler-ycombinator"
 build_candidate_image "coverletter-enrichment-ats-enrichment" "docker/x86_64/Dockerfile-enrichment-ats-enrichment"
+build_candidate_image "coverletter-enrichment-heuristic-careers" "docker/x86_64/Dockerfile-enrichment-heuristic-careers"
 build_candidate_image "coverletter-enrichment-retiring-jobs" "docker/x86_64/Dockerfile-enrichment-retiring-jobs"
 build_candidate_image "coverletter-zabbix-agent" "docker/x86_64/Dockerfile-zabbix-agent"
 
@@ -249,6 +250,7 @@ promote_candidate_image "coverletter-crawler-hackernews" "${CANDIDATE_DIGESTS[co
 promote_candidate_image "coverletter-crawler-levelsfyi" "${CANDIDATE_DIGESTS[coverletter-crawler-levelsfyi]}"
 promote_candidate_image "coverletter-crawler-ycombinator" "${CANDIDATE_DIGESTS[coverletter-crawler-ycombinator]}"
 promote_candidate_image "coverletter-enrichment-ats-enrichment" "${CANDIDATE_DIGESTS[coverletter-enrichment-ats-enrichment]}"
+promote_candidate_image "coverletter-enrichment-heuristic-careers" "${CANDIDATE_DIGESTS[coverletter-enrichment-heuristic-careers]}"
 promote_candidate_image "coverletter-enrichment-retiring-jobs" "${CANDIDATE_DIGESTS[coverletter-enrichment-retiring-jobs]}"
 promote_candidate_image "coverletter-zabbix-agent" "${CANDIDATE_DIGESTS[coverletter-zabbix-agent]}"
 
