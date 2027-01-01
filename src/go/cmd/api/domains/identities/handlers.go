@@ -421,16 +421,38 @@ func UpdateIdentityScheduledCrawl(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Identity updated successfully"})
 }
 
+func preferenceEntryIsStale(entry bson.M, newPrefMap map[string]identityPreference) bool {
+	prefKey, _ := entry["preference_key"].(string)
+	if prefKey == "" {
+		return false
+	}
+	newPref, exists := newPrefMap[prefKey]
+	if !exists {
+		return false
+	}
+	storedGuidance, _ := entry["preference_guidance"].(string)
+	return storedGuidance != newPref.Guidance
+}
+
+func scoreDocNeedsPreferenceRescore(scoreDoc bson.M, newPrefMap map[string]identityPreference) bool {
+	rawEntries, _ := scoreDoc["preference_scores"].(bson.A)
+	for _, item := range rawEntries {
+		entry, ok := item.(bson.M)
+		if !ok {
+			continue
+		}
+		if preferenceEntryIsStale(entry, newPrefMap) {
+			return true
+		}
+	}
+	return false
+}
+
 // UpdateIdentityPreferences replaces the identity preference list and propagates
 // scoring lifecycle changes to job-preference-scores documents.
 func UpdateIdentityPreferences(c *gin.Context) {
 	var req struct {
-		Preferences []struct {
-			Key      string  `json:"key"`
-			Weight   float64 `json:"weight"`
-			Enabled  bool    `json:"enabled"`
-			Guidance string  `json:"guidance"`
-		} `json:"preferences"`
+		Preferences []identityPreference `json:"preferences"`
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -438,34 +460,22 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		return
 	}
 
-	seen := map[string]struct{}{}
-	newPrefs := make([]bson.M, 0, len(req.Preferences))
-	newPrefMap := make(map[string]struct {
-		Guidance string
-		Weight   float64
-		Enabled  bool
-	}, len(req.Preferences))
-	for _, p := range req.Preferences {
-		if p.Key == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Preference key is required"})
-			return
-		}
-		if _, ok := seen[p.Key]; ok {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Duplicate preference key"})
-			return
-		}
-		seen[p.Key] = struct{}{}
+	normalized, err := normalizeIdentityPreferences(req.Preferences)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	newPrefs := make([]bson.M, 0, len(normalized))
+	newPrefMap := make(map[string]identityPreference, len(normalized))
+	for _, p := range normalized {
 		newPrefs = append(newPrefs, bson.M{
 			"key":      p.Key,
 			"weight":   p.Weight,
 			"enabled":  p.Enabled,
 			"guidance": p.Guidance,
 		})
-		newPrefMap[p.Key] = struct {
-			Guidance string
-			Weight   float64
-			Enabled  bool
-		}{p.Guidance, p.Weight, p.Enabled}
+		newPrefMap[p.Key] = p
 	}
 
 	id := c.Param("id")
@@ -481,7 +491,7 @@ func UpdateIdentityPreferences(c *gin.Context) {
 	identDbName := db.GetDatabaseName("identities", userIDStr)
 	identCollection := client.Database(identDbName).Collection("identities")
 
-	// Step 2: fetch existing preferences.
+	// Step 2: verify the identity exists before touching score documents.
 	var oldDoc bson.M
 	fetchErr := identCollection.FindOne(context.Background(), bson.M{"_id": objID}).Decode(&oldDoc)
 	if fetchErr != nil && !errors.Is(fetchErr, mongo.ErrNoDocuments) {
@@ -489,45 +499,84 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		return
 	}
 
-	// Step 3: compute diff.
-	removedKeys := map[string]bool{}
-	guidanceChangedKeys := map[string]bool{}
-	weightChangedKeys := map[string]bool{}
+	scoreDbName := db.GetDatabaseName("job-preference-scores", userIDStr)
+	scoreCollection := client.Database(scoreDbName).Collection("job-preference-scores")
+	pipeline := bson.A{bson.M{"$match": bson.M{"identity_id": id}}}
 
-	if fetchErr == nil {
-		if oldPrefsRaw, ok := oldDoc["preferences"]; ok {
-			switch oldPrefsList := oldPrefsRaw.(type) {
-			case bson.A:
-				for _, item := range oldPrefsList {
-					entry, ok := item.(bson.M)
-					if !ok {
-						continue
-					}
-					oldKey, _ := entry["key"].(string)
-					if oldKey == "" {
-						continue
-					}
-					newPref, exists := newPrefMap[oldKey]
-					if !exists {
-						removedKeys[oldKey] = true
-						continue
-					}
-					oldGuidance, _ := entry["guidance"].(string)
-					if oldGuidance != newPref.Guidance {
-						guidanceChangedKeys[oldKey] = true
-					} else {
-						oldWeight, _ := entry["weight"].(float64)
-						oldEnabled, _ := entry["enabled"].(bool)
-						if oldWeight != newPref.Weight || oldEnabled != newPref.Enabled {
-							weightChangedKeys[oldKey] = true
-						}
-					}
-				}
+	// Step 3: count score documents whose embedded guidance is stale so the
+	// rescore throttle can reserve a bounded budget before any mutations.
+	staleDocCount := 0
+	if fetchErr == nil && len(newPrefMap) > 0 {
+		scanCursor, scanErr := scoreCollection.Aggregate(context.Background(), pipeline)
+		if scanErr != nil {
+			log.Printf("UpdateIdentityPreferences: aggregate score docs error: %v", scanErr)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to load score documents"})
+			return
+		}
+		for scanCursor.Next(context.Background()) {
+			var scoreDoc bson.M
+			if decodeErr := scanCursor.Decode(&scoreDoc); decodeErr != nil {
+				log.Printf("UpdateIdentityPreferences: decode score doc error: %v", decodeErr)
+				_ = scanCursor.Close(context.Background())
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to decode score document"})
+				return
+			}
+			if scoreDocNeedsPreferenceRescore(scoreDoc, newPrefMap) {
+				staleDocCount++
+			}
+		}
+		if closeErr := scanCursor.Close(context.Background()); closeErr != nil {
+			log.Printf("UpdateIdentityPreferences: close score scan cursor error: %v", closeErr)
+		}
+	}
+
+	// Step 4: reserve rescore budget for guidance-stale documents.
+	rescoreBudget := 0
+	if staleDocCount > 0 {
+		perUpdateLimit := resolveMaxPreferenceRescoreJobsPerUpdate()
+		requestedJobs := staleDocCount
+		if requestedJobs > perUpdateLimit {
+			requestedJobs = perUpdateLimit
+		}
+		cooldown := time.Duration(resolvePreferenceRescoreCooldownSeconds()) * time.Second
+		hourlyLimit := resolveMaxPreferenceRescoreJobsPerHour()
+		reservation, reserveErr := reservePreferenceRescore(
+			context.Background(),
+			id,
+			requestedJobs,
+			cooldown,
+			hourlyLimit,
+		)
+		if reserveErr != nil {
+			log.Printf("UpdateIdentityPreferences: rescore throttle error (failing open): %v", reserveErr)
+			rescoreBudget = requestedJobs
+		} else if !reservation.Allowed {
+			retryAfter := reservation.RetryAfter
+			if retryAfter <= 0 {
+				retryAfter = cooldown
+			}
+			retrySeconds := int((retryAfter + time.Second - 1) / time.Second)
+			if retrySeconds < 1 {
+				retrySeconds = 1
+			}
+			c.Header("Retry-After", strconv.Itoa(retrySeconds))
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"error":               "Preference rescoring is temporarily rate limited",
+				"retry_after_seconds": retrySeconds,
+			})
+			return
+		} else {
+			rescoreBudget = reservation.AllowedJobs
+			if rescoreBudget > requestedJobs {
+				rescoreBudget = requestedJobs
+			}
+			if rescoreBudget <= 0 {
+				rescoreBudget = requestedJobs
 			}
 		}
 	}
 
-	// Step 4: persist new preferences.
+	// Step 5: persist new preferences.
 	updateResult, err := identCollection.UpdateOne(
 		context.Background(),
 		bson.M{"_id": objID},
@@ -542,11 +591,12 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		return
 	}
 
-	// Step 5: load all job-preference-scores docs for this identity.
-	scoreDbName := db.GetDatabaseName("job-preference-scores", userIDStr)
-	scoreCollection := client.Database(scoreDbName).Collection("job-preference-scores")
+	// Step 6 + 7: mutate each score doc, then enqueue re-score if needed.
+	queueName := os.Getenv("JOB_SCORING_QUEUE_NAME")
+	if queueName == "" {
+		queueName = "job_scoring_queue"
+	}
 
-	pipeline := bson.A{bson.M{"$match": bson.M{"identity_id": id}}}
 	cursor, err := scoreCollection.Aggregate(context.Background(), pipeline)
 	if err != nil {
 		log.Printf("UpdateIdentityPreferences: aggregate score docs error: %v", err)
@@ -554,13 +604,6 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		return
 	}
 	defer cursor.Close(context.Background())
-
-	// Step 6 + 7: mutate each score doc, then enqueue re-score if needed.
-	needRescore := len(guidanceChangedKeys) > 0
-	queueName := os.Getenv("JOB_SCORING_QUEUE_NAME")
-	if queueName == "" {
-		queueName = "job_scoring_queue"
-	}
 
 	for cursor.Next(context.Background()) {
 		var scoreDoc bson.M
@@ -571,6 +614,15 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		}
 
 		docID, _ := scoreDoc["_id"].(primitive.ObjectID)
+		docNeedsRescore := scoreDocNeedsPreferenceRescore(scoreDoc, newPrefMap)
+		if docNeedsRescore {
+			if rescoreBudget <= 0 {
+				// Leave this document untouched so a later update resumes from
+				// the same stale guidance snapshot without losing state.
+				continue
+			}
+			rescoreBudget--
+		}
 
 		// Rebuild preference_scores slice.
 		var rawEntries bson.A
@@ -586,14 +638,14 @@ func UpdateIdentityPreferences(c *gin.Context) {
 				continue
 			}
 			prefKey, _ := entry["preference_key"].(string)
-			if removedKeys[prefKey] || guidanceChangedKeys[prefKey] {
+			newPref, exists := newPrefMap[prefKey]
+			if !exists {
 				continue
 			}
-			if weightChangedKeys[prefKey] {
-				if np, exists := newPrefMap[prefKey]; exists {
-					entry["preference_weight"] = np.Weight
-				}
+			if preferenceEntryIsStale(entry, newPrefMap) {
+				continue
 			}
+			entry["preference_weight"] = newPref.Weight
 			newEntries = append(newEntries, entry)
 
 			scoreAvailable := true
@@ -659,8 +711,7 @@ func UpdateIdentityPreferences(c *gin.Context) {
 		}
 
 		// Step 7: enqueue re-score for guidance-changed preferences.
-		if needRescore {
-
+		if docNeedsRescore {
 			jobID, _ := scoreDoc["job_id"].(string)
 			log.Printf("UpdateIdentityPreferences: enqueue scoring requested for job_id=%s identity_id=%s queue=%s", jobID, id, queueName)
 			payload := map[string]string{

@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"testing"
+	"time"
 
 	apitesting "github.com/fabrizio2210/cover_letter/src/go/cmd/api/testing"
 	"github.com/gin-gonic/gin"
@@ -69,6 +70,9 @@ func (f *fakeMongoCollection) Aggregate(_ context.Context, pipeline interface{})
 		return nil, f.aggregateErr
 	}
 	if f.cursor != nil {
+		if source, ok := f.cursor.(*fakeMongoCursor); ok {
+			return &fakeMongoCursor{docs: source.docs, decodeErrAt: source.decodeErrAt}, nil
+		}
 		return f.cursor, nil
 	}
 	return &fakeMongoCursor{}, nil
@@ -811,6 +815,45 @@ func TestUpdateIdentityPreferences_ForwardsNormalizedPreferences(t *testing.T) {
 	}
 }
 
+type preferenceRescoreGuardFunc func(ctx context.Context, identityID string, requestedJobs int, cooldown time.Duration, hourlyLimit int) (preferenceRescoreReservation, error)
+
+func (f preferenceRescoreGuardFunc) Reserve(ctx context.Context, identityID string, requestedJobs int, cooldown time.Duration, hourlyLimit int) (preferenceRescoreReservation, error) {
+	return f(ctx, identityID, requestedJobs, cooldown, hourlyLimit)
+}
+
+type rescoreGuardCall struct {
+	identityID  string
+	requested   int
+	cooldown    time.Duration
+	hourlyLimit int
+}
+
+func withFakeRescoreGuard(t *testing.T, reservation preferenceRescoreReservation, reserveErr error) *[]rescoreGuardCall {
+	t.Helper()
+	prev := preferenceRescoreGuardFactory
+	calls := &[]rescoreGuardCall{}
+	SetPreferenceRescoreGuardProvider(func() preferenceRescoreGuard {
+		return preferenceRescoreGuardFunc(func(_ context.Context, identityID string, requestedJobs int, cooldown time.Duration, hourlyLimit int) (preferenceRescoreReservation, error) {
+			*calls = append(*calls, rescoreGuardCall{
+				identityID:  identityID,
+				requested:   requestedJobs,
+				cooldown:    cooldown,
+				hourlyLimit: hourlyLimit,
+			})
+			if reserveErr != nil {
+				return preferenceRescoreReservation{}, reserveErr
+			}
+			result := reservation
+			if result.Allowed && result.AllowedJobs == 0 && requestedJobs > 0 {
+				result.AllowedJobs = requestedJobs
+			}
+			return result, nil
+		})
+	})
+	t.Cleanup(func() { preferenceRescoreGuardFactory = prev })
+	return calls
+}
+
 func withFakeQueuePush(t *testing.T) *[]map[string]string {
 	t.Helper()
 	prev := scoringQueuePush
@@ -907,6 +950,7 @@ func TestUpdateIdentityPreferences_GuidanceChanged_DropsStaleScoredEntry(t *test
 		"identities":            identCol,
 		"job-preference-scores": scoreCol,
 	})
+	withFakeRescoreGuard(t, preferenceRescoreReservation{Allowed: true}, nil)
 
 	// guidance changed: "Old guidance" → "New guidance"
 	reqBody := `{"preferences":[{"key":"remote","weight":1,"enabled":true,"guidance":"New guidance"}]}`
@@ -970,6 +1014,7 @@ func TestUpdateIdentityPreferences_GuidanceChanged_EnqueuesRescore(t *testing.T)
 		"job-preference-scores": scoreCol,
 	})
 	queueCalls := withFakeQueuePush(t)
+	withFakeRescoreGuard(t, preferenceRescoreReservation{Allowed: true}, nil)
 
 	reqBody := `{"preferences":[{"key":"remote","weight":1,"enabled":true,"guidance":"New guidance"}]}`
 	req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+identityID+"/preferences", bytes.NewBufferString(reqBody))

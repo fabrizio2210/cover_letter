@@ -76,6 +76,7 @@ export class IdentitiesComponent implements OnInit {
   quickAddWeights: Record<string, number> = {};
 
   readonly dotRange = [1, 2, 3, 4, 5];
+  readonly maxPreferences = 20;
 
   ngOnInit(): void {
     this.loading = true;
@@ -301,7 +302,7 @@ export class IdentitiesComponent implements OnInit {
       this.cancelEdit();
       this.reloadIdentities();
     } catch (err) {
-      this.showFeedback('Failed to update Job Profile.', true, err as HttpErrorResponse);
+      this.showFeedback(this.serverErrorMessage(err, 'Failed to update Job Profile.'), true, err);
     }
   }
 
@@ -323,6 +324,9 @@ export class IdentitiesComponent implements OnInit {
   // ─── Preference editing ──────────────────────────────────────────────────────
 
   addPreference(): void {
+    if (this.editPreferences.length >= this.maxPreferences) {
+      return;
+    }
     this.editPreferences.push({ key: '', guidance: '', weight: 3, enabled: true });
   }
 
@@ -355,6 +359,15 @@ export class IdentitiesComponent implements OnInit {
 
   private sameRoles(a: string[], b: string[]): boolean {
     return a.length === b.length && a.every((v, i) => v === b[i]);
+  }
+
+  private serverErrorMessage(error: unknown, fallback: string): string {
+    const response = error as HttpErrorResponse | null;
+    const serverError = response?.error?.error;
+    if (typeof serverError === 'string' && serverError.trim()) {
+      return serverError;
+    }
+    return fallback;
   }
 
   private showFeedback(message: string, isError = false, error?: unknown): void {

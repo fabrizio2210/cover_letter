@@ -58,6 +58,11 @@ Validation rules:
 - `description`: maximum `4,000` characters.
 - `roles`: maximum `15` entries; each entry is trimmed, must be `2..80` characters, and is deduplicated case-insensitively keeping the first occurrence order/casing.
 - `scheduled_crawl_enabled`: optional boolean; omitted on create leaves the field unset (scheduled crawling defaults to enabled).
+- `preferences`: maximum `MAX_PREFERENCES_PER_IDENTITY` entries (default `20`; invalid or non-positive configured values fall back to `20`).
+- Preference `key`: required, trimmed non-empty, maximum `64` characters, ASCII safe charset `[A-Za-z0-9._-]+`; duplicate keys after trimming are rejected.
+- Preference `guidance`: maximum `500` characters.
+- Preference `weight`: finite number in `[0, 10]`; `NaN`, `Inf`, negative, and oversized values are rejected.
+- Preference `enabled`: boolean; omitted defaults to `false`.
 
 Payload whitelisting:
 - `POST /api/identities` only accepts `name`, `description`, `roles`, and `scheduled_crawl_enabled`.
@@ -192,25 +197,27 @@ Response `200`:
 ```
 
 Rules:
-- Preference keys must be unique inside one identity.
+- Preference keys must be unique inside one identity after trimming.
+- Payload validation follows the `IdentityPreference` rules above; invalid payloads return `400`.
 - This endpoint replaces the full preference list.
 - Preference updates are applied with immediate bulk recompute semantics for existing score documents of that identity.
+- Guidance-triggered rescoring is throttled per identity: `PREFERENCE_RESCORE_COOLDOWN_SECONDS` (default `300`), `MAX_PREFERENCE_RESCORE_JOBS_PER_UPDATE` (default `100`), and `MAX_PREFERENCE_RESCORE_JOBS_PER_HOUR` (default `500`). Invalid or non-positive values fall back to defaults.
+- Weight/enabled/removal updates that do not make an embedded `preference_guidance` stale never consume rescore budget.
 
 Preference update lifecycle:
-1. Compute key sets from old and new lists:
-	- `updated_keys`: keys present in both lists where `guidance`, `weight`, or `enabled` changed.
-	- `removed_keys`: keys present in old list and absent from new list.
-2. Persist the new identity preference list.
-3. Load all `job-preference-scores` documents for that `identity_id`.
-4. For each loaded score document:
-	- remove embedded `preference_scores` entries with `preference_key` in `removed_keys`;
-	- for embedded entries with `preference_key` in `updated_keys`, refresh `preference_weight` from the new identity preference;
-	- when `guidance` changed for a key in `updated_keys`, recompute that single preference score and update its embedded snapshot (`preference_guidance`, `preference_weight`, `score`, `scored_at`);
-	- recompute and persist `weighted_score` deterministically after all per-document mutations, excluding entries where `score_available=false` (N/A);
-	- persist `weighted_score_available=false` when no entry remains available for weighting.
-5. If a score document has zero remaining embedded `preference_scores` after removal, set `scoring_status` to `skipped` and persist `weighted_score = 0`.
-6. When at least one preference's `guidance` changed, enqueue each loaded score document's `(user_id, job_id, identity_id)` request to the `job_scoring_queue` Redis sorted set using canonical compact sorted-key JSON and `ZADD NX` with the enqueue timestamp in Unix milliseconds. Identical waiting messages are idempotent duplicates; queue failures are logged without failing the identity update.
+1. Validate and normalize the preference payload (cap, key, guidance, weight).
+2. If the identity exists, scan `job-preference-scores` documents for the identity and count documents containing embedded `preference_guidance` that differs from the new preference guidance for the same key.
+3. For stale score documents, reserve rescore budget through the Redis Lua guard before persisting preferences. If the cooldown is active or the hourly budget is exhausted, return `429 Too Many Requests` with `Retry-After` and `retry_after_seconds` without mutating identity or score documents.
+4. Persist the new identity preference list.
+5. Iterate the identity's `job-preference-scores` documents:
+	- remove embedded `preference_scores` entries whose `preference_key` is absent from the new list;
+	- skip a document entirely when it has stale guidance and the reserved rescore budget is exhausted (leaving its prior snapshot untouched for a later update);
+	- otherwise drop embedded entries whose `preference_guidance` differs from the new guidance, refresh `preference_weight` on remaining entries from the new preference list, recompute and persist `weighted_score` deterministically excluding `score_available=false` entries, and persist `weighted_score_available=false` when no entry remains available;
+	- if a score document has zero remaining embedded `preference_scores`, set `scoring_status` to `skipped` and persist `weighted_score = 0`.
+6. Up to `MAX_PREFERENCE_RESCORE_JOBS_PER_UPDATE` guidance-stale score documents recomputed in one request get their `(user_id, job_id, identity_id)` request enqueued to the `job_scoring_queue` Redis sorted set using canonical compact sorted-key JSON and `ZADD NX` with the enqueue timestamp in Unix milliseconds. Identical waiting messages are idempotent duplicates; queue failures are logged without failing the identity update. Remaining stale documents are left untouched for a later update (their stale guidance snapshots make them detectable). Redis guard errors fail open and log the error.
 7. Rebuild the identity's materialized `top-job-lists` document (`entries` with `score` and `job`/`company_info` snapshots) after all score documents are updated (best-effort; failure is logged without failing the request).
+
+Throttle Redis keys use strict TTLs: `coverletter:preference-rescore:cooldown:<identity_id>` (cooldown window) and `coverletter:preference-rescore:hourly:<identity_id>` (hourly job-budget counter, one-hour TTL from first reservation).
 
 Identity deletion rule:
 - Deleting an identity also removes its `top-job-lists` document.

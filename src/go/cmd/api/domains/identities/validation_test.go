@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -473,5 +474,135 @@ func TestUpdateIdentityRoles_TrimsAndDeduplicates(t *testing.T) {
 	}
 	if len(roles) != 2 || roles[0] != "backend" || roles[1] != "platform" {
 		t.Fatalf("unexpected normalized roles: %#v", roles)
+	}
+}
+
+func TestResolveMaxPreferencesPerIdentity(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want int
+	}{
+		{name: "default", raw: "", want: defaultMaxPreferencesPerIdentity},
+		{name: "configured", raw: "7", want: 7},
+		{name: "invalid", raw: "abc", want: defaultMaxPreferencesPerIdentity},
+		{name: "zero", raw: "0", want: defaultMaxPreferencesPerIdentity},
+		{name: "negative", raw: "-1", want: defaultMaxPreferencesPerIdentity},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("MAX_PREFERENCES_PER_IDENTITY", tc.raw)
+			if got := resolveMaxPreferencesPerIdentity(); got != tc.want {
+				t.Fatalf("expected %d, got %d", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestUpdateIdentityPreferences_RejectsInvalidFields(t *testing.T) {
+	tooMany := make([]string, defaultMaxPreferencesPerIdentity+1)
+	for i := range tooMany {
+		tooMany[i] = `{"key":"pref_` + string(rune('a'+i/26)) + string(rune('a'+i%26)) + `","guidance":"ok","weight":1,"enabled":true}`
+	}
+	tooManyJSON := "[" + strings.Join(tooMany, ",") + "]"
+	longKey := strings.Repeat("k", maxPreferenceKeyLen+1)
+	longGuidance := strings.Repeat("g", maxPreferenceGuidanceLen+1)
+
+	cases := []struct {
+		name    string
+		body    string
+		wantErr string
+	}{
+		{
+			name:    "too many preferences",
+			body:    `{"preferences":` + tooManyJSON + `}`,
+			wantErr: "Maximum of 20 preferences allowed",
+		},
+		{
+			name:    "blank key",
+			body:    `{"preferences":[{"key":"   ","guidance":"ok","weight":1,"enabled":true}]}`,
+			wantErr: "Preference key is required",
+		},
+		{
+			name:    "long key",
+			body:    `{"preferences":[{"key":"` + longKey + `","guidance":"ok","weight":1,"enabled":true}]}`,
+			wantErr: "Preference key must be at most 64 characters",
+		},
+		{
+			name:    "invalid key chars",
+			body:    `{"preferences":[{"key":"bad key!","guidance":"ok","weight":1,"enabled":true}]}`,
+			wantErr: "Preference key contains invalid characters",
+		},
+		{
+			name:    "duplicate after trim",
+			body:    `{"preferences":[{"key":" remote ","guidance":"a","weight":1,"enabled":true},{"key":"remote","guidance":"b","weight":2,"enabled":true}]}`,
+			wantErr: "Duplicate preference key",
+		},
+		{
+			name:    "long guidance",
+			body:    `{"preferences":[{"key":"remote","guidance":"` + longGuidance + `","weight":1,"enabled":true}]}`,
+			wantErr: "Preference guidance must be at most 500 characters",
+		},
+		{
+			name:    "negative weight",
+			body:    `{"preferences":[{"key":"remote","guidance":"ok","weight":-0.1,"enabled":true}]}`,
+			wantErr: "Preference weight must be between 0 and 10",
+		},
+		{
+			name:    "oversized weight",
+			body:    `{"preferences":[{"key":"remote","guidance":"ok","weight":10.1,"enabled":true}]}`,
+			wantErr: "Preference weight must be between 0 and 10",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			id := primitive.NewObjectID().Hex()
+			identCol := &fakeMongoCollection{}
+			withFakeMongoMultiCollection(t, map[string]MongoCollectionIface{"identities": identCol})
+			req, _ := http.NewRequest(http.MethodPut, "/api/identities/"+id+"/preferences", bytes.NewBufferString(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			ctx, rec := apitesting.CreateGinTestContext(http.MethodPut, "/api/identities/"+id+"/preferences", req)
+			ctx.Params = gin.Params{{Key: "id", Value: id}}
+
+			UpdateIdentityPreferences(ctx)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("expected status 400, got %d: %s", rec.Code, rec.Body.String())
+			}
+			payload := decodeResponseMap(t, rec.Body.Bytes())
+			if payload["error"] != tc.wantErr {
+				t.Fatalf("expected error %q, got %#v", tc.wantErr, payload["error"])
+			}
+			if len(identCol.updateCalls) != 0 {
+				t.Fatalf("expected no identity update for invalid payload, got %#v", identCol.updateCalls)
+			}
+		})
+	}
+}
+
+func TestNormalizeIdentityPreferences_RejectsNonFiniteWeights(t *testing.T) {
+	for _, weight := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		t.Run("non-finite", func(t *testing.T) {
+			_, err := normalizeIdentityPreferences([]identityPreference{
+				{Key: "remote", Guidance: "ok", Weight: weight, Enabled: true},
+			})
+			if err == nil {
+				t.Fatal("expected non-finite weight to be rejected")
+			}
+		})
+	}
+}
+
+func TestNormalizeIdentityPreferences_TrimsKeyAndAcceptsBounds(t *testing.T) {
+	normalized, err := normalizeIdentityPreferences([]identityPreference{
+		{Key: "  remote_work  ", Guidance: "ok", Weight: 0, Enabled: true},
+		{Key: "tech-stack.v2", Guidance: strings.Repeat("g", maxPreferenceGuidanceLen), Weight: 10, Enabled: false},
+	})
+	if err != nil {
+		t.Fatalf("unexpected validation error: %v", err)
+	}
+	if len(normalized) != 2 || normalized[0].Key != "remote_work" || normalized[1].Key != "tech-stack.v2" {
+		t.Fatalf("unexpected normalized preferences: %#v", normalized)
 	}
 }

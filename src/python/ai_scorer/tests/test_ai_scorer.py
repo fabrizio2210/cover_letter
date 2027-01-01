@@ -9,7 +9,7 @@ import httpx
 from bson import ObjectId
 
 from src.python.ai_scorer import ai_scorer as ai_scorer_module
-from src.python.ai_scorer import common_pb2
+from src.python.common import common_pb2
 from src.python.ai_scorer.ai_scorer import (
     ScoringRunManager,
     build_decision_provider,
@@ -25,6 +25,8 @@ from src.python.ai_scorer.ai_scorer import (
     parse_worker_pool_size,
     process_scoring_job,
     resolve_max_description_chars,
+    resolve_max_guidance_chars,
+    resolve_max_preferences,
     resolve_max_retries,
     resolve_na_threshold,
     resolve_scoring_context,
@@ -534,6 +536,72 @@ class AiScorerUnitTests(unittest.TestCase):
         for entry in pref_scores:
             self.assertIn("scored_at", entry)
             self.assertTrue(entry["score_available"])
+
+    def test_process_scoring_job_enforces_preference_guidance_and_description_caps(self):
+        preferences = [
+            {"key": f"pref{i}", "guidance": f"guidance-{i}-very-long", "weight": 1, "enabled": True}
+            for i in range(25)
+        ]
+        jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture(
+            identity_preferences=preferences,
+            job_doc={
+                "company": None,
+                "title": "Engineer",
+                "description": "A" * 200,
+                "location": "Remote",
+            },
+        )
+        jobs.docs[0]["_id"] = job_id
+        jobs.docs[0]["company"] = companies.docs[0]["_id"]
+        provider = FakeDecisionsProvider()
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="scoring_progress_channel",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+            max_description_chars=12,
+            max_preferences=3,
+            max_guidance_chars=8,
+        )
+
+        self.assertEqual(len(provider.calls), 1)
+        batch = provider.calls[0]
+        self.assertEqual(len(batch.preferences), 3)
+        self.assertLessEqual(len(batch.description), 12)
+        for case in batch.preferences:
+            self.assertLessEqual(len(case.preference_guidance), 8)
+        stored = score_docs.find_one({"job_id": str(job_id), "identity_id": str(identity_id)})
+        self.assertEqual(stored.get("scoring_status"), "scored")
+        pref_scores = stored.get("preference_scores")
+        self.assertEqual(len(pref_scores), 3)
+        for entry in pref_scores:
+            self.assertLessEqual(len(entry["preference_guidance"]), 8)
+
+        process_scoring_job(
+            job_id=str(job_id),
+            job_descriptions_col=jobs,
+            companies_col=companies,
+            identities_col=identities,
+            job_preference_scores_col=score_docs,
+            redis_client=FakeRedisClient(),
+            scoring_progress_channel="scoring_progress_channel",
+            scoring_run_manager=manager,
+            decision_provider=provider,
+            test_mode=False,
+            identity_id=str(identity_id),
+            max_description_chars=12,
+            max_preferences=3,
+            max_guidance_chars=8,
+        )
+        self.assertEqual(len(provider.calls), 1)
 
     def test_process_scoring_job_success_path_test_mode_needs_no_provider(self):
         jobs, companies, identities, score_docs, manager, job_id, identity_id = self._scoring_fixture()
@@ -1303,6 +1371,16 @@ class ConfigResolverTests(unittest.TestCase):
         self.assertEqual(resolve_max_description_chars("1200"), 1200)
         with self.assertRaises(ValueError):
             resolve_max_description_chars("0")
+
+    def test_max_preferences_and_guidance_chars_validation(self):
+        self.assertEqual(resolve_max_preferences(None), 20)
+        self.assertEqual(resolve_max_preferences("7"), 7)
+        self.assertEqual(resolve_max_guidance_chars(None), 500)
+        self.assertEqual(resolve_max_guidance_chars("120"), 120)
+        for resolver in (resolve_max_preferences, resolve_max_guidance_chars):
+            for value in ("0", "-1", "abc"):
+                with self.subTest(resolver=resolver.__name__, value=value), self.assertRaises(ValueError):
+                    resolver(value)
 
     def test_main_fail_fast_without_token_or_with_invalid_threshold(self):
         with patch.dict(os.environ, {"AI_SCORER_TEST_MODE": "0"}, clear=True):

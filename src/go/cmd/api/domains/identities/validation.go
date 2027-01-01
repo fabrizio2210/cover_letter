@@ -3,6 +3,7 @@ package identities
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -10,14 +11,26 @@ import (
 )
 
 const (
-	defaultMaxIdentitiesPerUser = 10
+	defaultMaxIdentitiesPerUser      = 10
+	defaultMaxPreferencesPerIdentity = 20
 
 	maxIdentityNameLen        = 100
 	maxIdentityDescriptionLen = 4000
 	maxIdentityRoles          = 15
 	minIdentityRoleLen        = 2
 	maxIdentityRoleLen        = 80
+
+	maxPreferenceKeyLen      = 64
+	maxPreferenceGuidanceLen = 500
+	maxPreferenceWeight      = 10.0
 )
+
+type identityPreference struct {
+	Key      string  `json:"key"`
+	Guidance string  `json:"guidance"`
+	Weight   float64 `json:"weight"`
+	Enabled  bool    `json:"enabled"`
+}
 
 func resolveMaxIdentitiesPerUser() int {
 	raw := strings.TrimSpace(os.Getenv("MAX_IDENTITIES_PER_USER"))
@@ -27,6 +40,18 @@ func resolveMaxIdentitiesPerUser() int {
 	value, err := strconv.Atoi(raw)
 	if err != nil || value <= 0 {
 		return defaultMaxIdentitiesPerUser
+	}
+	return value
+}
+
+func resolveMaxPreferencesPerIdentity() int {
+	raw := strings.TrimSpace(os.Getenv("MAX_PREFERENCES_PER_IDENTITY"))
+	if raw == "" {
+		return defaultMaxPreferencesPerIdentity
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return defaultMaxPreferencesPerIdentity
 	}
 	return value
 }
@@ -72,4 +97,60 @@ func normalizeIdentityRoles(roles []string) ([]string, error) {
 		normalized = append(normalized, role)
 	}
 	return normalized, nil
+}
+
+// normalizeIdentityPreferences validates and normalizes preference payloads.
+func normalizeIdentityPreferences(prefs []identityPreference) ([]identityPreference, error) {
+	limit := resolveMaxPreferencesPerIdentity()
+	if len(prefs) > limit {
+		return nil, fmt.Errorf("Maximum of %d preferences allowed", limit)
+	}
+
+	normalized := make([]identityPreference, 0, len(prefs))
+	seen := make(map[string]struct{}, len(prefs))
+	for _, pref := range prefs {
+		key := strings.TrimSpace(pref.Key)
+		if key == "" {
+			return nil, errors.New("Preference key is required")
+		}
+		if utf8.RuneCountInString(key) > maxPreferenceKeyLen {
+			return nil, fmt.Errorf("Preference key must be at most %d characters", maxPreferenceKeyLen)
+		}
+		if !isSafePreferenceKey(key) {
+			return nil, errors.New("Preference key contains invalid characters")
+		}
+		if _, exists := seen[key]; exists {
+			return nil, errors.New("Duplicate preference key")
+		}
+		seen[key] = struct{}{}
+
+		if utf8.RuneCountInString(pref.Guidance) > maxPreferenceGuidanceLen {
+			return nil, fmt.Errorf("Preference guidance must be at most %d characters", maxPreferenceGuidanceLen)
+		}
+		if math.IsNaN(pref.Weight) || math.IsInf(pref.Weight, 0) || pref.Weight < 0 || pref.Weight > maxPreferenceWeight {
+			return nil, fmt.Errorf("Preference weight must be between 0 and %.0f", maxPreferenceWeight)
+		}
+
+		normalized = append(normalized, identityPreference{
+			Key:      key,
+			Guidance: pref.Guidance,
+			Weight:   pref.Weight,
+			Enabled:  pref.Enabled,
+		})
+	}
+	return normalized, nil
+}
+
+func isSafePreferenceKey(key string) bool {
+	if key == "" {
+		return false
+	}
+	for i := 0; i < len(key); i++ {
+		c := key[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.' {
+			continue
+		}
+		return false
+	}
+	return true
 }

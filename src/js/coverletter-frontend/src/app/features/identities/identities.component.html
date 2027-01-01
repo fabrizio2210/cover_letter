@@ -152,6 +152,7 @@
             *ngIf="editCardIndex === i"
             type="button"
             class="link-btn"
+            [disabled]="editPreferences.length >= maxPreferences"
             (click)="addPreference()"
           >
             <span class="material-symbols-outlined">add_circle</span> Add preference
@@ -187,8 +188,8 @@
         <!-- Edit mode preferences -->
         <div *ngIf="editCardIndex === i" class="pref-edit-list">
           <div *ngFor="let pref of editPreferences; let pIdx = index" class="pref-edit-row">
-            <input [(ngModel)]="pref.key" type="text" placeholder="key" class="field-input pref-key-input" />
-            <input [(ngModel)]="pref.guidance" type="text" placeholder="What matters" class="field-input pref-label-input" />
+            <input [(ngModel)]="pref.key" type="text" placeholder="key" class="field-input pref-key-input" maxlength="64" />
+            <input [(ngModel)]="pref.guidance" type="text" placeholder="What matters" class="field-input pref-label-input" maxlength="500" />
             <div class="weight-dots editable">
               <div
                 *ngFor="let dot of dotRange"

@@ -80,7 +80,9 @@ High-level flow:
 | `GEMINI_DECISION_TIMEOUT_SECONDS` | `60` | No | Per-request HTTP timeout in seconds |
 | `GEMINI_DECISION_MAX_RETRIES` | `3` | No | Maximum retry attempts on transient HTTP `429`, `5xx`, or transport failures |
 | `AI_SCORER_NA_THRESHOLD` | `0.5` | No | Hierarchical N/A gate threshold in `[0.0, 1.0]` (`p(na) >= threshold` decodes as `score_available=false`) |
-| `AI_SCORER_MAX_DESCRIPTION_CHARS` | none | No | Optional upper character cap applied to normalized job descriptions before sending to the Decisions API |
+| `AI_SCORER_MAX_DESCRIPTION_CHARS` | none | No | Optional upper character cap applied to normalized job descriptions before sending to the Decisions API (production sets `12000`) |
+| `AI_SCORER_MAX_PREFERENCES` | `20` | No | Maximum enabled identity preferences scored per job before calling the Decisions API |
+| `AI_SCORER_MAX_GUIDANCE_CHARS` | `500` | No | Maximum preference guidance characters sent to the Decisions API and stored in preference snapshots |
 | `AI_SCORER_PARALLELISM` | `1` | No | Worker-pool size (maximum number of jobs processed in parallel) |
 | `AI_SCORER_TEST_MODE` | `0` | No | If `1`, disable real Gemini Decisions API calls and use deterministic fake responses |
 | `TOP_JOBS_LIMIT` | `100` | No | Maximum number of ordered job ids stored per identity in `top-job-lists` |
@@ -89,6 +91,8 @@ Rules:
 - If `AI_SCORER_TEST_MODE=1`, the worker must start and run without `GEMINI_TOKEN` (or `GEMINI_API_KEY`) and without outbound network access.
 - If `AI_SCORER_TEST_MODE!=1`, missing `GEMINI_TOKEN` (and `GEMINI_API_KEY`) is a fail-fast startup error.
 - `AI_SCORER_NA_THRESHOLD` must be a finite float in `[0.0, 1.0]`; invalid values are a startup error.
+- `AI_SCORER_MAX_PREFERENCES` and `AI_SCORER_MAX_GUIDANCE_CHARS` must be positive integers; invalid values are a startup error.
+- Enabled preferences beyond `AI_SCORER_MAX_PREFERENCES` are ignored, and guidance longer than `AI_SCORER_MAX_GUIDANCE_CHARS` is truncated before prompt construction and snapshot persistence/cache comparison.
 - `AI_SCORER_PARALLELISM` must be an integer greater than zero; invalid values fall back to `1`.
 - `GEMINI_DECISION_TIMEOUT_SECONDS` must be a positive number and `GEMINI_DECISION_MAX_RETRIES` must be a non-negative integer.
 - Queue-level worker assignment remains per job payload when `AI_SCORER_PARALLELISM > 1`; parallelism scales by concurrent jobs, while preferences within a job are batched into a single Decisions API request.
@@ -364,7 +368,7 @@ The worker must treat model output as per-preference evidence only. Weighted agg
 4. Resolve company via `job-descriptions.company` in global DB.
 5. Resolve identity directly by `identity_id` in per-user `identities`.
 6. If `job-descriptions.is_open` is `false`, skip scoring without any decision-provider call: preserve existing preference scores when present, otherwise record `scoring_status = skipped`, log reason `job_closed`, and advance scoring progress.
-7. Keep only enabled preferences from `identities.preferences`.
+7. Keep only enabled preferences from `identities.preferences`, cap them to `AI_SCORER_MAX_PREFERENCES` in document order, and truncate guidance to `AI_SCORER_MAX_GUIDANCE_CHARS` characters.
 8. Load any existing `job-preference-scores` document for `(job_id, identity_id)` to evaluate reusable per-preference entries.
 8. Partition enabled preferences into reusable vs. stale/missing:
    - if an existing entry with the same `preference_key` exists and its stored `preference_guidance` exactly matches the current identity preference `guidance`, reuse its `score`, `score_available`, and `scored_at` while updating `preference_weight` to the current weight snapshot;
@@ -411,7 +415,7 @@ Test mode must never change contract shape. It only replaces the model response 
 
 Startup validation failures (fail-fast):
 - missing `GEMINI_TOKEN` (and `GEMINI_API_KEY`) when `AI_SCORER_TEST_MODE!=1`;
-- invalid `AI_SCORER_NA_THRESHOLD`, `GEMINI_DECISION_TIMEOUT_SECONDS`, or `GEMINI_DECISION_MAX_RETRIES`.
+- invalid `AI_SCORER_NA_THRESHOLD`, `GEMINI_DECISION_TIMEOUT_SECONDS`, `GEMINI_DECISION_MAX_RETRIES`, `AI_SCORER_MAX_DESCRIPTION_CHARS`, `AI_SCORER_MAX_PREFERENCES`, or `AI_SCORER_MAX_GUIDANCE_CHARS`.
 
 The worker should log and skip (or record `scoring_status = skipped` when an identity is resolved), rather than crash the process, for recoverable message-level failures such as:
 - malformed JSON;

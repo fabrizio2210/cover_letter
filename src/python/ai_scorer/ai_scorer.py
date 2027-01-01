@@ -58,6 +58,8 @@ TERMINAL_PROGRESS_STATUSES = {"completed", "failed"}
 DEFAULT_GEMINI_DECISION_TIMEOUT_SECONDS = 60.0
 DEFAULT_GEMINI_DECISION_MAX_RETRIES = 3
 DEFAULT_AI_SCORER_NA_THRESHOLD = 0.5
+DEFAULT_AI_SCORER_MAX_PREFERENCES = 20
+DEFAULT_AI_SCORER_MAX_GUIDANCE_CHARS = 500
 MAX_QUESTIONS_PER_REQUEST = 1000
 MAX_PREFERENCES_PER_REQUEST = 500
 
@@ -147,7 +149,7 @@ def company_proto_from_doc(company_doc):
     return company_proto
 
 
-def identity_proto_from_doc(identity_doc):
+def identity_proto_from_doc(identity_doc, max_guidance_chars=None):
     identity_proto = common_pb2.Identity(
         id=to_string_id(identity_doc.get("_id")),
         identity=str(identity_doc.get("identity", "")),
@@ -158,10 +160,13 @@ def identity_proto_from_doc(identity_doc):
     for preference in identity_doc.get("preferences", []):
         if not isinstance(preference, dict):
             continue
+        guidance = str(preference.get("guidance", "") or preference.get("label", ""))
+        if max_guidance_chars is not None and max_guidance_chars > 0:
+            guidance = guidance[:max_guidance_chars]
         identity_proto.preferences.append(
             common_pb2.IdentityPreference(
                 key=str(preference.get("key", "")),
-                guidance=str(preference.get("guidance", "") or preference.get("label", "")),
+                guidance=guidance,
                 weight=float(preference.get("weight", 0) or 0),
                 enabled=bool(preference.get("enabled", False)),
             )
@@ -462,6 +467,44 @@ def resolve_max_description_chars(raw_value=None):
     return value
 
 
+def resolve_max_preferences(raw_value=None):
+    if raw_value is None:
+        return DEFAULT_AI_SCORER_MAX_PREFERENCES
+    raw = str(raw_value).strip()
+    if not raw:
+        return DEFAULT_AI_SCORER_MAX_PREFERENCES
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"AI_SCORER_MAX_PREFERENCES must be a positive integer: {raw!r}"
+        ) from exc
+    if value <= 0:
+        raise ValueError(
+            f"AI_SCORER_MAX_PREFERENCES must be a positive integer: {raw!r}"
+        )
+    return value
+
+
+def resolve_max_guidance_chars(raw_value=None):
+    if raw_value is None:
+        return DEFAULT_AI_SCORER_MAX_GUIDANCE_CHARS
+    raw = str(raw_value).strip()
+    if not raw:
+        return DEFAULT_AI_SCORER_MAX_GUIDANCE_CHARS
+    try:
+        value = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"AI_SCORER_MAX_GUIDANCE_CHARS must be a positive integer: {raw!r}"
+        ) from exc
+    if value <= 0:
+        raise ValueError(
+            f"AI_SCORER_MAX_GUIDANCE_CHARS must be a positive integer: {raw!r}"
+        )
+    return value
+
+
 def resolve_gemini_token(environ=None) -> str:
     env = os.environ if environ is None else environ
     return (env.get("GEMINI_TOKEN", "") or env.get("GEMINI_API_KEY", "")).strip()
@@ -479,11 +522,14 @@ def build_decision_provider(config: dict[str, Any], client=None) -> GeminiDecisi
     )
 
 
-def _preference_guidance(preference) -> str:
-    return str(
+def _preference_guidance(preference, max_guidance_chars=None) -> str:
+    guidance = str(
         get_field(preference, "guidance", "")
         or get_field(preference, "label", "")
     )
+    if max_guidance_chars is not None and max_guidance_chars > 0:
+        guidance = guidance[:max_guidance_chars]
+    return guidance
 
 
 def _preference_key(preference) -> str:
@@ -499,9 +545,13 @@ def score_preferences_batch(
     test_mode: bool,
     na_threshold: float = DEFAULT_AI_SCORER_NA_THRESHOLD,
     max_description_chars=None,
+    max_preferences=None,
+    max_guidance_chars=None,
 ) -> list[dict[str, Any]]:
     if not preferences:
         return []
+    if max_preferences is not None and max_preferences > 0:
+        preferences = list(preferences)[:max_preferences]
 
     if test_mode:
         return [
@@ -548,7 +598,7 @@ def score_preferences_batch(
                     relevant_snippets=[],
                     rendered_user_prompt="",
                     preference_key=_preference_key(preference),
-                    preference_guidance=_preference_guidance(preference),
+                    preference_guidance=_preference_guidance(preference, max_guidance_chars),
                     expected_score=None,
                     expected_score_available=None,
                     input_basis=FULL_DOCUMENT_BASIS,
@@ -692,15 +742,16 @@ def resolve_scoring_context(job_descriptions_col, companies_col, identities_col,
     return (job_doc, company_doc, identity_doc, enabled_preferences), None
 
 
-def build_preference_score_doc(preference, score_result):
+def build_preference_score_doc(preference, score_result, max_guidance_chars=None):
     preference_key = get_field(preference, "key", "")
     scored_at = now_proto_timestamp()
     score_value = int(score_result.get("score", 0) or 0)
     score_available = bool(score_result.get("score_available", True))
+    guidance = _preference_guidance(preference, max_guidance_chars)
 
     preference_score = common_pb2.PreferenceScore(
         preference_key=preference_key,
-        preference_guidance=_preference_guidance(preference),
+        preference_guidance=guidance,
         preference_weight=float(get_field(preference, "weight", 0) or 0),
         score=score_value,
         scored_at=scored_at,
@@ -709,7 +760,7 @@ def build_preference_score_doc(preference, score_result):
 
     score_doc = MessageToDict(preference_score, preserving_proto_field_name=True)
     score_doc["preference_key"] = preference_key
-    score_doc["preference_guidance"] = _preference_guidance(preference)
+    score_doc["preference_guidance"] = guidance
     score_doc["preference_weight"] = float(get_field(preference, "weight", 0) or 0)
     score_doc["score"] = score_value
     score_doc["score_available"] = score_available
@@ -904,6 +955,8 @@ def process_scoring_job(
     identity_id=None,
     na_threshold=DEFAULT_AI_SCORER_NA_THRESHOLD,
     max_description_chars=None,
+    max_preferences=None,
+    max_guidance_chars=None,
     top_jobs_limit=DEFAULT_TOP_JOBS_LIMIT,
     **kwargs,
 ):
@@ -912,6 +965,10 @@ def process_scoring_job(
     kwargs.pop("model_name", None)
     if kwargs:
         raise TypeError(f"Unexpected keyword arguments: {sorted(kwargs)}")
+    if max_preferences is None:
+        max_preferences = DEFAULT_AI_SCORER_MAX_PREFERENCES
+    if max_guidance_chars is None:
+        max_guidance_chars = DEFAULT_AI_SCORER_MAX_GUIDANCE_CHARS
 
     metric_started = time.perf_counter()
     context, error = resolve_scoring_context(
@@ -1052,8 +1109,13 @@ def process_scoring_job(
         return
 
     job_proto = job_proto_from_doc(job_doc)
-    identity_proto = identity_proto_from_doc(identity_doc)
+    identity_proto = identity_proto_from_doc(
+        identity_doc,
+        max_guidance_chars=max_guidance_chars,
+    )
     enabled_preferences_proto = [pref for pref in identity_proto.preferences if pref.enabled]
+    if max_preferences is not None and max_preferences > 0:
+        enabled_preferences_proto = enabled_preferences_proto[:max_preferences]
 
     if not enabled_preferences_proto:
         upsert_identity_score_doc(
@@ -1156,7 +1218,7 @@ def process_scoring_job(
 
         for index, preference in enumerate(enabled_preferences_proto):
             pref_key = _preference_key(preference)
-            current_guidance = _preference_guidance(preference)
+            current_guidance = _preference_guidance(preference, max_guidance_chars)
             stored = existing_pref_map.get(pref_key)
             if _stored_preference_entry_is_reusable(stored, current_guidance):
                 reused = dict(stored)
@@ -1205,9 +1267,15 @@ def process_scoring_job(
                 test_mode=bool(test_mode),
                 na_threshold=na_threshold,
                 max_description_chars=max_description_chars,
+                max_preferences=max_preferences,
+                max_guidance_chars=max_guidance_chars,
             )
             for (index, preference), score_result in zip(to_score, score_results):
-                merged_slots[index] = build_preference_score_doc(preference, score_result)
+                merged_slots[index] = build_preference_score_doc(
+                    preference,
+                    score_result,
+                    max_guidance_chars=max_guidance_chars,
+                )
                 print(
                     "debug: Model score computed for preference: "
                     + safe_json_dump(
@@ -1456,6 +1524,8 @@ def scoring_worker_loop(
                     identity_id=identity_id,
                     na_threshold=scoring_config.get("na_threshold", DEFAULT_AI_SCORER_NA_THRESHOLD),
                     max_description_chars=scoring_config.get("max_description_chars"),
+                    max_preferences=scoring_config.get("max_preferences", DEFAULT_AI_SCORER_MAX_PREFERENCES),
+                    max_guidance_chars=scoring_config.get("max_guidance_chars", DEFAULT_AI_SCORER_MAX_GUIDANCE_CHARS),
                     top_jobs_limit=scoring_config.get("top_jobs_limit", DEFAULT_TOP_JOBS_LIMIT),
                 )
             except Exception as exc:
@@ -1507,6 +1577,12 @@ def main():
     max_description_chars = resolve_max_description_chars(
         environ.get("AI_SCORER_MAX_DESCRIPTION_CHARS")
     )
+    max_preferences = resolve_max_preferences(
+        environ.get("AI_SCORER_MAX_PREFERENCES")
+    )
+    max_guidance_chars = resolve_max_guidance_chars(
+        environ.get("AI_SCORER_MAX_GUIDANCE_CHARS")
+    )
     model = (
         str(environ.get("GEMINI_DECISION_MODEL", "") or "").strip()
         or DEFAULT_GEMINI_DECISION_MODEL
@@ -1532,6 +1608,8 @@ def main():
         "max_retries": max_retries,
         "na_threshold": na_threshold,
         "max_description_chars": max_description_chars,
+        "max_preferences": max_preferences,
+        "max_guidance_chars": max_guidance_chars,
         "top_jobs_limit": top_jobs_limit,
     }
 
@@ -1579,6 +1657,8 @@ def main():
     print(f"info: Gemini Decisions model = {model}")
     print(f"info: AI_SCORER_NA_THRESHOLD = {na_threshold}")
     print(f"info: AI_SCORER_PARALLELISM (worker pool size) = {worker_pool_size}")
+    print(f"info: AI_SCORER_MAX_PREFERENCES = {max_preferences}")
+    print(f"info: AI_SCORER_MAX_GUIDANCE_CHARS = {max_guidance_chars}")
     print(f"info: TOP_JOBS_LIMIT = {top_jobs_limit}")
 
     try:

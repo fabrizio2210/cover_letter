@@ -149,6 +149,20 @@ describe('IdentitiesComponent (Job Profiles)', () => {
     expect(component.slugifyProfileName('!!!')).toBe('');
   });
 
+  it('caps preference editing at the default limit of 20', () => {
+    loadInitial([]);
+    component.editPreferences = Array.from({ length: 20 }, (_, index) => ({
+      key: `pref_${index}`,
+      guidance: 'Guidance',
+      weight: 3,
+      enabled: true,
+    }));
+
+    component.addPreference();
+
+    expect(component.editPreferences.length).toBe(20);
+  });
+
   it('updates automatic job search through the scheduled-crawl endpoint with softened feedback', () => {
     loadInitial([
       { id: 'identity-1', identity: 'backend', name: 'Backend Engineer', roles: ['Backend Engineer'] },

@@ -78,6 +78,11 @@ Per-user collections:
 | `JOB_SCORING_QUEUE_NAME` | `job_scoring_queue` | No | Jobs domain (Redis sorted set) |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
+| `MAX_IDENTITIES_PER_USER` | `10` | No | Identities domain per-user identity quota (invalid/non-positive falls back to `10`) |
+| `MAX_PREFERENCES_PER_IDENTITY` | `20` | No | Identities domain preference-list cap (invalid/non-positive falls back to `20`) |
+| `PREFERENCE_RESCORE_COOLDOWN_SECONDS` | `300` | No | Identities domain per-identity guidance-rescore cooldown |
+| `MAX_PREFERENCE_RESCORE_JOBS_PER_UPDATE` | `100` | No | Identities domain per-update job-rescore cap |
+| `MAX_PREFERENCE_RESCORE_JOBS_PER_HOUR` | `500` | No | Identities domain hourly job-rescore cap per identity |
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Auth and Settings domains outbound email queue (consumed by the SMTP emailer) |
 | `ALERT_DIGEST_HOUR_UTC` | `8` | No | Alerts domain `next_run_at` calculation |
 | `ALERT_WEEKLY_DAY_UTC` | `1` | No | Alerts domain weekly `next_run_at` calculation (Monday=1) |
