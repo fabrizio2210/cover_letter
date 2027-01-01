@@ -348,6 +348,7 @@ class Crawler4DayWeekWorkerTests(unittest.TestCase):
         self.assertEqual(len(payloads), 1)
         self.assertEqual(payloads[0]["workflow_id"], "crawler_4dayweek")
         self.assertEqual(payloads[0]["reason"], "new_company_via_4dayweek")
+        self.assertEqual(payloads[0]["user_id"], "user-1")
         mock_increment.assert_called_once_with(
             config,
             workflow_id="crawler_4dayweek",

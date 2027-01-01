@@ -624,6 +624,7 @@ class CrawlerLevelsFyiWorkerTests(unittest.TestCase):
             delta=2,
         )
         mock_emit.assert_called_once()
+        self.assertEqual(mock_emit.call_args.kwargs.get("user_id"), "test_user")
         statuses = [call.kwargs.get("status") for call in mock_publish.mock_calls if hasattr(call, "kwargs")]
         self.assertIn("running", statuses)
         self.assertIn("completed", statuses)
