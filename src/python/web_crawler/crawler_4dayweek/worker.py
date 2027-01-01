@@ -113,6 +113,7 @@ def worker_main(config: CrawlerConfig) -> None:
                     run_id=run_id,
                     workflow_run_id=workflow_run_id,
                     identity_id=identity_id,
+                    user_id=user_id,
                     company_ids=crawl_result.new_company_ids,
                 )
                 finished_at = utc_timestamp()

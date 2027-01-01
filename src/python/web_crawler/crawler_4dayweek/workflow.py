@@ -116,6 +116,7 @@ def _emit_enrichment_events(
     run_id: str,
     workflow_run_id: str,
     identity_id: str,
+    user_id: str,
     company_ids: list[str],
 ) -> None:
     for company_id in company_ids:
@@ -127,6 +128,7 @@ def _emit_enrichment_events(
                 identity_id=identity_id,
                 company_id=company_id,
                 reason="new_company_via_4dayweek",
+                user_id=user_id,
             )
             event.emitted_at.CopyFrom(utc_timestamp())
             redis_client.rpush(
