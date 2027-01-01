@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -24,7 +24,7 @@ import {
   templateUrl: './job-discovery-alerts.component.html',
   styleUrls: ['./job-discovery-alerts.component.css'],
 })
-export class JobDiscoveryAlertsComponent implements OnInit {
+export class JobDiscoveryAlertsComponent implements OnInit, OnChanges {
   private jobAlertsService = inject(JobAlertsService);
   private userSettingsService = inject(UserSettingsService);
   private feedbackService = inject(FeedbackService);
@@ -57,9 +57,21 @@ export class JobDiscoveryAlertsComponent implements OnInit {
   alertSaving = false;
   manageAlertsOpen = false;
   alertActionId = '';
+  alertsHintVisible = false;
+  private alertsHintSettingsLoaded = false;
 
   ngOnInit(): void {
     this.loadJobAlerts();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['identities']) {
+      this.showAlertsHintIfEligible();
+    }
+  }
+
+  get showAlertsHint(): boolean {
+    return this.alertsHintVisible && !this.alertModalOpen && !this.manageAlertsOpen;
   }
 
   get editingAlert(): JobAlert | null {
@@ -103,6 +115,69 @@ export class JobDiscoveryAlertsComponent implements OnInit {
     return true;
   }
 
+  dismissAlertsHint(): void {
+    this.alertsHintVisible = false;
+    this.markAlertsHintSeen();
+  }
+
+  createAlertFromHint(): void {
+    this.openCreateAlertModal();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showAlertsHint) {
+      this.dismissAlertsHint();
+    }
+  }
+
+  private showAlertsHintIfEligible(): void {
+    if (this.alertsHintVisible || !this.identities || this.identities.length === 0 || this.hasSeenAlertsHint()) {
+      return;
+    }
+    this.alertsHintVisible = true;
+    if (!this.alertsHintSettingsLoaded) {
+      this.alertsHintSettingsLoaded = true;
+      this.refreshAlertSettings();
+    }
+  }
+
+  private hasSeenAlertsHint(): boolean {
+    try {
+      return localStorage.getItem(this.alertsHintStorageKey()) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  private markAlertsHintSeen(): void {
+    try {
+      localStorage.setItem(this.alertsHintStorageKey(), 'true');
+    } catch {
+      // Ignore storage errors and keep in-memory dismissal.
+    }
+  }
+
+  private alertsHintStorageKey(): string {
+    return `onboarding.alertsHintSeen:${this.userScope()}`;
+  }
+
+  private userScope(): string {
+    try {
+      const token = localStorage.getItem('token');
+      const payloadPart = token?.split('.')[1];
+      if (!payloadPart) {
+        return 'default';
+      }
+      const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + (4 - (base64.length % 4)) % 4, '=');
+      const payload = JSON.parse(atob(padded)) as { sub?: unknown };
+      return typeof payload.sub === 'string' && payload.sub.trim() ? payload.sub.trim() : 'default';
+    } catch {
+      return 'default';
+    }
+  }
+
   loadJobAlerts(): void {
     this.jobAlertsService.listAlerts().subscribe({
       next: (alerts) => {
@@ -131,6 +206,7 @@ export class JobDiscoveryAlertsComponent implements OnInit {
   }
 
   openCreateAlertModal(): void {
+    this.dismissAlertsHint();
     this.alertEditingId = null;
     this.alertFormName = this.suggestAlertName(this.activeFilter);
     this.alertFormCadence = 'daily';
@@ -159,6 +235,7 @@ export class JobDiscoveryAlertsComponent implements OnInit {
   }
 
   openManageAlerts(): void {
+    this.dismissAlertsHint();
     this.alertDrawerNotice = '';
     this.manageAlertsOpen = true;
     this.loadJobAlerts();

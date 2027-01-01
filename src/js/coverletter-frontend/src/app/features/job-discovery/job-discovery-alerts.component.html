@@ -1,11 +1,50 @@
-<button class="ghost-btn" type="button" (click)="openCreateAlertModal()">
-  <span class="material-symbols-outlined">notifications_active</span>
-  Create Alert
-</button>
-<button class="ghost-btn" type="button" (click)="openManageAlerts()">
-  <span class="material-symbols-outlined">notifications</span>
-  Manage Alerts ({{ jobAlerts.length }})
-</button>
+<div class="alerts-controls">
+  <button class="ghost-btn" type="button" data-tour="create-alert-btn" (click)="openCreateAlertModal()">
+    <span class="material-symbols-outlined">notifications_active</span>
+    Create Alert
+  </button>
+  <button class="ghost-btn" type="button" data-tour="manage-alerts-btn" (click)="openManageAlerts()">
+    <span class="material-symbols-outlined">notifications</span>
+    Manage Alerts ({{ jobAlerts.length }})
+  </button>
+
+  <section
+    class="alerts-hint"
+    *ngIf="showAlertsHint"
+    role="dialog"
+    aria-labelledby="alerts-hint-title"
+    aria-describedby="alerts-hint-body"
+  >
+    <button
+      type="button"
+      class="icon-btn alerts-hint-close"
+      aria-label="Dismiss alert hint"
+      (click)="dismissAlertsHint()"
+    >×</button>
+    <div class="alerts-hint-heading">
+      <span class="material-symbols-outlined">notifications_active</span>
+      <h3 id="alerts-hint-title">Get new matches by email</h3>
+    </div>
+    <p id="alerts-hint-body">
+      Save your current filters as an alert and receive Daily or Weekly email digests when new matching jobs appear.
+    </p>
+    <p class="alerts-hint-status" *ngIf="!alertSettingsLoading && !alertSettingsError">
+      <ng-container *ngIf="alertEmailVerified">
+        Digests will be sent to <strong>{{ alertSettings?.email }}</strong>.
+      </ng-container>
+      <ng-container *ngIf="!alertEmailVerified">
+        Verify your email in <a routerLink="/dashboard/settings" (click)="dismissAlertsHint()">Settings</a> before alerts can be sent.
+      </ng-container>
+    </p>
+    <p class="alerts-hint-status" *ngIf="!alertSettingsLoading && alertSettingsError">
+      You can still create an alert; we'll check email verification when you save.
+    </p>
+    <div class="alerts-hint-actions">
+      <button type="button" class="ghost-btn" (click)="dismissAlertsHint()">Not now</button>
+      <button type="button" class="primary-btn" (click)="createAlertFromHint()">Create Alert</button>
+    </div>
+  </section>
+</div>
 
 <div class="alert-modal-backdrop" *ngIf="alertModalOpen" (click)="closeAlertModal()">
   <section

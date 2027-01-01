@@ -1,7 +1,8 @@
 /// <reference types="jasmine" />
 
-import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { SimpleChange } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { FeedbackService } from '../../core/services/feedback.service';
@@ -11,6 +12,7 @@ import { Identity, JobAlert, JobAlertFilter, UserSettings } from '../../shared/m
 import { JobDiscoveryAlertsComponent } from './job-discovery-alerts.component';
 
 describe('JobDiscoveryAlertsComponent', () => {
+  let fixture: ComponentFixture<JobDiscoveryAlertsComponent>;
   let component: JobDiscoveryAlertsComponent;
   let feedbackServiceSpy: jasmine.SpyObj<FeedbackService>;
   let jobAlertsServiceSpy: jasmine.SpyObj<JobAlertsService>;
@@ -44,7 +46,19 @@ describe('JobDiscoveryAlertsComponent', () => {
     tracked_job_count: 2,
   };
 
+  function setTokenSubject(sub: string): void {
+    const payload = btoa(JSON.stringify({ sub }));
+    localStorage.setItem('token', `header.${payload}.signature`);
+  }
+
+  function triggerIdentitiesChange(identities: Identity[]): void {
+    const previous = component.identities;
+    component.identities = identities;
+    component.ngOnChanges({ identities: new SimpleChange(previous, identities, false) });
+  }
+
   beforeEach(() => {
+    localStorage.clear();
     feedbackServiceSpy = jasmine.createSpyObj('FeedbackService', ['showFeedback']);
     jobAlertsServiceSpy = jasmine.createSpyObj('JobAlertsService', [
       'listAlerts',
@@ -55,7 +69,10 @@ describe('JobDiscoveryAlertsComponent', () => {
     jobAlertsServiceSpy.listAlerts.and.returnValue(of([]));
     userSettingsServiceSpy = jasmine.createSpyObj('UserSettingsService', ['getSettings']);
     userSettingsServiceSpy.getSettings.and.returnValue(of(verifiedSettings));
-    const routerSpy = jasmine.createSpyObj('Router', ['navigate', 'createUrlTree']);
+    const routerSpy = jasmine.createSpyObj('Router', ['navigate', 'createUrlTree', 'serializeUrl']);
+    routerSpy.createUrlTree.and.returnValue({} as any);
+    routerSpy.serializeUrl.and.returnValue('/dashboard/settings');
+    (routerSpy as any).events = of();
 
     TestBed.configureTestingModule({
       imports: [JobDiscoveryAlertsComponent],
@@ -64,10 +81,12 @@ describe('JobDiscoveryAlertsComponent', () => {
         { provide: JobAlertsService, useValue: jobAlertsServiceSpy },
         { provide: UserSettingsService, useValue: userSettingsServiceSpy },
         { provide: Router, useValue: routerSpy },
+        { provide: ActivatedRoute, useValue: {} },
       ],
     });
 
-    component = TestBed.createComponent(JobDiscoveryAlertsComponent).componentInstance;
+    fixture = TestBed.createComponent(JobDiscoveryAlertsComponent);
+    component = fixture.componentInstance;
     component.identities = [identity];
     component.activeFilter = {
       identity_id: identity.id,
@@ -249,5 +268,60 @@ describe('JobDiscoveryAlertsComponent', () => {
 
     expect(jobAlertsServiceSpy.deleteAlert).not.toHaveBeenCalled();
     expect(component.jobAlerts).toEqual([savedAlert]);
+  });
+
+  it('shows the email alerts hint once per user and persists dismissal', () => {
+    setTokenSubject('user-a');
+
+    triggerIdentitiesChange([identity]);
+
+    expect(component.showAlertsHint).toBeTrue();
+    expect(userSettingsServiceSpy.getSettings).toHaveBeenCalled();
+
+    component.dismissAlertsHint();
+    expect(component.showAlertsHint).toBeFalse();
+
+    triggerIdentitiesChange([identity]);
+    expect(component.showAlertsHint).toBeFalse();
+
+    component.alertsHintVisible = false;
+    setTokenSubject('user-b');
+    triggerIdentitiesChange([identity]);
+    expect(component.showAlertsHint).toBeTrue();
+  });
+
+  it('does not show the alerts hint without a Job Profile', () => {
+    setTokenSubject('user-a');
+
+    triggerIdentitiesChange([]);
+
+    expect(component.showAlertsHint).toBeFalse();
+    expect(userSettingsServiceSpy.getSettings).not.toHaveBeenCalled();
+  });
+
+  it('renders a Settings link in the hint when email is not verified', () => {
+    setTokenSubject('user-a');
+    userSettingsServiceSpy.getSettings.and.returnValue(of(unverifiedSettings));
+
+    triggerIdentitiesChange([identity]);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(component.showAlertsHint).toBeTrue();
+    expect(text).toContain('Get new matches by email');
+    expect(text).toContain('Verify your email in Settings');
+    expect(component.alertEmailVerified).toBeFalse();
+  });
+
+  it('opens the alert modal from the hint and dismisses the hint', () => {
+    setTokenSubject('user-a');
+    triggerIdentitiesChange([identity]);
+
+    component.createAlertFromHint();
+
+    expect(component.showAlertsHint).toBeFalse();
+    expect(component.alertModalOpen).toBeTrue();
+    expect(component.alertEditingId).toBeNull();
+    expect(localStorage.getItem('onboarding.alertsHintSeen:user-a')).toBe('true');
   });
 });
