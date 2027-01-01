@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -38,6 +39,7 @@ type MongoCollectionIface interface {
 	FindOne(ctx context.Context, filter interface{}) MongoSingleResultIface
 	UpdateOne(ctx context.Context, filter interface{}, update interface{}) (*mongo.UpdateResult, error)
 	DeleteOne(ctx context.Context, filter interface{}) (*mongo.DeleteResult, error)
+	CountDocuments(ctx context.Context, filter interface{}) (int64, error)
 }
 
 type MongoCursorIface interface {
@@ -130,18 +132,54 @@ func (r *realMongoCollection) DeleteOne(ctx context.Context, filter interface{})
 	return r.col.DeleteOne(ctx, filter)
 }
 
+func (r *realMongoCollection) CountDocuments(ctx context.Context, filter interface{}) (int64, error) {
+	return r.col.CountDocuments(ctx, filter)
+}
+
 type realMongoCursor struct{ cur *mongo.Cursor }
 
 func (r *realMongoCursor) Next(ctx context.Context) bool   { return r.cur.Next(ctx) }
 func (r *realMongoCursor) Decode(v interface{}) error      { return r.cur.Decode(v) }
 func (r *realMongoCursor) Close(ctx context.Context) error { return r.cur.Close(ctx) }
 
-// CreateIdentity creates a new identity.
+type createIdentityRequest struct {
+	Name                  string   `json:"name"`
+	Description           string   `json:"description"`
+	Roles                 []string `json:"roles"`
+	ScheduledCrawlEnabled *bool    `json:"scheduled_crawl_enabled"`
+}
+
+// CreateIdentity creates a new identity from a strict whitelist of fields.
 func CreateIdentity(c *gin.Context) {
-	var identity models.Identity
-	if err := c.ShouldBindJSON(&identity); err != nil {
+	var req createIdentityRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
+	}
+
+	name, err := validateIdentityName(req.Name)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := validateIdentityDescription(req.Description); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	roles, err := normalizeIdentityRoles(req.Roles)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	identity := models.Identity{
+		Name:        name,
+		Description: req.Description,
+		Roles:       roles,
+	}
+	if req.ScheduledCrawlEnabled != nil {
+		enabled := *req.ScheduledCrawlEnabled
+		identity.ScheduledCrawlEnabled = &enabled
 	}
 
 	userID, _ := c.Get("userId")
@@ -149,6 +187,20 @@ func CreateIdentity(c *gin.Context) {
 	client := getMongoClient()
 	dbName := db.GetDatabaseName("identities", userIDStr)
 	collection := client.Database(dbName).Collection("identities")
+
+	unlock := lockIdentityCreate(userIDStr)
+	defer unlock()
+
+	limit := resolveMaxIdentitiesPerUser()
+	count, err := collection.CountDocuments(context.Background(), bson.M{})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to count identities"})
+		return
+	}
+	if count >= int64(limit) {
+		c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("Maximum of %d identities reached", limit)})
+		return
+	}
 
 	result, err := collection.InsertOne(context.Background(), &identity)
 	if err != nil {
@@ -287,6 +339,10 @@ func UpdateIdentityDescription(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
+	if err := validateIdentityDescription(req.Description); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	UpdateIdentityGeneric(c, bson.M{"description": req.Description})
 }
 
@@ -299,7 +355,12 @@ func UpdateIdentityName(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
-	UpdateIdentityGeneric(c, bson.M{"name": req.Name})
+	name, err := validateIdentityName(req.Name)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	UpdateIdentityGeneric(c, bson.M{"name": name})
 }
 
 // UpdateIdentityRoles wrapper.
@@ -311,7 +372,15 @@ func UpdateIdentityRoles(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 		return
 	}
-	UpdateIdentityGeneric(c, bson.M{"roles": req.Roles})
+	if req.Roles == nil {
+		req.Roles = []string{}
+	}
+	roles, err := normalizeIdentityRoles(req.Roles)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	UpdateIdentityGeneric(c, bson.M{"roles": roles})
 }
 
 // UpdateIdentityScheduledCrawl updates the optional per-identity scheduler override.

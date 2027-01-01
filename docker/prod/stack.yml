@@ -539,6 +539,7 @@ services:
       ALERT_DIGEST_HOUR_UTC: "8"
       ALERT_WEEKLY_DAY_UTC: "1"
       TOP_JOBS_LIMIT: "100"
+      MAX_IDENTITIES_PER_USER: "10"
       JOB_UPDATE_CHANNEL_NAME: job_update_channel
     secrets:
       - COVERLETTER_ADMIN_PASSWORD

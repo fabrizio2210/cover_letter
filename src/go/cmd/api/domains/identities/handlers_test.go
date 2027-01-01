@@ -56,6 +56,11 @@ type fakeMongoCollection struct {
 	deleteFilter interface{}
 	deleteErr    error
 	deleteResult *mongo.DeleteResult
+
+	countFilter interface{}
+	countResult int64
+	countErr    error
+	countCalls  int
 }
 
 func (f *fakeMongoCollection) Aggregate(_ context.Context, pipeline interface{}) (MongoCursorIface, error) {
@@ -111,6 +116,15 @@ func (f *fakeMongoCollection) DeleteOne(_ context.Context, filter interface{}) (
 		return f.deleteResult, nil
 	}
 	return &mongo.DeleteResult{DeletedCount: 1}, nil
+}
+
+func (f *fakeMongoCollection) CountDocuments(_ context.Context, filter interface{}) (int64, error) {
+	f.countFilter = filter
+	f.countCalls++
+	if f.countErr != nil {
+		return 0, f.countErr
+	}
+	return f.countResult, nil
 }
 
 type fakeMongoCursor struct {
@@ -336,7 +350,7 @@ func TestCreateIdentity_InvalidJSON(t *testing.T) {
 func TestCreateIdentity_InsertError(t *testing.T) {
 	col := &fakeMongoCollection{insertErr: errors.New("insert failed")}
 	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"identity":"id-1"}`))
+	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"name":"Profile"}`))
 	req.Header.Set("Content-Type", "application/json")
 	ctx, rec := apitesting.CreateGinTestContext(http.MethodPost, "/api/identities", req)
 
@@ -361,7 +375,7 @@ func TestCreateIdentity_ReturnsCreatedDocumentWithNormalizedID(t *testing.T) {
 		}},
 	}
 	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"identity":"id-1"}`))
+	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"name":"Profile"}`))
 	req.Header.Set("Content-Type", "application/json")
 	ctx, rec := apitesting.CreateGinTestContext(http.MethodPost, "/api/identities", req)
 
@@ -386,7 +400,7 @@ func TestCreateIdentity_FallbackToInsertedObjectID(t *testing.T) {
 		singleResult: &fakeMongoSingleResult{err: mongo.ErrNoDocuments},
 	}
 	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"identity":"id-1"}`))
+	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"name":"Profile"}`))
 	req.Header.Set("Content-Type", "application/json")
 	ctx, rec := apitesting.CreateGinTestContext(http.MethodPost, "/api/identities", req)
 
@@ -407,7 +421,7 @@ func TestCreateIdentity_FallbackToInsertedIDValue(t *testing.T) {
 		singleResult: &fakeMongoSingleResult{err: errors.New("decode failed")},
 	}
 	withFakeMongo(t, col)
-	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"identity":"id-1"}`))
+	req, _ := http.NewRequest(http.MethodPost, "/api/identities", bytes.NewBufferString(`{"name":"Profile"}`))
 	req.Header.Set("Content-Type", "application/json")
 	ctx, rec := apitesting.CreateGinTestContext(http.MethodPost, "/api/identities", req)
 

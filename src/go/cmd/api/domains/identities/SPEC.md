@@ -53,8 +53,16 @@ Scheduled crawl override boundary:
 | `weight` | `weight` | `number` | Used in deterministic aggregate ranking |
 | `enabled` | `enabled` | `bool` | Disabled preferences are ignored by scoring |
 
-Proto-first rules:
-- `POST /api/identities` should bind to `models.Identity`.
+Validation rules:
+- `name`: required, trimmed non-empty, maximum `100` characters.
+- `description`: maximum `4,000` characters.
+- `roles`: maximum `15` entries; each entry is trimmed, must be `2..80` characters, and is deduplicated case-insensitively keeping the first occurrence order/casing.
+- `scheduled_crawl_enabled`: optional boolean; omitted on create leaves the field unset (scheduled crawling defaults to enabled).
+
+Payload whitelisting:
+- `POST /api/identities` only accepts `name`, `description`, `roles`, and `scheduled_crawl_enabled`.
+- Unknown fields (including legacy `identity`, `preferences`, `_id`, and `id`) are ignored and not persisted on new documents.
+- Updates validate `name`, `description`, and `roles` with the same rules before writing.
 
 ## HTTP Contract
 
@@ -68,11 +76,10 @@ Response `200`: array of `Identity`. Legacy `field`, `field_id`, `fieldInfo`, an
 
 ### POST /api/identities
 
-Request (mirrors `Identity` model):
+Request (whitelisted fields only):
 
 ```json
 {
-	"identity": "string",
 	"name": "string",
 	"description": "string",
 	"roles": ["string", "string"],
@@ -81,6 +88,11 @@ Request (mirrors `Identity` model):
 ```
 
 `scheduled_crawl_enabled` is optional on creation; when omitted, the identity defaults to scheduled crawling enabled.
+
+Rules:
+- `name` is required and trimmed before storage.
+- Validation errors return `400`.
+- Creating an identity when the user already has `MAX_IDENTITIES_PER_USER` identities (default `10`) returns `409 Conflict`. The count+insert is serialized per user. Invalid or non-positive configured values fall back to `10`.
 
 Response `201`: created `Identity` with `id` populated.
 
