@@ -422,6 +422,7 @@ services:
       CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME: "enrichment_heuristic_careers_queue"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
       HEURISTIC_MODEL_DIR: "/app/models/heuristic_cross_encoder"
+      HEURISTIC_SCORE_THRESHOLD: "-9.0"
     networks:
       - coverletter_backend
     deploy:
