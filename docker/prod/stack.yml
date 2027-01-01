@@ -292,6 +292,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_YCOMBINATOR_QUEUE_NAME: "crawler_ycombinator_queue"
@@ -316,6 +317,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_HACKERNEWS_QUEUE_NAME: "crawler_hackernews_queue"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
@@ -338,6 +340,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
@@ -363,6 +366,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_LEVELSFYI_QUEUE_NAME: "crawler_levelsfyi_queue"
@@ -387,6 +391,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_4DAYWEEK_QUEUE_NAME: "crawler_4dayweek_queue"
@@ -412,6 +417,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME: "enrichment_heuristic_careers_queue"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
@@ -440,6 +446,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
@@ -470,6 +477,7 @@ services:
       MONGO_HOST: *mongo-uri
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
+      CRAWLER_HTTP_MAX_RESPONSE_BYTES: "16777216"
       CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME: "enrichment_retiring_jobs_queue"
       JOB_UPDATE_CHANNEL_NAME: "job_update_channel"
     deploy:
