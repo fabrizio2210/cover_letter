@@ -42,6 +42,7 @@ Behavior:
   - Active `enrichment_` workflow snapshots are background work and do not block manual crawl trigger requests.
   - Return `409` if an active blocking crawl already exists for the same `identity_id`.
 - Generate `run_id` before enqueueing and include authenticated `user_id` (`JWT sub`) and `trigger_source = "manual"` in the `CrawlTriggerQueuePayload`.
+- Enforce admission limits atomically in Redis before enqueueing (see **Throttling And Capacity Limits** below); denied requests return `429` or `503` without enqueueing or consuming rate budget.
 - Enqueue onto `crawler_trigger_queue` (Redis Sorted Set `ZSET` + companion `<queue>:meta` hash) using an atomic Lua script with manual-tier score `now_ms` (lower than scheduled-tier scores `1_000_000_000_000_000 + now_ms`, so manual triggers always jump ahead of queued scheduled triggers):
   - If `(user_id, identity_id)` is not queued: add to ZSET and `:meta`, publish initial `queued` snapshot, and return `202`.
   - If `(user_id, identity_id)` is already queued in the scheduled tier (`score >= 1_000_000_000_000_000`): atomically promote its ZSET score to `now_ms` and mark `trigger_source = "manual"` without creating a duplicate entry, and return `202` with the existing `run_id`.
@@ -153,6 +154,23 @@ Rules:
 - Delivers only scoring progress events whose `user_id` matches the authenticated JWT `sub`; events for other tenants and events without `user_id` are never delivered.
 - Optional `identity_id` query parameter further restricts the stream to that owned identity.
 - Shared UI widgets should prioritize crawl progress when both crawl and scoring are active.
+
+## Throttling And Capacity Limits
+
+Manual crawl admission (`POST /api/crawls`) is guarded atomically with the trigger-queue script:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CRAWLER_MANUAL_RATE_LIMIT_PER_HOUR` | `3` | Accepted manual triggers per user per fixed hour window |
+| `CRAWLER_MANUAL_RATE_LIMIT_PER_DAY` | `10` | Accepted manual triggers per user per fixed 24-hour window |
+| `CRAWLER_MAX_QUEUED_MANUAL_CRAWLS` | `2` | Maximum manual-tier queued triggers per user |
+| `CRAWLER_TRIGGER_QUEUE_MAX_DEPTH` | `500` | Maximum total entries (`ZCARD`) in `crawler_trigger_queue` |
+
+Rules and responses:
+- Duplicate manual triggers and scheduled→manual promotions do not increase `ZCARD`; duplicates keep the existing `409` behavior and consume no rate budget. Promotions consume budget and count toward the user's manual queue cap.
+- Per-identity completion cooldown is stored at `coverletter:crawler:cooldown:<identity_id>` by crawler workflow completion (`CRAWLER_COMPLETION_COOLDOWN_SECONDS`, default `1800`). While its TTL is positive, manual triggers return `429` with `Retry-After` and `retry_after_seconds`.
+- Exceeding hourly/daily limits returns `429` with `Retry-After` and `retry_after_seconds`. Exceeding the per-user queued manual cap returns `429` with the same fields. A saturated global trigger queue returns `503` with a retry hint. Denied requests do not enqueue.
+- Rate counters use TTL-bound Redis keys `coverletter:crawler:manual:hour:<user_id>` and `coverletter:crawler:manual:day:<user_id>`. Redis failures do not enqueue and preserve existing failure semantics.
 
 ## Queue And Channel Contracts
 

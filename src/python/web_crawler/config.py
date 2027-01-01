@@ -60,6 +60,9 @@ class CrawlerConfig:
     levelsfyi_max_companies_per_role: int = 50
     serper_api_key: str | None = None
     serper_search_url: str = "https://google.serper.dev/search"
+    serper_daily_call_budget: int = 250
+    serper_circuit_breaker_failure_threshold: int = 5
+    serper_circuit_breaker_cooldown_seconds: int = 900
     force_serp_retry_on_prior_attempt: bool = False
     redis_host: str = "localhost"
     redis_port: int = 6379
@@ -70,6 +73,10 @@ class CrawlerConfig:
     crawler_trigger_queue_name: str = CRAWLER_TRIGGER_QUEUE
     crawler_max_concurrent_runs: int = 1
     crawler_active_run_ttl_seconds: int = 7200
+    crawler_completion_cooldown_seconds: int = 1800
+    crawler_trigger_queue_max_depth: int = 500
+    crawler_enrichment_fanout_cooldown_seconds: int = 86400
+    crawler_enrichment_fanout_max_per_trigger: int = 100
     crawler_scheduler_enabled: bool = False
     crawler_scheduler_cron: str = "0 */6 * * *"
     crawler_scheduler_scan_batch_size: int = 200
@@ -114,6 +121,9 @@ class CrawlerConfig:
             levelsfyi_max_companies_per_role=max(1, int(os.getenv("CRAWLER_LEVELSFYI_MAX_COMPANIES_PER_ROLE", "50"))),
             serper_api_key=os.getenv("SERPER_API_KEY") or None,
             serper_search_url=os.getenv("SERPER_SEARCH_URL", "https://google.serper.dev/search"),
+            serper_daily_call_budget=max(1, int(os.getenv("SERPER_DAILY_CALL_BUDGET", "250"))),
+            serper_circuit_breaker_failure_threshold=max(1, int(os.getenv("SERPER_CIRCUIT_BREAKER_FAILURE_THRESHOLD", "5"))),
+            serper_circuit_breaker_cooldown_seconds=max(1, int(os.getenv("SERPER_CIRCUIT_BREAKER_COOLDOWN_SECONDS", "900"))),
             force_serp_retry_on_prior_attempt=_parse_bool(os.getenv("CRAWLER_FORCE_SERP_RETRY_ON_PRIOR_ATTEMPT"), default=False),
             redis_host=os.getenv("REDIS_HOST", "localhost"),
             redis_port=int(os.getenv("REDIS_PORT", "6379")),
@@ -124,6 +134,10 @@ class CrawlerConfig:
             crawler_trigger_queue_name=os.getenv("CRAWLER_TRIGGER_QUEUE_NAME", CRAWLER_TRIGGER_QUEUE),
             crawler_max_concurrent_runs=int(os.getenv("CRAWLER_MAX_CONCURRENT_RUNS", "1")),
             crawler_active_run_ttl_seconds=int(os.getenv("CRAWLER_ACTIVE_RUN_TTL_SECONDS", "7200")),
+            crawler_completion_cooldown_seconds=max(1, int(os.getenv("CRAWLER_COMPLETION_COOLDOWN_SECONDS", "1800"))),
+            crawler_trigger_queue_max_depth=max(1, int(os.getenv("CRAWLER_TRIGGER_QUEUE_MAX_DEPTH", "500"))),
+            crawler_enrichment_fanout_cooldown_seconds=max(1, int(os.getenv("CRAWLER_ENRICHMENT_FANOUT_COOLDOWN_SECONDS", "86400"))),
+            crawler_enrichment_fanout_max_per_trigger=max(1, int(os.getenv("CRAWLER_ENRICHMENT_FANOUT_MAX_PER_TRIGGER", "100"))),
             crawler_scheduler_enabled=_parse_bool(os.getenv("CRAWLER_SCHEDULER_ENABLED"), default=False),
             crawler_scheduler_cron=os.getenv("CRAWLER_SCHEDULER_CRON", "0 */6 * * *"),
             crawler_scheduler_scan_batch_size=int(os.getenv("CRAWLER_SCHEDULER_SCAN_BATCH_SIZE", "200")),

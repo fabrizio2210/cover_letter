@@ -312,6 +312,39 @@ func TriggerCrawl(c *gin.Context) {
 			"status":      "queued",
 		})
 		return
+	case "cooldown":
+		seconds := crawlRetryAfterSeconds(outcome.RetryAfter)
+		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error":               "Crawl cooldown is active for this identity",
+			"identity_id":         identityID,
+			"retry_after_seconds": seconds,
+		})
+		return
+	case "rate_hour", "rate_day":
+		seconds := crawlRetryAfterSeconds(outcome.RetryAfter)
+		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error":               "Manual crawl rate limit exceeded",
+			"retry_after_seconds": seconds,
+		})
+		return
+	case "queued_limit":
+		seconds := crawlRetryAfterSeconds(outcome.RetryAfter)
+		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"error":               "Too many queued manual crawls",
+			"retry_after_seconds": seconds,
+		})
+		return
+	case "queue_full":
+		seconds := crawlRetryAfterSeconds(outcome.RetryAfter)
+		c.Header("Retry-After", strconv.Itoa(seconds))
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"error":               "Crawl queue is saturated",
+			"retry_after_seconds": seconds,
+		})
+		return
 	case "promoted":
 		c.JSON(http.StatusAccepted, gin.H{
 			"message":     "Crawl queued successfully",
@@ -324,6 +357,17 @@ func TriggerCrawl(c *gin.Context) {
 
 	crawlHub.publish(queuedSnapshot)
 	c.JSON(http.StatusAccepted, gin.H{"message": "Crawl queued successfully", "run_id": runID, "identity_id": identityID, "status": "queued"})
+}
+
+func crawlRetryAfterSeconds(duration time.Duration) int {
+	if duration <= 0 {
+		return 1
+	}
+	seconds := int((duration + time.Second - 1) / time.Second)
+	if seconds < 1 {
+		return 1
+	}
+	return seconds
 }
 
 func authenticatedUserID(c *gin.Context) (string, bool) {

@@ -291,6 +291,78 @@ class FanOutEnrichmentEventsTests(unittest.TestCase):
         self.assertEqual(payload["identity_id"], "my-identity")
 
 
+class EnrichmentFanoutThrottleTests(unittest.TestCase):
+    def setUp(self):
+        self.config = CrawlerConfig(
+            mongo_host="mongodb://localhost:27017/",
+            db_name="cover_letter",
+        )
+
+    def _db(self, docs):
+        return FakeDatabase({"companies": FakeCollection(docs)})
+
+    def test_skips_companies_in_cooldown(self):
+        ids = [ObjectId(), ObjectId(), ObjectId()]
+        db = self._db([{"_id": oid, "name": f"Co{i}"} for i, oid in enumerate(ids)])
+        redis_client = MagicMock()
+        redis_client.set.side_effect = [True, False, True]
+
+        count = _fan_out_enrichment_events(
+            redis_client, self.config, db, run_id="r1", identity_id="i1", user_id="u1"
+        )
+
+        self.assertEqual(count, 2)
+        self.assertEqual(redis_client.set.call_count, 3)
+        self.assertEqual(redis_client.rpush.call_count, 2)
+
+    def test_caps_events_per_trigger(self):
+        ids = [ObjectId(), ObjectId(), ObjectId()]
+        db = self._db([{"_id": oid, "name": f"Co{i}"} for i, oid in enumerate(ids)])
+        config = CrawlerConfig(
+            mongo_host="mongodb://localhost:27017/",
+            db_name="cover_letter",
+            crawler_enrichment_fanout_max_per_trigger=2,
+        )
+        redis_client = MagicMock()
+        redis_client.set.return_value = True
+
+        count = _fan_out_enrichment_events(
+            redis_client, config, db, run_id="r1", identity_id="i1", user_id="u1"
+        )
+
+        self.assertEqual(count, 2)
+        self.assertEqual(redis_client.set.call_count, 2)
+        self.assertEqual(redis_client.rpush.call_count, 2)
+
+    def test_skips_company_when_claim_fails(self):
+        db = self._db([{"_id": ObjectId(), "name": "Acme"}])
+        redis_client = MagicMock()
+        redis_client.set.side_effect = RuntimeError("redis down")
+
+        count = _fan_out_enrichment_events(
+            redis_client, self.config, db, run_id="r1", identity_id="i1", user_id="u1"
+        )
+
+        self.assertEqual(count, 0)
+        redis_client.rpush.assert_not_called()
+
+    def test_releases_claim_when_push_fails(self):
+        oid = ObjectId()
+        db = self._db([{"_id": oid, "name": "Acme"}])
+        redis_client = MagicMock()
+        redis_client.set.return_value = True
+        redis_client.rpush.side_effect = RuntimeError("connection lost")
+
+        count = _fan_out_enrichment_events(
+            redis_client, self.config, db, run_id="r1", identity_id="i1", user_id="u1"
+        )
+
+        self.assertEqual(count, 0)
+        redis_client.delete.assert_called_once_with(
+            f"coverletter:crawler:enrichment-fanout:{oid}"
+        )
+
+
 class EnqueueScoringIfNeededTests(unittest.TestCase):
     def setUp(self):
         self.config = CrawlerConfig(

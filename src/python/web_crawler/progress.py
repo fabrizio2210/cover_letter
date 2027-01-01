@@ -100,6 +100,7 @@ def publish_progress(
                 run_id=run_id,
                 identity_id=identity_id,
                 workflow_run_id=workflow_run_id,
+                cooldown_seconds=config.crawler_completion_cooldown_seconds,
             )
 
     try:

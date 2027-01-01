@@ -20,6 +20,7 @@ from src.python.web_crawler.executor import (
 )
 from src.python.web_crawler.models import WorkflowResult
 from src.python.web_crawler.sources.ats_detector import ATSRequestFailure, detect_ats_provider
+from src.python.web_crawler.serper_guard import SerperCallDenied
 from src.python.web_crawler.sources.ats_slug_resolver import resolve_direct_slug, resolve_slug_via_search_dorking
 
 logger = logging.getLogger(__name__)
@@ -225,6 +226,7 @@ def run_enrichment_ats_enrichment(
     config: CrawlerConfig,
     company_ids: list[str] | None = None,
     progress_callback: Callable[[int, int, str], None] | None = None,
+    serper_guard=None,
 ) -> WorkflowResult:
     companies_collection = database["companies"]
     companies = _load_companies(companies_collection, company_ids)
@@ -407,59 +409,86 @@ def run_enrichment_ats_enrichment(
                                     provider,
                                 )
 
-                            logger.debug(
-                                "enrichment_ats_enrichment: Calling SERP fallback for company %s (provider=%s)",
-                                worker_result.company_id,
-                                provider,
-                            )
-                            try:
-                                _mark_search_attempt_started(
-                                    companies_collection,
-                                    worker_result.company_object_id,
-                                    provider,
-                                )
-                                slug = resolve_slug_via_search_dorking(
-                                    company_proto.name,
-                                    provider,
-                                    config,
-                                    session=session,
-                                )
-                                logger.debug(
-                                    "enrichment_ats_enrichment: SERP fallback result for company %s: slug=%s",
-                                    worker_result.company_id,
-                                    slug or "not found",
-                                )
-                                _mark_search_attempt_outcome(
-                                    companies_collection,
-                                    worker_result.company_object_id,
-                                    provider,
-                                    "success" if slug else "no_results",
-                                )
-
-                                if slug:
-                                    companies_collection.update_one(
-                                        {"_id": worker_result.company_object_id},
-                                        {"$set": {"ats_provider": provider, "ats_slug": slug}},
-                                    )
-                                    result.enriched_count += 1
-                                    result.ats_providers[provider] = result.ats_providers.get(provider, 0) + 1
-                                    logger.debug(
-                                        "enrichment_ats_enrichment: SERP fallback successful for company %s: provider=%s slug=%s",
+                            serper_deferred = False
+                            if serper_guard is not None:
+                                try:
+                                    serper_guard.reserve_call()
+                                except SerperCallDenied as exc:
+                                    serper_deferred = True
+                                    logger.info(
+                                        "enrichment_ats_enrichment: SERP fallback deferred for company %s: reason=%s retry_after=%ss",
                                         worker_result.company_id,
-                                        provider,
-                                        slug,
+                                        exc.reason,
+                                        exc.retry_after_seconds,
                                     )
-                                else:
                                     result.skipped_count += 1
                                     result.failed_companies.append(
                                         {
                                             "company_id": worker_result.company_id,
                                             "company_name": worker_result.company_name,
-                                            "error": f"slug unresolved for provider {provider}",
+                                            "error": f"SERP fallback deferred: {exc.reason}",
                                         }
                                     )
-                            finally:
-                                completed_checks += 1
+                                    completed_checks += 1
+
+                            if serper_deferred:
+                                pass
+                            else:
+                                logger.debug(
+                                    "enrichment_ats_enrichment: Calling SERP fallback for company %s (provider=%s)",
+                                    worker_result.company_id,
+                                    provider,
+                                )
+                                try:
+                                    _mark_search_attempt_started(
+                                        companies_collection,
+                                        worker_result.company_object_id,
+                                        provider,
+                                    )
+                                    slug = resolve_slug_via_search_dorking(
+                                        company_proto.name,
+                                        provider,
+                                        config,
+                                        session=session,
+                                        guard=serper_guard,
+                                        call_reserved=serper_guard is not None,
+                                    )
+                                    logger.debug(
+                                        "enrichment_ats_enrichment: SERP fallback result for company %s: slug=%s",
+                                        worker_result.company_id,
+                                        slug or "not found",
+                                    )
+                                    _mark_search_attempt_outcome(
+                                        companies_collection,
+                                        worker_result.company_object_id,
+                                        provider,
+                                        "success" if slug else "no_results",
+                                    )
+
+                                    if slug:
+                                        companies_collection.update_one(
+                                            {"_id": worker_result.company_object_id},
+                                            {"$set": {"ats_provider": provider, "ats_slug": slug}},
+                                        )
+                                        result.enriched_count += 1
+                                        result.ats_providers[provider] = result.ats_providers.get(provider, 0) + 1
+                                        logger.debug(
+                                            "enrichment_ats_enrichment: SERP fallback successful for company %s: provider=%s slug=%s",
+                                            worker_result.company_id,
+                                            provider,
+                                            slug,
+                                        )
+                                    else:
+                                        result.skipped_count += 1
+                                        result.failed_companies.append(
+                                            {
+                                                "company_id": worker_result.company_id,
+                                                "company_name": worker_result.company_name,
+                                                "error": f"slug unresolved for provider {provider}",
+                                            }
+                                        )
+                                finally:
+                                    completed_checks += 1
                         else:
                             result.skipped_count += 1
                             result.failed_companies.append(

@@ -115,6 +115,21 @@ def enqueue_scoring_if_needed(
         logger.warning("dispatcher: failed to enqueue scoring for job %s: %s", job_id, exc)
 
 
+def _enrichment_fanout_key(company_id: str) -> str:
+    return f"coverletter:crawler:enrichment-fanout:{company_id}"
+
+
+def _claim_enrichment_fanout(redis_client: redis.Redis, config: CrawlerConfig, company_id: str) -> bool:
+    return bool(
+        redis_client.set(
+            _enrichment_fanout_key(company_id),
+            "1",
+            nx=True,
+            ex=max(1, int(config.crawler_enrichment_fanout_cooldown_seconds)),
+        )
+    )
+
+
 def _fan_out_enrichment_events(
     redis_client: redis.Redis,
     config: CrawlerConfig,
@@ -124,11 +139,24 @@ def _fan_out_enrichment_events(
     identity_id: str,
     user_id: str,
 ) -> int:
-    """Push one CompanyDiscoveryEvent per unenriched company to the enrichment queue."""
+    """Push bounded, deduplicated CompanyDiscoveryEvents for unenriched companies."""
     company_ids = _query_companies_needing_enrichment(database)
     workflow_run_id = _new_workflow_run_id()
     emitted = 0
+    skipped = 0
+    max_per_trigger = max(1, int(config.crawler_enrichment_fanout_max_per_trigger))
     for company_id in company_ids:
+        if emitted >= max_per_trigger:
+            break
+        try:
+            claimed = _claim_enrichment_fanout(redis_client, config, company_id)
+        except Exception as exc:
+            skipped += 1
+            logger.warning("failed to claim enrichment fan-out for company %s: %s", company_id, exc)
+            continue
+        if not claimed:
+            skipped += 1
+            continue
         try:
             event = common_pb2.CompanyDiscoveryEvent(
                 run_id=run_id,
@@ -146,12 +174,18 @@ def _fan_out_enrichment_events(
             )
             emitted += 1
         except Exception as exc:
+            try:
+                redis_client.delete(_enrichment_fanout_key(company_id))
+            except Exception:
+                pass
             logger.warning("failed to emit enrichment event for company %s: %s", company_id, exc)
     logger.info(
-        "fanned out %d enrichment events run_id=%s identity_id=%s",
+        "fanned out %d enrichment events (skipped %d) run_id=%s identity_id=%s cap=%d",
         emitted,
+        skipped,
         run_id,
         identity_id,
+        max_per_trigger,
     )
     return emitted
 

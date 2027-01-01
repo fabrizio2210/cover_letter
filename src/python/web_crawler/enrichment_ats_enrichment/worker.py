@@ -17,6 +17,7 @@ from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.models import WorkflowResult
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
+from src.python.web_crawler.serper_guard import SerperGuard
 from src.python.web_crawler.enrichment_ats_enrichment.workflow import run_enrichment_ats_enrichment
 from src.python.web_crawler.workflow_messages import (
     parse_company_discovery_event,
@@ -90,7 +91,13 @@ def _run_enrichment_for_event(
 ) -> WorkflowResult:
     """Run ATS enrichment for a single company and dispatch extraction on success."""
     database = get_database(config)
-    result = run_enrichment_ats_enrichment(database, config, company_ids=[company_id])
+    serper_guard = SerperGuard(redis_client, config)
+    result = run_enrichment_ats_enrichment(
+        database,
+        config,
+        company_ids=[company_id],
+        serper_guard=serper_guard,
+    )
 
     # If enrichment succeeded, look up the resolved slug and dispatch extraction.
     if result.enriched_count > 0:

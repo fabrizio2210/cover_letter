@@ -86,6 +86,7 @@ This specification does not cover:
 | `REDIS_SENTINELS` | *(none)* | No | Comma-separated `host:port` list for Redis Sentinel failover mode |
 | `REDIS_MASTER_NAME` | *(none)* | No | Sentinel master name (required when `REDIS_SENTINELS` is set) |
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Redis Sorted Set key for deduplicated crawl-trigger payloads |
+| `CRAWLER_TRIGGER_QUEUE_MAX_DEPTH` | `500` | No | Global trigger queue depth cap enforced atomically on scheduled enqueue |
 
 Rules:
 - Queue, channel, and status key names must remain env-driven and must not be hardcoded.
@@ -131,7 +132,7 @@ For each identity document, evaluate in order:
 3. **Per-identity override**: if `scheduled_crawl_enabled` is explicitly `false`, skip (`disabled`).
 4. **Already active check**: check shared Redis active-crawl state (`EXISTS coverletter:crawler:active_identity:<identity_id>`). If active, skip (`already_running`).
 5. **Already queued check**: check membership in `CRAWLER_TRIGGER_QUEUE_NAME` (`ZSCORE` for canonical member `{"identity_id":"...","user_id":"..."}`). If already queued, skip (`already_queued`).
-6. Otherwise, enqueue the scheduled crawl trigger.
+6. Otherwise, enqueue the scheduled crawl trigger only if the queue is below `CRAWLER_TRIGGER_QUEUE_MAX_DEPTH`; if saturated (`queue_full`), log/count `skipped_queue_full` and continue without error.
 
 ---
 

@@ -234,7 +234,11 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_TRIGGER_QUEUE_NAME: "crawler_trigger_queue"
+      CRAWLER_TRIGGER_QUEUE_MAX_DEPTH: "500"
       CRAWLER_MAX_CONCURRENT_RUNS: "1"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
+      CRAWLER_ENRICHMENT_FANOUT_COOLDOWN_SECONDS: "86400"
+      CRAWLER_ENRICHMENT_FANOUT_MAX_PER_TRIGGER: "100"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_YCOMBINATOR_QUEUE_NAME: "crawler_ycombinator_queue"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
@@ -266,6 +270,7 @@ services:
       CRAWLER_SCHEDULER_CRON: "0 0 * * 1"
       CRAWLER_SCHEDULER_STATUS_KEY: "coverletter:crawler:scheduler:status"
       CRAWLER_TRIGGER_QUEUE_NAME: "crawler_trigger_queue"
+      CRAWLER_TRIGGER_QUEUE_MAX_DEPTH: "500"
     deploy:
       replicas: 1
       labels:
@@ -286,6 +291,7 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_YCOMBINATOR_QUEUE_NAME: "crawler_ycombinator_queue"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
     secrets:
@@ -311,6 +317,7 @@ services:
       CRAWLER_HACKERNEWS_QUEUE_NAME: "crawler_hackernews_queue"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
     deploy:
       labels:
         <<: *portainer-access-labels
@@ -330,6 +337,7 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
       JOB_SCORING_QUEUE_NAME: "job_scoring_queue"
       CRAWLER_ENABLE_SCORING_ENQUEUE: "1"
@@ -354,6 +362,7 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_LEVELSFYI_QUEUE_NAME: "crawler_levelsfyi_queue"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
       JOB_SCORING_QUEUE_NAME: "job_scoring_queue"
@@ -377,6 +386,7 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_4DAYWEEK_QUEUE_NAME: "crawler_4dayweek_queue"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
       JOB_SCORING_QUEUE_NAME: "job_scoring_queue"
@@ -401,8 +411,12 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
+      SERPER_DAILY_CALL_BUDGET: "250"
+      SERPER_CIRCUIT_BREAKER_FAILURE_THRESHOLD: "5"
+      SERPER_CIRCUIT_BREAKER_COOLDOWN_SECONDS: "900"
     secrets:
       - COVERLETTER_SERPER_API_KEY
     networks:
@@ -530,6 +544,10 @@ services:
       REDIS_SENTINELS: *redis-sentinels
       REDIS_MASTER_NAME: *redis-master
       CRAWLER_TRIGGER_QUEUE_NAME: crawler_trigger_queue
+      CRAWLER_TRIGGER_QUEUE_MAX_DEPTH: "500"
+      CRAWLER_MANUAL_RATE_LIMIT_PER_HOUR: "3"
+      CRAWLER_MANUAL_RATE_LIMIT_PER_DAY: "10"
+      CRAWLER_MAX_QUEUED_MANUAL_CRAWLS: "2"
       CRAWLER_YCOMBINATOR_QUEUE_NAME: crawler_ycombinator_queue
       CRAWLER_HACKERNEWS_QUEUE_NAME: crawler_hackernews_queue
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: crawler_ats_job_extraction_queue

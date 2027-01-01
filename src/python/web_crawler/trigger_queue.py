@@ -12,13 +12,18 @@ from src.python.web_crawler.workflow_messages import (
 SCHEDULED_SCORE_OFFSET_MS = 1_000_000_000_000_000
 MANUAL_SOURCE = "manual"
 SCHEDULED_SOURCE = "scheduled"
+DEFAULT_TRIGGER_QUEUE_MAX_DEPTH = 500
 
 _ENQUEUE_SCHEDULED_LUA = """
-if redis.call('ZADD', KEYS[1], 'NX', ARGV[2], ARGV[1]) == 1 then
-  redis.call('HSET', KEYS[2], ARGV[1], ARGV[3])
-  return 1
+if redis.call('ZSCORE', KEYS[1], ARGV[1]) then
+  return 0
 end
-return 0
+if tonumber(redis.call('ZCARD', KEYS[1]) or '0') >= tonumber(ARGV[4]) then
+  return -1
+end
+redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+redis.call('HSET', KEYS[2], ARGV[1], ARGV[3])
+return 1
 """
 
 _ENQUEUE_OR_PROMOTE_LUA = """
@@ -91,7 +96,13 @@ def _eval(redis_client, script: str, keys: list[str], args: list[Any]) -> Any:
     return redis_client.eval(script, len(keys), *keys, *args)
 
 
-def enqueue_scheduled_trigger(redis_client, queue_name: str, payload) -> bool:
+def enqueue_scheduled_trigger(
+    redis_client,
+    queue_name: str,
+    payload,
+    max_depth: int = DEFAULT_TRIGGER_QUEUE_MAX_DEPTH,
+) -> str:
+    """Insert a scheduled trigger, returning enqueued, duplicate, or queue_full."""
     if not payload.user_id.strip() or not payload.identity_id.strip() or not payload.run_id.strip():
         raise ValueError("user_id, run_id, and identity_id are required")
     member = canonical_queue_member(payload.identity_id.strip(), payload.user_id.strip())
@@ -100,9 +111,14 @@ def enqueue_scheduled_trigger(redis_client, queue_name: str, payload) -> bool:
         redis_client,
         _ENQUEUE_SCHEDULED_LUA,
         [queue_name, queue_meta_key(queue_name)],
-        [member, score, crawl_trigger_to_json(payload)],
+        [member, score, crawl_trigger_to_json(payload), max(1, int(max_depth))],
     )
-    return int(result) == 1
+    code = int(result)
+    if code == 1:
+        return "enqueued"
+    if code == -1:
+        return "queue_full"
+    return "duplicate"
 
 
 def enqueue_manual_trigger(redis_client, queue_name: str, payload) -> tuple[str, str]:

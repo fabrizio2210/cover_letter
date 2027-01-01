@@ -104,6 +104,13 @@ High-level orchestration:
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Deduplicated priority Redis Sorted Set (`ZSET`) for crawl requests consumed by the dispatcher |
 | `CRAWLER_MAX_CONCURRENT_RUNS` | `1` | No | Max active parent crawl runs dispatched concurrently across all identities |
 | `CRAWLER_ACTIVE_RUN_TTL_SECONDS` | `7200` | No | Safety TTL on shared Redis active-run tracking keys |
+| `CRAWLER_COMPLETION_COOLDOWN_SECONDS` | `1800` | No | Per-identity cooldown written when a crawl run's final crawler workflow completes |
+| `CRAWLER_TRIGGER_QUEUE_MAX_DEPTH` | `500` | No | Global trigger queue depth cap (`ZCARD`) for producers |
+| `CRAWLER_ENRICHMENT_FANOUT_COOLDOWN_SECONDS` | `86400` | No | Per-company enrichment fan-out deduplication TTL |
+| `CRAWLER_ENRICHMENT_FANOUT_MAX_PER_TRIGGER` | `100` | No | Per-trigger enrichment fan-out cap |
+| `SERPER_DAILY_CALL_BUDGET` | `250` | No | Global daily Serper call budget |
+| `SERPER_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `5` | No | Serper consecutive failure threshold |
+| `SERPER_CIRCUIT_BREAKER_COOLDOWN_SECONDS` | `900` | No | Serper circuit-open cooldown |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Redis channel used to publish crawl progress snapshots |
 | `CRAWLER_YCOMBINATOR_QUEUE_NAME` | `crawler_ycombinator_queue` | No | Redis queue consumed by the `crawler_ycombinator` worker |
 | `CRAWLER_HACKERNEWS_QUEUE_NAME` | `crawler_hackernews_queue` | No | Redis queue consumed by the `crawler_hackernews` worker |

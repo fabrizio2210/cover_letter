@@ -129,7 +129,7 @@ class SchedulerTickTests(unittest.TestCase):
 
         with patch(
             "src.python.web_crawler.scheduler.main.enqueue_scheduled_trigger",
-            side_effect=lambda _r, _q, payload: redis.enqueued.append(payload) or True,
+            side_effect=lambda _r, _q, payload, max_depth=None: redis.enqueued.append(payload) or "enqueued",
         ):
             result = run_tick(self.config, mongo, redis, status, now=self.now)
 
@@ -144,6 +144,29 @@ class SchedulerTickTests(unittest.TestCase):
         self.assertEqual(result["skipped_invalid"], 1)
         self.assertEqual(redis.enqueued[0].trigger_source, "scheduled")
         self.assertEqual(redis.enqueued[0].identity_id, str(valid_id))
+
+    def test_queue_full_skips_enqueue_without_error(self):
+        valid_id = ObjectId()
+        mongo = FakeMongo(
+            {
+                "cover_letter_global": {
+                    "global_settings": FakeCollection([{"_id": "crawler_scheduler"}])
+                },
+                "cover_letter_user1": {
+                    "identities": FakeCollection([{"_id": valid_id, "roles": ["backend"]}])
+                },
+            }
+        )
+        status = SchedulerStatus(True, True, "0 */6 * * *")
+        with patch(
+            "src.python.web_crawler.scheduler.main.enqueue_scheduled_trigger",
+            return_value="queue_full",
+        ):
+            result = run_tick(self.config, mongo, FakeRedis(), status, now=self.now)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["enqueued"], 0)
+        self.assertEqual(result["skipped_queue_full"], 1)
+        self.assertEqual(result["errors"], 0)
 
     def test_global_disabled_skips_enumeration(self):
         mongo = FakeMongo(

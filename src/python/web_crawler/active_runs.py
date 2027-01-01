@@ -8,6 +8,7 @@ from typing import Any, Iterable
 logger = logging.getLogger(__name__)
 
 ACTIVE_RUNS_KEY = "coverletter:crawler:active_runs"
+CRAWL_COOLDOWN_KEY_PREFIX = "coverletter:crawler:cooldown:"
 
 _REFRESH_LUA = """
 if redis.call('EXISTS', KEYS[3]) == 1 then
@@ -35,6 +36,7 @@ if exists == 1 then
     return 0
   end
   redis.call('DEL', KEYS[3])
+  redis.call('SET', KEYS[4], '1', 'PX', ARGV[3])
 end
 if redis.call('GET', KEYS[2]) == ARGV[2] then
   redis.call('DEL', KEYS[2])
@@ -65,6 +67,10 @@ def active_identity_key(identity_id: str) -> str:
 
 def active_workflows_key(run_id: str) -> str:
     return f"coverletter:crawler:active_run:{run_id}:workflows"
+
+
+def crawl_cooldown_key(identity_id: str) -> str:
+    return f"{CRAWL_COOLDOWN_KEY_PREFIX}{identity_id}"
 
 
 def _decode(value: Any) -> str:
@@ -172,18 +178,21 @@ def complete_active_workflow(
     run_id: str,
     identity_id: str,
     workflow_run_id: str,
+    cooldown_seconds: int = 1800,
 ) -> None:
     if not run_id or not identity_id or not workflow_run_id:
         return
     try:
         redis_client.eval(
             _TERMINAL_LUA,
-            3,
+            4,
             ACTIVE_RUNS_KEY,
             active_identity_key(identity_id),
             active_workflows_key(run_id),
+            crawl_cooldown_key(identity_id),
             workflow_run_id,
             run_id,
+            max(1, int(cooldown_seconds)) * 1000,
         )
     except Exception as exc:
         logger.warning("failed to release active crawl state for run %s: %s", run_id, exc)

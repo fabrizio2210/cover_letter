@@ -54,6 +54,7 @@ SUMMARY_FIELDS = (
     "skipped_no_roles",
     "skipped_already_running",
     "skipped_already_queued",
+    "skipped_queue_full",
     "skipped_invalid",
     "errors",
 )
@@ -160,6 +161,7 @@ def record_scheduler_tick(result: dict[str, Any]) -> None:
             "skipped_no_roles",
             "skipped_already_running",
             "skipped_already_queued",
+            "skipped_queue_full",
             "skipped_invalid",
         ):
             value = float(result.get(field_name, 0) or 0)
@@ -230,11 +232,16 @@ def _enqueue_with_retry(
     payload,
     *,
     sleep_fn=time.sleep,
-) -> bool:
+):
     last_error: Exception | None = None
     for attempt in range(SCHEDULED_RUN_RETRIES):
         try:
-            return enqueue_scheduled_trigger(redis_client, config.crawler_trigger_queue_name, payload)
+            return enqueue_scheduled_trigger(
+                redis_client,
+                config.crawler_trigger_queue_name,
+                payload,
+                max_depth=config.crawler_trigger_queue_max_depth,
+            )
         except Exception as exc:
             last_error = exc
             if attempt + 1 < SCHEDULED_RUN_RETRIES:
@@ -351,7 +358,7 @@ def run_tick(
                 )
                 payload.requested_at.CopyFrom(tick_timestamp)
                 try:
-                    inserted = _enqueue_with_retry(
+                    outcome = _enqueue_with_retry(
                         redis_client,
                         config,
                         payload,
@@ -367,13 +374,19 @@ def run_tick(
                         exc,
                     )
                     continue
-                if inserted:
+                if outcome is True or outcome == "enqueued":
                     counts["enqueued"] += 1
                     logger.info(
                         "crawler scheduler enqueued user_id=%s identity_id=%s run_id=%s",
                         user_id,
                         identity_id,
                         run_id,
+                    )
+                elif outcome == "queue_full":
+                    counts["skipped_queue_full"] += 1
+                    logger.warning(
+                        "crawler scheduler skip identity identity_id=%s reason=queue_full",
+                        identity_id,
                     )
                 else:
                     counts["skipped_already_queued"] += 1

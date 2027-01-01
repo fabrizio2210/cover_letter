@@ -221,6 +221,54 @@ class EnrichmentAtsEnrichmentTests(unittest.TestCase):
         self.assertEqual(companies.docs[0]["ats_slug_search_attempts"]["lever"]["attempts"], 1)
         repeated_search_mock.assert_not_called()
 
+    def test_run_enrichment_ats_enrichment_defers_when_serper_guard_denies(self):
+        from src.python.web_crawler.serper_guard import SerperCallDenied
+
+        class DenyingGuard:
+            def reserve_call(self):
+                raise SerperCallDenied("budget_exhausted", 60)
+
+        company_id = ObjectId()
+        companies = FakeCollection(
+            docs=[
+                {
+                    "_id": company_id,
+                    "name": "Acme",
+                    "discovery_sources": [{"careers_url": "https://acme.test/careers", "domain": "acme.test"}],
+                }
+            ]
+        )
+        database = FakeDatabase({"companies": companies})
+        with patch(
+            "src.python.web_crawler.enrichment_ats_enrichment.workflow._detect_ats_worker",
+            return_value=self._worker_result(company_id, "Acme", 1, success=False, provider="lever", error_type="slug_not_resolved_direct", error_message="direct slug failed"),
+        ), patch(
+            "src.python.web_crawler.enrichment_ats_enrichment.workflow.resolve_slug_via_search_dorking",
+            return_value="acme",
+        ) as search_mock:
+            result = run_enrichment_ats_enrichment(
+                database,
+                self.config,
+                [str(company_id)],
+                serper_guard=DenyingGuard(),
+            )
+
+        self.assertEqual(result.skipped_count, 1)
+        self.assertIn("SERP fallback deferred", result.failed_companies[0]["error"])
+        search_mock.assert_not_called()
+        self.assertNotIn("ats_slug_search_attempts", companies.docs[0])
+
+        with patch(
+            "src.python.web_crawler.enrichment_ats_enrichment.workflow._detect_ats_worker",
+            return_value=self._worker_result(company_id, "Acme", 1, success=False, provider="lever", error_type="slug_not_resolved_direct", error_message="direct slug failed"),
+        ), patch(
+            "src.python.web_crawler.enrichment_ats_enrichment.workflow.resolve_slug_via_search_dorking",
+            return_value=None,
+        ):
+            retry = run_enrichment_ats_enrichment(database, self.config, [str(company_id)])
+        self.assertEqual(retry.skipped_count, 1)
+        self.assertEqual(companies.docs[0]["ats_slug_search_attempts"]["lever"]["attempts"], 1)
+
     def test_run_enrichment_ats_enrichment_skips_company_after_terminal_failure(self):
         company_id = ObjectId()
         companies = FakeCollection(

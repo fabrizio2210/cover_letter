@@ -47,6 +47,10 @@ Inherited from `CrawlerConfig`. Relevant subset:
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | Deduplicated Sorted Set queue this worker consumes |
 | `CRAWLER_MAX_CONCURRENT_RUNS` | `1` | Maximum active parent crawl runs allowed globally across all identities |
 | `CRAWLER_ACTIVE_RUN_TTL_SECONDS` | `7200` | Safety TTL on Redis active-run tracking keys to prevent deadlock if a worker crashes |
+| `CRAWLER_COMPLETION_COOLDOWN_SECONDS` | `1800` | Per-identity cooldown TTL written when the final crawler workflow of a run completes |
+| `CRAWLER_TRIGGER_QUEUE_MAX_DEPTH` | `500` | Maximum trigger queue depth accepted by producers |
+| `CRAWLER_ENRICHMENT_FANOUT_COOLDOWN_SECONDS` | `86400` | Per-company deduplication/cooldown TTL for dispatcher enrichment fan-out |
+| `CRAWLER_ENRICHMENT_FANOUT_MAX_PER_TRIGGER` | `100` | Maximum enrichment events emitted per processed crawl trigger |
 | `CRAWLER_YCOMBINATOR_QUEUE_NAME` | `crawler_ycombinator_queue` | Fan-out target |
 | `CRAWLER_HACKERNEWS_QUEUE_NAME` | `crawler_hackernews_queue` | Fan-out target |
 | `CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME` | `crawler_ats_job_extraction_queue` | Fan-out target |
@@ -71,7 +75,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - Register the accepted parent run in Redis (`coverletter:crawler:active_runs` and `coverletter:crawler:active_run:<run_id>:workflows` containing all dispatched `crawler_` `workflow_run_id`s) before/as workflows are dispatched.
 - Publish a single `queued` progress snapshot before dispatching any workflows.
 - Generate one `workflow_run_id` per downstream workflow and push one `WorkflowDispatchMessage` per target crawler queue (`crawler_ycombinator`, `crawler_hackernews`, `crawler_ats_job_extraction`, `crawler_levelsfyi`, `crawler_4dayweek`).
-- Query MongoDB `companies` collection for all companies that need ATS enrichment (no terminal failure, and `ats_provider` or `ats_slug` missing/null) and push one `CompanyDiscoveryEvent(reason="no_ats_slug")` per company to `CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME`.
+- Query MongoDB `companies` collection for companies that need ATS enrichment (no terminal failure, and `ats_provider` or `ats_slug` missing/null) and push at most `CRAWLER_ENRICHMENT_FANOUT_MAX_PER_TRIGGER` `CompanyDiscoveryEvent(reason="no_ats_slug")` messages to `CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME`. Before pushing each event, atomically claim the per-company TTL key `coverletter:crawler:enrichment-fanout:<company_id>` (`SET NX EX CRAWLER_ENRICHMENT_FANOUT_COOLDOWN_SECONDS`); skip companies already in cooldown, release the claim if enqueueing fails, and skip fan-out when Redis deduplication is unavailable.
 - Provide the shared `enqueue_scoring_if_needed` helper used by other workers to enqueue `job_scoring_queue` messages only when `(job_id, identity_id)` has no terminal score (`failed`/`skipped` are re-queueable). The helper enqueues canonical sorted-key JSON into the Redis sorted set with `ZADD NX` and the enqueue timestamp in Unix milliseconds; if an identical message is already waiting, it logs DEBUG and does not add a duplicate.
 - Log each dispatched workflow with `user_id`, `run_id`, `workflow_run_id`, and `identity_id`.
 - Reconnect to Redis automatically on connection loss and retry after a brief sleep.
@@ -115,6 +119,8 @@ Tracked in Redis so `api`, `scheduler`, `dispatcher`, and worker `progress.py` s
 | `coverletter:crawler:active_runs` | Hash (`run_id -> JSON`) | None (pruned on stale/completion) | Registry of currently active parent crawl runs (`run_id`, `identity_id`, `user_id`, `started_at`, `updated_at`) |
 | `coverletter:crawler:active_identity:<identity_id>` | String (`run_id`) | `CRAWLER_ACTIVE_RUN_TTL_SECONDS` | Per-identity active-run lock/pointer preventing concurrent crawls for the same identity |
 | `coverletter:crawler:active_run:<run_id>:workflows` | Set (`workflow_run_id`) | `CRAWLER_ACTIVE_RUN_TTL_SECONDS` | Blocking `crawler_` workflow attempts still in flight for `run_id` |
+| `coverletter:crawler:cooldown:<identity_id>` | String (`1`) | `CRAWLER_COMPLETION_COOLDOWN_SECONDS` | Post-completion identity cooldown checked by manual crawl triggers |
+| `coverletter:crawler:enrichment-fanout:<company_id>` | String (`1`) | `CRAWLER_ENRICHMENT_FANOUT_COOLDOWN_SECONDS` | Deduplication/cooldown key for dispatcher enrichment fan-out |
 
 Lifecycle rules:
 - Only `crawler_` workflows count toward blocking scope; `enrichment_` workflows are excluded (matching `api/domains/crawls/SPEC.md`).

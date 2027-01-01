@@ -41,6 +41,9 @@ Inherited from `CrawlerConfig`. Relevant subset:
 | `CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME` | `crawler_ats_job_extraction_queue` | Extraction dispatch output |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | Progress channel |
 | `SERPER_API_KEY` | — | Required for SERP-based slug fallback |
+| `SERPER_DAILY_CALL_BUDGET` | `250` | Global UTC-day cap on actual Serper HTTP attempts |
+| `SERPER_CIRCUIT_BREAKER_FAILURE_THRESHOLD` | `5` | Consecutive transient/credential failures before opening the circuit |
+| `SERPER_CIRCUIT_BREAKER_COOLDOWN_SECONDS` | `900` | Open-circuit duration before Serper calls are retried |
 | `CRAWLER_HTTP_TIMEOUT_SECONDS` | `20` | HTTP read timeout per probe |
 | `CRAWLER_HTTP_CONNECT_TIMEOUT_SECONDS` | `5` | HTTP connect timeout per probe |
 | `CRAWLER_HTTP_MAX_REDIRECTS` | `5` | Maximum re-validated redirect hops |
@@ -59,7 +62,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 - **Phase A** (pre-fetch): load company state, skip already-enriched companies (`ats_provider` + `ats_slug` both set) and companies with terminal failures.
 - **Phase B** (parallel detection): probe URLs with `_detect_ats_worker`; collect results via `as_completed`.
 - On successful direct detection: write `ats_provider` and `ats_slug` to the `companies` collection.
-- On `slug_not_resolved_direct`: attempt SERP-based fallback (`resolve_slug_via_search_dorking`) unless a prior search attempt exists for that provider.
+- On `slug_not_resolved_direct`: attempt SERP-based fallback (`resolve_slug_via_search_dorking`) unless a prior search attempt exists for that provider. Before making a paid call, reserve budget through the shared Redis `SerperGuard` (`coverletter:serper:daily:<YYYYMMDD>` counter and `coverletter:serper:circuit:*` breaker keys). Each HTTP retry consumes budget. Budget exhaustion, open circuit, or Redis guard failure defers the company without marking `ats_slug_search_attempts`, so it remains eligible after reset; transient/credential failures (`401/403/429/5xx` or network errors) advance the breaker.
 - On terminal failure (`dns_resolution`, `timeout`): record `enrichment_ats_enrichment_terminal_failure` on the company document; skip on subsequent runs.
 - Dispatch `WorkflowDispatchMessage` to `CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME` for each company where enrichment succeeds.
 - Publish `running` → `completed` / `failed` progress snapshots per event.

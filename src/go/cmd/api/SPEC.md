@@ -72,6 +72,10 @@ Per-user collections:
 | `REDIS_PORT` | `6379` | No | Redis clients in handlers |
 | `REDIS_SENTINELS` / `REDIS_MASTER_NAME` | *(none)* | No | Sentinel-backed Redis client in production |
 | `CRAWLER_TRIGGER_QUEUE_NAME` | `crawler_trigger_queue` | No | Crawls domain (deduplicated priority Redis sorted set + `:meta` hash) |
+| `CRAWLER_TRIGGER_QUEUE_MAX_DEPTH` | `500` | No | Crawls domain global trigger queue depth cap |
+| `CRAWLER_MANUAL_RATE_LIMIT_PER_HOUR` | `3` | No | Crawls domain per-user manual trigger hourly limit |
+| `CRAWLER_MANUAL_RATE_LIMIT_PER_DAY` | `10` | No | Crawls domain per-user manual trigger daily limit |
+| `CRAWLER_MAX_QUEUED_MANUAL_CRAWLS` | `2` | No | Crawls domain maximum queued manual triggers per user |
 | `CRAWLER_SCHEDULER_STATUS_KEY` | `coverletter:crawler:scheduler:status` | No | Settings domain admin scheduler live status read |
 | `CRAWLER_PROGRESS_CHANNEL_NAME` | `crawler_progress_channel` | No | Crawls domain SSE relay |
 | `SCORING_PROGRESS_CHANNEL_NAME` | `scoring_progress_channel` | No | Crawls domain SSE relay |

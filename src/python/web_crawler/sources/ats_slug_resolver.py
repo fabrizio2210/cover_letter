@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
 import requests
 
 from src.python.web_crawler.config import CrawlerConfig
 from src.python.web_crawler.safe_http import SSRFBlockedError, TooManyRedirectsError, safe_request
+from src.python.web_crawler.serper_guard import SerperCallDenied
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +46,20 @@ def extract_slug_from_url(url: str | None, provider: str) -> str | None:
     return None
 
 
-def _request_with_retries(session: requests.Session, method: str, url: str, config: CrawlerConfig, **kwargs) -> requests.Response | None:
+def _request_with_retries(
+    session: requests.Session,
+    method: str,
+    url: str,
+    config: CrawlerConfig,
+    *,
+    before_attempt: Callable[[int], None] | None = None,
+    **kwargs,
+) -> requests.Response | None:
     last_error: Exception | None = None
     for attempt in range(1, max(config.max_retries, 1) + 1):
         try:
+            if before_attempt is not None:
+                before_attempt(attempt)
             response = safe_request(session, method, url, config, **kwargs)
         except requests.RequestException as exc:
             last_error = exc
@@ -102,7 +114,15 @@ def resolve_direct_slug(provider: str, config: CrawlerConfig, board_url: str | N
     return None
 
 
-def resolve_slug_via_search_dorking(company_name: str, provider: str, config: CrawlerConfig, session: requests.Session | None = None) -> str | None:
+def resolve_slug_via_search_dorking(
+    company_name: str,
+    provider: str,
+    config: CrawlerConfig,
+    session: requests.Session | None = None,
+    *,
+    guard=None,
+    call_reserved: bool = False,
+) -> str | None:
     if not config.serper_api_key:
         logger.debug("SERPER_API_KEY not configured; skipping search fallback for %s", company_name)
         return None
@@ -110,6 +130,9 @@ def resolve_slug_via_search_dorking(company_name: str, provider: str, config: Cr
     search_host = _SEARCH_HOSTS.get(provider)
     if not search_host:
         return None
+
+    if guard is not None and not call_reserved:
+        guard.reserve_call()
 
     owned_session = session is None
     if session is None:
@@ -122,10 +145,42 @@ def resolve_slug_via_search_dorking(company_name: str, provider: str, config: Cr
         "Content-Type": "application/json",
     }
 
+    def before_attempt(attempt: int) -> None:
+        if guard is not None and attempt > 1:
+            guard.reserve_call()
+
     try:
-        response = _request_with_retries(session, "POST", config.serper_search_url, config, json=payload, headers=headers)
-        if response is None or response.status_code >= 400:
+        try:
+            response = _request_with_retries(
+                session,
+                "POST",
+                config.serper_search_url,
+                config,
+                before_attempt=before_attempt,
+                json=payload,
+                headers=headers,
+            )
+        except SerperCallDenied as exc:
+            logger.warning(
+                "Serper budget/breaker denied retry for %s: reason=%s retry_after=%ss",
+                company_name,
+                exc.reason,
+                exc.retry_after_seconds,
+            )
             return None
+        if response is None:
+            if guard is not None:
+                guard.record_failure()
+            return None
+        if response.status_code >= 400:
+            if guard is not None:
+                if response.status_code in {401, 403, 429} or response.status_code >= 500:
+                    guard.record_failure()
+                else:
+                    guard.record_success()
+            return None
+        if guard is not None:
+            guard.record_success()
 
         body = response.json()
         results = body.get("organic", [])
