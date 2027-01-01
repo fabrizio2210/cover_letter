@@ -26,9 +26,9 @@ const (
 )
 
 type schedulerSettingDocument struct {
-	ID                   string                 `bson:"_id"`
-	ScheduledCrawlEnabled *bool                 `bson:"scheduled_crawl_enabled,omitempty"`
-	UpdatedAt            *timestamppb.Timestamp `bson:"updated_at,omitempty"`
+	ID                    string                 `bson:"_id"`
+	ScheduledCrawlEnabled *bool                  `bson:"scheduled_crawl_enabled,omitempty"`
+	UpdatedAt             *timestamppb.Timestamp `bson:"updated_at,omitempty"`
 }
 
 type schedulerStatusSnapshot struct {

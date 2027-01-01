@@ -150,7 +150,9 @@ Response `202`:
 
 Errors:
 - `409` no saved email or email already verified.
-- `429` resend cooldown or hourly limit:
+- `429` resend cooldown or send limit:
+  - user cooldown returns `"Please wait before requesting another code"`;
+  - hourly/daily user limits and per-target-email cooldown/daily limits return the generic `"Too many verification emails requested. Try again later"` so target-email state is not disclosed:
   ```json
   {
     "error": "Please wait before requesting another code",
@@ -197,13 +199,26 @@ Keys (scoped by user `sub`):
 - `challenge:<sub>` — hash with `challenge_id`, `email_digest`, `code_mac`, `attempts`; TTL 10 minutes.
 - `cooldown:<sub>` — value is the challenge ID; TTL 60 seconds.
 - `sends:<sub>` — hourly send counter; TTL one hour from the first successful send reservation.
+- `daily:<sub>` — daily send counter; TTL 24 hours from the first successful send reservation.
+- `target-cooldown:<target_digest>` — value is the challenge ID; TTL `EMAIL_VERIFICATION_TARGET_COOLDOWN_SECONDS` (default 300 seconds).
+- `target-daily:<target_digest>` — per-target-email daily send counter; TTL 24 hours from the first successful send reservation.
+
+`target_digest = HMAC-SHA256(verification_key, domain="email-target", normalized_email)` is shared across users and never exposes the raw email address. `email_digest` remains user-scoped.
 
 Limits:
 - code length: 6 digits, uniformly generated with `crypto/rand` and zero-padded;
 - code lifetime: 10 minutes;
 - resend cooldown: 60 seconds;
 - maximum attempts per code: 5;
-- maximum sends per user per fixed hour: 5.
+- maximum sends per user per fixed hour: 5;
+- maximum sends per user per fixed UTC day: `EMAIL_VERIFICATION_USER_DAILY_LIMIT` (default 10);
+- per-target-email cooldown: `EMAIL_VERIFICATION_TARGET_COOLDOWN_SECONDS` (default 300 seconds);
+- maximum sends per target email per fixed UTC day: `EMAIL_VERIFICATION_TARGET_DAILY_LIMIT` (default 3).
+
+Environment variables (safe fallback to defaults when invalid):
+- `EMAIL_VERIFICATION_USER_DAILY_LIMIT` (default `10`);
+- `EMAIL_VERIFICATION_TARGET_COOLDOWN_SECONDS` (default `300`);
+- `EMAIL_VERIFICATION_TARGET_DAILY_LIMIT` (default `3`).
 
 Security properties:
 - Redis stores no plaintext OTP and no raw email address.
@@ -212,14 +227,14 @@ Security properties:
 - The MAC key is derived from `JWT_SECRET` with domain separation. Rotating `JWT_SECRET` invalidates outstanding codes.
 - MAC comparison uses constant-time comparison.
 - Codes, MACs, and raw email addresses are never logged.
-- Redis Lua scripts perform send admission/replacement, rollback, attempt reservation, and compare-and-delete atomically across API replicas.
+- Redis Lua scripts perform send admission/replacement (including user hourly/daily and shared target cooldown/daily gates), rollback (restoring all counters and target cooldown), attempt reservation, and compare-and-delete atomically across API replicas.
 - Reserving an attempt happens before comparison; a correct code at the maximum attempt count still succeeds, while an incorrect maximum attempt exhausts the challenge.
 - A newer resend replaces the old challenge and attempt count. A late-delivered older email therefore contains an unusable code.
 - Store failures never write verification fields to MongoDB.
 
 ## Outbound Email
 
-The verification email uses the existing generic `otp` envelope on `EMAILS_TO_SEND_QUEUE` (default `emails_to_send`) via `RPUSH`, consumed by the SMTP emailer.
+The verification email uses the existing generic `otp` envelope on `EMAILS_TO_SEND_QUEUE` (default `emails_to_send`) via the shared `emailqueue.RedisQueue`. Enqueueing is capped by `EMAIL_QUEUE_MAX_DEPTH` (default `500`) using an atomic Redis `LLEN` check; when full, the challenge is rolled back and the endpoint returns `503`.
 
 Producer envelope fields:
 - `id`: `email-verification-<challenge_id>`;

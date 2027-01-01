@@ -10,16 +10,18 @@ import (
 
 // Config holds the validated runtime configuration for the emailer worker.
 type Config struct {
-	QueueName      string
-	SMTPHost       string
-	SMTPPort       int
-	SMTPFrom       string
-	SMTPFromName   string
-	SMTPUsername   string
-	SMTPPassword   string
-	SMTPTLSMode    string
-	DialTimeout    time.Duration
-	MessageTimeout time.Duration
+	QueueName        string
+	SMTPHost         string
+	SMTPPort         int
+	SMTPFrom         string
+	SMTPFromName     string
+	SMTPUsername     string
+	SMTPPassword     string
+	SMTPTLSMode      string
+	DialTimeout      time.Duration
+	MessageTimeout   time.Duration
+	HourlySendBudget int
+	DailySendBudget  int
 }
 
 func LoadConfig(getenv func(string) string) (Config, error) {
@@ -33,15 +35,17 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	}
 
 	cfg := Config{
-		QueueName:      envOrDefault(getenv, "EMAILS_TO_SEND_QUEUE", "emails_to_send"),
-		SMTPHost:       strings.TrimSpace(rawHost),
-		SMTPPort:       25,
-		SMTPFrom:       strings.TrimSpace(rawFrom),
-		SMTPFromName:   getenv("SMTP_FROM_NAME"),
-		SMTPUsername:   getenv("SMTP_USERNAME"),
-		SMTPPassword:   getenv("SMTP_PASSWORD"),
-		DialTimeout:    10 * time.Second,
-		MessageTimeout: 30 * time.Second,
+		QueueName:        envOrDefault(getenv, "EMAILS_TO_SEND_QUEUE", "emails_to_send"),
+		SMTPHost:         strings.TrimSpace(rawHost),
+		SMTPPort:         25,
+		SMTPFrom:         strings.TrimSpace(rawFrom),
+		SMTPFromName:     getenv("SMTP_FROM_NAME"),
+		SMTPUsername:     getenv("SMTP_USERNAME"),
+		SMTPPassword:     getenv("SMTP_PASSWORD"),
+		DialTimeout:      10 * time.Second,
+		MessageTimeout:   30 * time.Second,
+		HourlySendBudget: 100,
+		DailySendBudget:  500,
 	}
 
 	if cfg.SMTPHost == "" {
@@ -90,6 +94,20 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("SMTP_MESSAGE_TIMEOUT must be a positive duration")
 		}
 		cfg.MessageTimeout = d
+	}
+	if raw := strings.TrimSpace(getenv("EMAIL_SEND_BUDGET_PER_HOUR")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value <= 0 {
+			return Config{}, fmt.Errorf("EMAIL_SEND_BUDGET_PER_HOUR must be a positive integer")
+		}
+		cfg.HourlySendBudget = value
+	}
+	if raw := strings.TrimSpace(getenv("EMAIL_SEND_BUDGET_PER_DAY")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value <= 0 {
+			return Config{}, fmt.Errorf("EMAIL_SEND_BUDGET_PER_DAY must be a positive integer")
+		}
+		cfg.DailySendBudget = value
 	}
 
 	if containsCRLF(cfg.SMTPFrom) || containsCRLF(cfg.SMTPFromName) {

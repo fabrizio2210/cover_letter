@@ -70,7 +70,7 @@ The emailer exposes the internal `/metrics` server (`METRICS_ADDR`, default `:90
 | Queue name env var | `EMAILS_TO_SEND_QUEUE` |
 | Default queue name | `emails_to_send` |
 | Processing list | `<queue>:processing` (for example `emails_to_send:processing`) |
-| Producer direction | `RPUSH` (enqueue at the right/tail) |
+| Producer direction | Atomic capped `RPUSH` (enqueue at the right/tail only while `LLEN < EMAIL_QUEUE_MAX_DEPTH`) |
 | Consumer claim | Atomic move from the left of `<queue>` to `<queue>:processing`, wrapped with a claim timestamp |
 | Ordering | FIFO by enqueue order |
 
@@ -145,7 +145,7 @@ New-job notification (producer defined outside this specification):
 - On successful delivery, the exact claimed entry is removed from the processing list.
 - On rejection (invalid envelope) or exhaustion of retries, the entry is also removed from the processing list and logged.
 - If the worker crashes after SMTP accepted the message but before removal from the processing list, the message is redelivered. Delivery is therefore **at-least-once**, and duplicate emails are possible. There is no deduplication store.
-- At startup, all entries in `<queue>:processing` are claimed as orphaned and returned to the tail (enqueue end) of the main queue for redelivery.
+- At startup, all entries in `<queue>:processing` are claimed as orphaned and returned to the tail (enqueue end) of the main queue for redelivery. Orphan requeue uses the same atomic depth cap and leaves entries in processing when the main queue is full rather than exceeding the cap or dropping messages.
 - While running, the worker periodically checks the processing list and returns entries older than 2 minutes to the tail of the main queue. Processing entries wrap the envelope with a claim timestamp:
 
 ```json
@@ -226,6 +226,9 @@ Both values are Go duration strings and must be positive.
 | `REDIS_SENTINELS` | none | No | Comma-separated Redis Sentinel endpoints (`host:port,...`); takes precedence over `REDIS_HOST`/`REDIS_PORT` in production |
 | `REDIS_MASTER_NAME` | `coverletter-redis` | No | Redis Sentinel master name |
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Main Redis email queue name |
+| `EMAIL_QUEUE_MAX_DEPTH` | `500` | No | Shared main-queue depth cap (`LLEN` before producer enqueue or orphan requeue) |
+| `EMAIL_SEND_BUDGET_PER_HOUR` | `100` | No | Global UTC-hour SMTP delivery attempt budget (positive integer) |
+| `EMAIL_SEND_BUDGET_PER_DAY` | `500` | No | Global UTC-day SMTP delivery attempt budget (positive integer) |
 | `SMTP_HOST` | none | Yes | SMTP server hostname (also used as TLS `ServerName`) |
 | `SMTP_PORT` | `25` | No | SMTP port; integer `1..65535` |
 | `SMTP_FROM` | none | Yes | Envelope sender and default `From` address |
@@ -260,6 +263,7 @@ The worker fails fast (exits non-zero) when:
 - `SMTP_PORT` is not an integer in `1..65535`;
 - `SMTP_TLS_MODE`, when set, is not `starttls` or `implicit`;
 - `SMTP_DIAL_TIMEOUT` or `SMTP_MESSAGE_TIMEOUT`, when set, fails to parse as a Go duration or is non-positive;
+- `EMAIL_SEND_BUDGET_PER_HOUR` or `EMAIL_SEND_BUDGET_PER_DAY` is not a positive integer;
 - `SMTP_FROM`/`SMTP_FROM_NAME` contain CR or LF.
 
 Redis connectivity and SMTP reachability are not required for startup validation; connection failures are handled during consumption/delivery.
@@ -267,6 +271,16 @@ Redis connectivity and SMTP reachability are not required for startup validation
 ---
 
 ## 6. Logging, Shutdown, and Failure Behavior
+
+### 5.4 Outbound send budget and breaker behavior
+
+The emailer enforces a global Redis-backed outbound SMTP attempt budget using fixed UTC-hour and UTC-day windows:
+
+- keys: `coverletter:emailer:budget:hour:<YYYYMMDDHH>` and `coverletter:emailer:budget:day:<YYYYMMDD>`, with TTLs to the next window boundary;
+- every actual SMTP delivery attempt (including retries) atomically reserves one unit against both ceilings;
+- the worker checks the budget before claiming a queue entry and pauses with bounded backoff when exhausted;
+- if a reservation is denied after a claim race, the claim is requeued to the main queue without an SMTP call;
+- Redis budget errors fail closed and pause/requeue rather than allowing unbounded sends.
 
 ### 6.1 Logging
 

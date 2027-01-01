@@ -25,12 +25,17 @@ func (f *fakeEmailQueue) Enqueue(_ context.Context, envelope EmailEnvelope) erro
 }
 
 type fakeVerificationStore struct {
-	now           func() time.Time
-	challenge     *VerificationChallenge
-	attempts      int
-	cooldownUntil time.Time
-	sends         int
-	windowStart   time.Time
+	now              func() time.Time
+	challenge        *VerificationChallenge
+	attempts         int
+	cooldownUntil    time.Time
+	sends            int
+	windowStart      time.Time
+	dailySends       int
+	dailyWindowStart time.Time
+	targetCooldown   map[string]time.Time
+	targetDaily      map[string]int
+	targetDailyStart map[string]time.Time
 
 	beginErr      error
 	reserveErr    error
@@ -44,7 +49,12 @@ type fakeVerificationStore struct {
 }
 
 func newFakeVerificationStore(now time.Time) *fakeVerificationStore {
-	return &fakeVerificationStore{now: func() time.Time { return now }}
+	return &fakeVerificationStore{
+		now:              func() time.Time { return now },
+		targetCooldown:   map[string]time.Time{},
+		targetDaily:      map[string]int{},
+		targetDailyStart: map[string]time.Time{},
+	}
 }
 
 func (f *fakeVerificationStore) BeginSend(_ context.Context, _ string, challenge VerificationChallenge) (SendReservation, error) {
@@ -76,6 +86,45 @@ func (f *fakeVerificationStore) BeginSend(_ context.Context, _ string, challenge
 		}, nil
 	}
 
+	if !f.dailyWindowStart.IsZero() && now.Sub(f.dailyWindowStart) >= verificationDailyWindow {
+		f.dailySends = 0
+		f.dailyWindowStart = time.Time{}
+	}
+	if f.dailySends >= resolveVerificationUserDailyLimit() {
+		return SendReservation{
+			Allowed:    false,
+			Reason:     sendLimitDaily,
+			RetryAfter: f.dailyWindowStart.Add(verificationDailyWindow).Sub(now),
+			Pending:    pending,
+		}, nil
+	}
+
+	targetDigest := challenge.TargetDigest
+	if until := f.targetCooldown[targetDigest]; until.After(now) {
+		return SendReservation{
+			Allowed:    false,
+			Reason:     sendLimitTargetCool,
+			RetryAfter: until.Sub(now),
+			Pending:    pending,
+		}, nil
+	}
+	if start := f.targetDailyStart[targetDigest]; !start.IsZero() && now.Sub(start) >= verificationDailyWindow {
+		f.targetDaily[targetDigest] = 0
+		delete(f.targetDailyStart, targetDigest)
+	}
+	if f.targetDaily[targetDigest] >= resolveVerificationTargetDailyLimit() {
+		retryAfter := verificationDailyWindow
+		if start := f.targetDailyStart[targetDigest]; !start.IsZero() {
+			retryAfter = start.Add(verificationDailyWindow).Sub(now)
+		}
+		return SendReservation{
+			Allowed:    false,
+			Reason:     sendLimitTargetDaily,
+			RetryAfter: retryAfter,
+			Pending:    pending,
+		}, nil
+	}
+
 	challengeCopy := challenge
 	f.challenge = &challengeCopy
 	f.attempts = 0
@@ -84,6 +133,15 @@ func (f *fakeVerificationStore) BeginSend(_ context.Context, _ string, challenge
 		f.windowStart = now
 	}
 	f.sends++
+	if f.dailySends == 0 {
+		f.dailyWindowStart = now
+	}
+	f.dailySends++
+	f.targetCooldown[targetDigest] = now.Add(resolveVerificationTargetCooldown())
+	if f.targetDailyStart[targetDigest].IsZero() {
+		f.targetDailyStart[targetDigest] = now
+	}
+	f.targetDaily[targetDigest]++
 
 	return SendReservation{
 		Allowed:    true,
@@ -93,17 +151,27 @@ func (f *fakeVerificationStore) BeginSend(_ context.Context, _ string, challenge
 	}, nil
 }
 
-func (f *fakeVerificationStore) RollbackSend(_ context.Context, _ string, challengeID string) error {
+func (f *fakeVerificationStore) RollbackSend(_ context.Context, _ string, challengeID string, targetDigest string) error {
 	f.rollbackCalls++
 	if f.rollbackErr != nil {
 		return f.rollbackErr
 	}
 	if f.challenge != nil && f.challenge.ID == challengeID {
+		if targetDigest == "" {
+			targetDigest = f.challenge.TargetDigest
+		}
 		f.challenge = nil
 		f.cooldownUntil = time.Time{}
 		if f.sends > 0 {
 			f.sends--
 		}
+		if f.dailySends > 0 {
+			f.dailySends--
+		}
+		if f.targetDaily[targetDigest] > 0 {
+			f.targetDaily[targetDigest]--
+		}
+		delete(f.targetCooldown, targetDigest)
 	}
 	return nil
 }
@@ -381,8 +449,11 @@ func TestResendReplacesChallengeAndInvalidatesOldCode(t *testing.T) {
 		t.Fatalf("expected first send 202, got %d", firstRecorder.Code)
 	}
 
-	// Simulate the cooldown elapsing while the first code is still unexpired.
+	// Simulate the user and target cooldowns elapsing while the first code is still unexpired.
 	store.cooldownUntil = now.Add(-time.Second)
+	if store.challenge != nil {
+		store.targetCooldown[store.challenge.TargetDigest] = now.Add(-time.Second)
+	}
 	nextCode = "654321"
 	nextChallenge = "challenge-2"
 	secondContext, secondRecorder := newSettingsContext(t, http.MethodPost, "", "user-a")

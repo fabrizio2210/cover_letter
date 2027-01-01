@@ -70,6 +70,9 @@ services:
       REDIS_HOST: redis_cover_letter
       REDIS_PORT: 6379
       EMAILS_TO_SEND_QUEUE: "emails_to_send"
+      EMAIL_QUEUE_MAX_DEPTH: "500"
+      EMAIL_SEND_BUDGET_PER_HOUR: "100"
+      EMAIL_SEND_BUDGET_PER_DAY: "500"
       SMTP_HOST: ${SMTP_HOST:-smtp.mx.cloudflare.net}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_FROM: ${SMTP_FROM:-no-reply@jobs.wallycloud.co.uk}
@@ -90,6 +93,7 @@ services:
       REDIS_HOST: redis_cover_letter
       REDIS_PORT: 6379
       EMAILS_TO_SEND_QUEUE: "emails_to_send"
+      EMAIL_QUEUE_MAX_DEPTH: "500"
       CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME: "enrichment_retiring_jobs_queue"
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
       ALERT_POLL_INTERVAL: "5m"
@@ -361,6 +365,10 @@ services:
       - CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME=enrichment_ats_enrichment_queue
       - JOB_SCORING_QUEUE_NAME=job_scoring_queue
       - EMAILS_TO_SEND_QUEUE=emails_to_send
+      - EMAIL_QUEUE_MAX_DEPTH=500
+      - EMAIL_VERIFICATION_USER_DAILY_LIMIT=10
+      - EMAIL_VERIFICATION_TARGET_COOLDOWN_SECONDS=300
+      - EMAIL_VERIFICATION_TARGET_DAILY_LIMIT=3
       - CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME=enrichment_retiring_jobs_queue
       - JOB_UPDATE_CHANNEL_NAME=job_update_channel
       - TOP_JOBS_LIMIT=100

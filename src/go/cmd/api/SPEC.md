@@ -92,6 +92,10 @@ Per-user collections:
 | `MAX_PREFERENCE_RESCORE_JOBS_PER_UPDATE` | `100` | No | Identities domain per-update job-rescore cap |
 | `MAX_PREFERENCE_RESCORE_JOBS_PER_HOUR` | `500` | No | Identities domain hourly job-rescore cap per identity |
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | No | Auth and Settings domains outbound email queue (consumed by the SMTP emailer) |
+| `EMAIL_QUEUE_MAX_DEPTH` | `500` | No | Shared email queue admission cap (`LLEN` before enqueue; invalid/non-positive falls back to `500`) |
+| `EMAIL_VERIFICATION_USER_DAILY_LIMIT` | `10` | No | Settings email-verification per-user daily send limit |
+| `EMAIL_VERIFICATION_TARGET_COOLDOWN_SECONDS` | `300` | No | Settings email-verification per-target-email cooldown |
+| `EMAIL_VERIFICATION_TARGET_DAILY_LIMIT` | `3` | No | Settings email-verification per-target-email daily send limit |
 | `ALERT_DIGEST_HOUR_UTC` | `8` | No | Alerts domain `next_run_at` calculation |
 | `ALERT_WEEKLY_DAY_UTC` | `1` | No | Alerts domain weekly `next_run_at` calculation (Monday=1) |
 | `ALERT_MAX_TRACKED_JOBS` | `500` | No | Alerts domain maximum tracked jobs persisted per alert snapshot (invalid/non-positive falls back to `500`) |

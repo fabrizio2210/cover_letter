@@ -300,7 +300,7 @@ Security properties:
 
 ## Outbound Login Email
 
-Login OTP emails use the shared generic `otp` envelope on `EMAILS_TO_SEND_QUEUE` (default `emails_to_send`) via `RPUSH`, consumed by `cmd/emailer`.
+Login OTP emails use the shared generic `otp` envelope on `EMAILS_TO_SEND_QUEUE` (default `emails_to_send`) via the shared capped email queue (`EMAIL_QUEUE_MAX_DEPTH`, default `500`; queue-full rolls back the challenge and returns `503`), consumed by `cmd/emailer`.
 
 Producer envelope fields:
 - `id`: `auth-login-otp-<challenge_id>`;

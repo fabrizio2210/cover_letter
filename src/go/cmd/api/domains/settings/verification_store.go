@@ -3,6 +3,9 @@ package settings
 import (
 	"context"
 	"fmt"
+	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-redis/redis/v8"
@@ -15,12 +18,45 @@ const (
 	attemptStatusExhaust  = "exhausted"
 	sendLimitCooldown     = "cooldown"
 	sendLimitHourly       = "limit"
+	sendLimitDaily        = "daily_limit"
+	sendLimitTargetCool   = "target_cooldown"
+	sendLimitTargetDaily  = "target_daily_limit"
+
+	defaultVerificationUserDailyLimit   = 10
+	defaultVerificationTargetCooldown   = 5 * time.Minute
+	defaultVerificationTargetDailyLimit = 3
+	verificationDailyWindow             = 24 * time.Hour
 )
 
+func resolvePositiveIntSettingEnv(name string, fallback int) int {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func resolveVerificationUserDailyLimit() int {
+	return resolvePositiveIntSettingEnv("EMAIL_VERIFICATION_USER_DAILY_LIMIT", defaultVerificationUserDailyLimit)
+}
+
+func resolveVerificationTargetCooldown() time.Duration {
+	return time.Duration(resolvePositiveIntSettingEnv("EMAIL_VERIFICATION_TARGET_COOLDOWN_SECONDS", int(defaultVerificationTargetCooldown/time.Second))) * time.Second
+}
+
+func resolveVerificationTargetDailyLimit() int {
+	return resolvePositiveIntSettingEnv("EMAIL_VERIFICATION_TARGET_DAILY_LIMIT", defaultVerificationTargetDailyLimit)
+}
+
 type VerificationChallenge struct {
-	ID          string
-	EmailDigest string
-	CodeMAC     string
+	ID           string
+	EmailDigest  string
+	TargetDigest string
+	CodeMAC      string
 }
 
 type SendReservation struct {
@@ -40,7 +76,7 @@ type AttemptReservation struct {
 
 type VerificationStore interface {
 	BeginSend(ctx context.Context, userID string, challenge VerificationChallenge) (SendReservation, error)
-	RollbackSend(ctx context.Context, userID string, challengeID string) error
+	RollbackSend(ctx context.Context, userID string, challengeID string, targetDigest string) error
 	ReserveAttempt(ctx context.Context, userID string) (AttemptReservation, error)
 	DeleteChallenge(ctx context.Context, userID string, challengeID string) error
 }
@@ -57,7 +93,14 @@ func (s *RedisVerificationStore) BeginSend(ctx context.Context, userID string, c
 	raw, err := s.client.Eval(
 		ctx,
 		beginSendScript,
-		[]string{challengeKey(userID), cooldownKey(userID), hourlySendsKey(userID)},
+		[]string{
+			challengeKey(userID),
+			cooldownKey(userID),
+			hourlySendsKey(userID),
+			dailySendsKey(userID),
+			targetCooldownKey(challenge.TargetDigest),
+			targetDailySendsKey(challenge.TargetDigest),
+		},
 		challenge.ID,
 		challenge.EmailDigest,
 		challenge.CodeMAC,
@@ -65,6 +108,10 @@ func (s *RedisVerificationStore) BeginSend(ctx context.Context, userID string, c
 		durationMilliseconds(verificationCodeTTL),
 		durationMilliseconds(verificationHourlyWindow),
 		maxVerificationSendsPerHour,
+		durationMilliseconds(verificationDailyWindow),
+		resolveVerificationUserDailyLimit(),
+		durationMilliseconds(resolveVerificationTargetCooldown()),
+		resolveVerificationTargetDailyLimit(),
 	).Result()
 	if err != nil {
 		return SendReservation{}, err
@@ -88,11 +135,18 @@ func (s *RedisVerificationStore) BeginSend(ctx context.Context, userID string, c
 	}, nil
 }
 
-func (s *RedisVerificationStore) RollbackSend(ctx context.Context, userID string, challengeID string) error {
+func (s *RedisVerificationStore) RollbackSend(ctx context.Context, userID string, challengeID string, targetDigest string) error {
 	_, err := s.client.Eval(
 		ctx,
 		rollbackSendScript,
-		[]string{challengeKey(userID), cooldownKey(userID), hourlySendsKey(userID)},
+		[]string{
+			challengeKey(userID),
+			cooldownKey(userID),
+			hourlySendsKey(userID),
+			dailySendsKey(userID),
+			targetCooldownKey(targetDigest),
+			targetDailySendsKey(targetDigest),
+		},
 		challengeID,
 	).Result()
 	return err
@@ -150,6 +204,18 @@ func hourlySendsKey(userID string) string {
 	return verificationKeyPrefix + "sends:" + userID
 }
 
+func dailySendsKey(userID string) string {
+	return verificationKeyPrefix + "daily:" + userID
+}
+
+func targetCooldownKey(targetDigest string) string {
+	return verificationKeyPrefix + "target-cooldown:" + targetDigest
+}
+
+func targetDailySendsKey(targetDigest string) string {
+	return verificationKeyPrefix + "target-daily:" + targetDigest
+}
+
 func durationMilliseconds(duration time.Duration) int64 {
 	return duration.Milliseconds()
 }
@@ -177,19 +243,39 @@ if redis.call('EXISTS', KEYS[1]) == 1 then
 end
 
 if cooldownTTL > 0 then
-  local retryAfter = math.ceil(cooldownTTL / 1000)
-  return {0, 'cooldown', retryAfter, pending}
+  return {0, 'cooldown', math.ceil(cooldownTTL / 1000), pending}
 end
 
-local count = tonumber(redis.call('GET', KEYS[3]) or '0')
-local limit = tonumber(ARGV[7])
-if count >= limit then
-  local hourlyTTL = redis.call('PTTL', KEYS[3])
+local hourlyCount = tonumber(redis.call('GET', KEYS[3]) or '0')
+local hourlyLimit = tonumber(ARGV[7])
+if hourlyCount >= hourlyLimit then
+  local ttl = redis.call('PTTL', KEYS[3])
   local retryAfter = math.ceil(tonumber(ARGV[6]) / 1000)
-  if hourlyTTL > 0 then
-    retryAfter = math.ceil(hourlyTTL / 1000)
-  end
+  if ttl > 0 then retryAfter = math.ceil(ttl / 1000) end
   return {0, 'limit', retryAfter, pending}
+end
+
+local dailyLimit = tonumber(ARGV[9])
+local dailyCount = tonumber(redis.call('GET', KEYS[4]) or '0')
+if dailyCount >= dailyLimit then
+  local ttl = redis.call('PTTL', KEYS[4])
+  local retryAfter = math.ceil(tonumber(ARGV[8]) / 1000)
+  if ttl > 0 then retryAfter = math.ceil(ttl / 1000) end
+  return {0, 'daily_limit', retryAfter, pending}
+end
+
+local targetCooldownTTL = redis.call('PTTL', KEYS[5])
+if targetCooldownTTL > 0 then
+  return {0, 'target_cooldown', math.ceil(targetCooldownTTL / 1000), pending}
+end
+
+local targetDailyLimit = tonumber(ARGV[11])
+local targetDailyCount = tonumber(redis.call('GET', KEYS[6]) or '0')
+if targetDailyCount >= targetDailyLimit then
+  local ttl = redis.call('PTTL', KEYS[6])
+  local retryAfter = math.ceil(tonumber(ARGV[8]) / 1000)
+  if ttl > 0 then retryAfter = math.ceil(ttl / 1000) end
+  return {0, 'target_daily_limit', retryAfter, pending}
 end
 
 redis.call('DEL', KEYS[1])
@@ -201,10 +287,14 @@ redis.call('HSET', KEYS[1],
 redis.call('PEXPIRE', KEYS[1], ARGV[5])
 redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[4])
 
-local newCount = redis.call('INCR', KEYS[3])
-if newCount == 1 then
-  redis.call('PEXPIRE', KEYS[3], ARGV[6])
-end
+local newHourly = redis.call('INCR', KEYS[3])
+if newHourly == 1 then redis.call('PEXPIRE', KEYS[3], ARGV[6]) end
+local newDaily = redis.call('INCR', KEYS[4])
+if newDaily == 1 then redis.call('PEXPIRE', KEYS[4], ARGV[8]) end
+
+redis.call('SET', KEYS[5], ARGV[1], 'PX', ARGV[10])
+local newTargetDaily = redis.call('INCR', KEYS[6])
+if newTargetDaily == 1 then redis.call('PEXPIRE', KEYS[6], ARGV[8]) end
 
 return {1, 'ok', math.ceil(tonumber(ARGV[4]) / 1000), 1}
 `
@@ -219,12 +309,21 @@ if redis.call('HGET', KEYS[1], 'challenge_id') == ARGV[1] then
 end
 redis.call('DEL', KEYS[2])
 
-local count = tonumber(redis.call('GET', KEYS[3]) or '0')
-if count > 0 then
-  count = redis.call('DECR', KEYS[3])
+local function decrementCounter(key)
+  local count = tonumber(redis.call('GET', key) or '0')
+  if count > 0 then
+    count = redis.call('DECR', key)
+  end
+  if count <= 0 then
+    redis.call('DEL', key)
+  end
 end
-if count <= 0 then
-  redis.call('DEL', KEYS[3])
+
+decrementCounter(KEYS[3])
+decrementCounter(KEYS[4])
+decrementCounter(KEYS[6])
+if redis.call('GET', KEYS[5]) == ARGV[1] then
+  redis.call('DEL', KEYS[5])
 end
 
 return 1

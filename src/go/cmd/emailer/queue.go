@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/fabrizio2210/cover_letter/src/go/internal/emailqueue"
 	"github.com/go-redis/redis/v8"
 )
 
@@ -40,7 +41,7 @@ type Queue struct {
 
 func NewRedisQueue(client *redis.Client, queueName string, logger *slog.Logger) *Queue {
 	return &Queue{
-		backend:    &redisQueueBackend{client: client},
+		backend:    &redisQueueBackend{client: client, maxDepth: emailqueue.ResolveMaxQueueDepth()},
 		source:     queueName,
 		processing: queueName + ":processing",
 		staleAfter: 2 * time.Minute,
@@ -69,6 +70,11 @@ func (q *Queue) Claim(ctx context.Context) (Claim, bool, error) {
 
 func (q *Queue) Ack(ctx context.Context, claim Claim) error {
 	return q.backend.Ack(ctx, q.processing, claim.Wrapper)
+}
+
+// RequeueClaim returns a claimed message to the tail of the main queue without delivery.
+func (q *Queue) RequeueClaim(ctx context.Context, claim Claim) error {
+	return q.backend.Requeue(ctx, q.source, q.processing, claim.Wrapper, string(claim.Payload))
 }
 
 // RequeueOrphans returns processing entries to the tail of the main queue.
@@ -115,7 +121,8 @@ func decodeProcessingEntry(entry string) (string, time.Time, error) {
 }
 
 type redisQueueBackend struct {
-	client *redis.Client
+	client   *redis.Client
+	maxDepth int
 }
 
 // claimScript pops the oldest envelope from the left (producers RPUSH to the
@@ -168,11 +175,29 @@ func (b *redisQueueBackend) Ack(ctx context.Context, processing, wrapper string)
 	return b.client.LRem(ctx, processing, 1, wrapper).Err()
 }
 
+const requeueScript = `
+local depth = tonumber(redis.call('LLEN', KEYS[1]) or '0')
+if depth >= tonumber(ARGV[3]) then
+  return 0
+end
+redis.call('RPUSH', KEYS[1], ARGV[1])
+redis.call('LREM', KEYS[2], 1, ARGV[2])
+return 1
+`
+
 func (b *redisQueueBackend) Requeue(ctx context.Context, source, processing, wrapper, payload string) error {
-	if err := b.client.RPush(ctx, source, payload).Err(); err != nil {
+	maxDepth := b.maxDepth
+	if maxDepth <= 0 {
+		maxDepth = emailqueue.DefaultMaxQueueDepth
+	}
+	raw, err := b.client.Eval(ctx, requeueScript, []string{source, processing}, payload, wrapper, maxDepth).Result()
+	if err != nil {
 		return err
 	}
-	return b.client.LRem(ctx, processing, 1, wrapper).Err()
+	if added, ok := raw.(int64); !ok || added != 1 {
+		return emailqueue.ErrQueueFull
+	}
+	return nil
 }
 
 func (b *redisQueueBackend) Processing(ctx context.Context, processing string) ([]string, error) {

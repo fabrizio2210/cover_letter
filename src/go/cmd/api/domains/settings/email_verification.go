@@ -95,9 +95,10 @@ func (h *EmailVerificationHandlers) SendCode(c *gin.Context) {
 
 	emailDigest := h.emailDigest(userID, existing.GetEmail())
 	challenge := VerificationChallenge{
-		ID:          challengeID,
-		EmailDigest: emailDigest,
-		CodeMAC:     h.codeMAC(userID, challengeID, emailDigest, code),
+		ID:           challengeID,
+		EmailDigest:  emailDigest,
+		TargetDigest: h.emailTargetDigest(existing.GetEmail()),
+		CodeMAC:      h.codeMAC(userID, challengeID, emailDigest, code),
 	}
 
 	reservation, err := h.store.BeginSend(c.Request.Context(), userID, challenge)
@@ -108,7 +109,7 @@ func (h *EmailVerificationHandlers) SendCode(c *gin.Context) {
 	if !reservation.Allowed {
 		retryAfter := durationSeconds(reservation.RetryAfter)
 		message := "Please wait before requesting another code"
-		if reservation.Reason == sendLimitHourly {
+		if reservation.Reason != sendLimitCooldown {
 			message = "Too many verification emails requested. Try again later"
 		}
 		c.JSON(http.StatusTooManyRequests, gin.H{
@@ -121,7 +122,7 @@ func (h *EmailVerificationHandlers) SendCode(c *gin.Context) {
 
 	envelope := buildVerificationEmail(challengeID, existing.GetEmail(), code)
 	if err := h.queue.Enqueue(c.Request.Context(), envelope); err != nil {
-		_ = h.store.RollbackSend(context.Background(), userID, challengeID)
+		_ = h.store.RollbackSend(context.Background(), userID, challengeID, challenge.TargetDigest)
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Failed to queue verification email"})
 		return
 	}
@@ -252,6 +253,10 @@ func (h *EmailVerificationHandlers) VerifyCode(c *gin.Context) {
 
 func (h *EmailVerificationHandlers) emailDigest(userID string, email string) string {
 	return h.keyedDigest("email", userID, email)
+}
+
+func (h *EmailVerificationHandlers) emailTargetDigest(email string) string {
+	return h.keyedDigest("email-target", email)
 }
 
 func (h *EmailVerificationHandlers) codeMAC(userID string, challengeID string, emailDigest string, code string) string {

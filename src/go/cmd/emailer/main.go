@@ -41,7 +41,8 @@ func main() {
 	})
 	queue := NewRedisQueue(client, cfg.QueueName, logger)
 	sender := NewSMTPSender(cfg)
-	worker := NewWorker(cfg, queue, sender, logger)
+	budget := NewRedisEmailBudget(client, cfg)
+	worker := NewWorker(cfg, queue, sender, logger, budget)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

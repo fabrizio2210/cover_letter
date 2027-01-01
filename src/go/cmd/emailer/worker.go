@@ -25,6 +25,7 @@ type Worker struct {
 	queue         *Queue
 	sender        MailSender
 	log           *slog.Logger
+	budget        EmailBudgetGuard
 	pollInterval  time.Duration
 	sweepInterval time.Duration
 	maxAttempts   int
@@ -32,18 +33,37 @@ type Worker struct {
 	sleep         func(ctx context.Context, d time.Duration) error
 }
 
-func NewWorker(cfg Config, queue *Queue, sender MailSender, logger *slog.Logger) *Worker {
+func NewWorker(cfg Config, queue *Queue, sender MailSender, logger *slog.Logger, budget ...EmailBudgetGuard) *Worker {
+	var guard EmailBudgetGuard
+	if len(budget) > 0 {
+		guard = budget[0]
+	}
 	return &Worker{
 		cfg:           cfg,
 		queue:         queue,
 		sender:        sender,
 		log:           logger,
+		budget:        guard,
 		pollInterval:  defaultPollInterval,
 		sweepInterval: defaultSweepInterval,
 		maxAttempts:   3,
 		retryBackoff:  append([]time.Duration(nil), retryBackoff...),
 		sleep:         sleepContext,
 	}
+}
+
+func budgetBackoff(decision EmailBudgetDecision) time.Duration {
+	delay := decision.RetryAfter
+	if delay <= 0 {
+		delay = time.Second
+	}
+	if delay > 30*time.Second {
+		delay = 30 * time.Second
+	}
+	if delay < time.Second {
+		delay = time.Second
+	}
+	return delay
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {
@@ -76,6 +96,26 @@ func (w *Worker) Run(ctx context.Context) error {
 	for {
 		if ctx.Err() != nil {
 			return nil
+		}
+		if w.budget != nil {
+			decision, budgetErr := w.budget.Check(ctx)
+			if budgetErr != nil {
+				w.log.Warn("failed to check email send budget; pausing", "error", budgetErr.Error())
+				if sleepErr := w.sleep(ctx, w.pollInterval); sleepErr != nil {
+					return nil
+				}
+				continue
+			}
+			if !decision.Allowed {
+				w.log.Warn("email send budget exhausted; pausing",
+					"reason", decision.Reason,
+					"retry_after", decision.RetryAfter.String(),
+				)
+				if sleepErr := w.sleep(ctx, budgetBackoff(decision)); sleepErr != nil {
+					return nil
+				}
+				continue
+			}
 		}
 		claim, ok, err := w.queue.Claim(ctx)
 		if err != nil {
@@ -131,6 +171,30 @@ func (w *Worker) process(shutdownCtx context.Context, claim Claim) {
 	}
 
 	for attempt := 1; attempt <= w.maxAttempts; attempt++ {
+		if w.budget != nil {
+			decision, budgetErr := w.budget.Reserve(context.Background())
+			if budgetErr != nil || !decision.Allowed {
+				reason := decision.Reason
+				if budgetErr != nil {
+					reason = budgetErr.Error()
+				}
+				w.log.Warn("email send budget unavailable; requeueing message",
+					"id", env.ID,
+					"type", env.Type,
+					"recipient", maskRecipient(env.To),
+					"reason", reason,
+				)
+				if requeueErr := w.queue.RequeueClaim(context.Background(), claim); requeueErr != nil {
+					w.log.Warn("failed to requeue message after send budget denial",
+						"id", env.ID,
+						"type", env.Type,
+						"recipient", maskRecipient(env.To),
+						"error", requeueErr.Error(),
+					)
+				}
+				return
+			}
+		}
 		// The delivery attempt is not cancelled by shutdown; it is bounded by the
 		// configured per-message SMTP deadline inside the sender.
 		attemptStarted := time.Now()

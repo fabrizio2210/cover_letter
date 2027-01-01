@@ -39,6 +39,7 @@ The alerter exposes `/metrics`, `/healthz`, and `/readyz` (Mongo/Redis) on `METR
 | `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Standalone Redis |
 | `REDIS_SENTINELS` / `REDIS_MASTER_NAME` | none | Sentinel failover mode when sentinels are set; master required |
 | `EMAILS_TO_SEND_QUEUE` | `emails_to_send` | Digest producer queue |
+| `EMAIL_QUEUE_MAX_DEPTH` | `500` | Shared email queue admission cap; digest enqueue failure leaves alert state unchanged for retry |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | Retirement-check producer queue |
 | `APP_BASE_URL` | required | Absolute http(s) base URL for filtered Job Discovery links |
 | `ALERT_POLL_INTERVAL` | `5m` | Positive Go duration |
