@@ -1006,8 +1006,11 @@ describe('JobDiscoveryComponent external-user UX', () => {
     fixture.detectChanges();
 
     expect(component.selectedJobId).toBe('job-42');
+    expect(component.detailsOpen).toBeTrue();
     const detailsTitle = fixture.nativeElement.querySelector('.details-title') as HTMLElement | null;
     expect(detailsTitle?.textContent).toContain('Deep Linked Role');
+    const detailsPanel = fixture.nativeElement.querySelector('.company-details') as HTMLElement | null;
+    expect(detailsPanel?.classList.contains('is-open')).toBeTrue();
   });
 
   it('renders active plain-English search status for the selected profile', () => {
@@ -1033,6 +1036,118 @@ describe('JobDiscoveryComponent external-user UX', () => {
     expect(text).toContain('Finding jobs… AI scoring runs automatically');
     expect(text).toContain('Finding Jobs…');
     expect(text).not.toContain('crawler_4dayweek');
+  });
+
+  it('opens and closes the compact filter sheet and counts active filters', () => {
+    createFixture();
+    fixture.detectChanges();
+
+    component.scoreThreshold = 3;
+    component.remoteOnly = true;
+    fixture.detectChanges();
+
+    expect(component.activeFilterCount).toBe(2);
+    const mobileFiltersButton = fixture.nativeElement.querySelector('.mobile-filters-btn') as HTMLButtonElement | null;
+    expect(mobileFiltersButton).not.toBeNull();
+
+    component.openFilters();
+    fixture.detectChanges();
+
+    expect(component.filtersOpen).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.insights-panel')?.classList.contains('is-open')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.filter-count-badge')?.textContent).toContain('2');
+
+    component.onEscapeKey();
+    fixture.detectChanges();
+
+    expect(component.filtersOpen).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.insights-panel')?.classList.contains('is-open')).toBeFalse();
+  });
+
+  it('opens the job details sheet on selection and closes it explicitly', () => {
+    createFixture();
+    fixture.detectChanges();
+    const job = {
+      id: 'job-sheet-1',
+      title: 'Platform Engineer',
+      description: 'Build platform services',
+      location: 'Remote',
+      platform: 'ashby',
+    } as ScoredJobDescription;
+    component.jobs = [job];
+    component.selectedJobId = job.id;
+    fixture.detectChanges();
+
+    component.selectJob(job);
+    fixture.detectChanges();
+
+    expect(component.detailsOpen).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.company-details')?.classList.contains('is-open')).toBeTrue();
+
+    component.closeDetails();
+    fixture.detectChanges();
+
+    expect(component.detailsOpen).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.company-details')?.classList.contains('is-open')).toBeFalse();
+  });
+
+  it('closes the details sheet when the selected job is hidden', () => {
+    createFixture();
+    fixture.detectChanges();
+    const firstJob = {
+      id: 'job-sheet-1',
+      title: 'Platform Engineer',
+      description: 'Build platform services',
+      location: 'Remote',
+      platform: 'ashby',
+    } as ScoredJobDescription;
+    const secondJob = {
+      id: 'job-sheet-2',
+      title: 'Backend Engineer',
+      description: 'Build backend services',
+      location: 'Remote',
+      platform: 'greenhouse',
+    } as ScoredJobDescription;
+    component.jobs = [firstJob, secondJob];
+    component.selectedJobId = firstJob.id;
+    fixture.detectChanges();
+    component.selectJob(firstJob);
+    fixture.detectChanges();
+
+    component.markAsNotInterested(firstJob);
+    fixture.detectChanges();
+
+    expect(component.detailsOpen).toBeFalse();
+    expect(component.selectedJobId).toBe(secondJob.id);
+  });
+
+  it('resets compact filters through route query parameters', () => {
+    createFixture();
+    fixture.detectChanges();
+
+    component.scoreThreshold = 4;
+    component.minPreferencesMet = 2;
+    component.remoteOnly = true;
+    component.hideClosed = true;
+    component.selectedCompanyId = 'company-1';
+    component.resetFilters();
+
+    expect(routerStub.navigate).toHaveBeenCalledWith(
+      [],
+      jasmine.objectContaining({
+        queryParams: jasmine.objectContaining({
+          page: 1,
+          score_threshold: null,
+          min_preferences_met: null,
+          remote_only: null,
+          hide_closed: null,
+          companyId: null,
+          companyName: null,
+        }),
+        queryParamsHandling: 'merge',
+      }),
+    );
+    expect(component.activeFilterCount).toBe(0);
   });
 });
 

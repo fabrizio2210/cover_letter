@@ -1,0 +1,353 @@
+@media (max-width: 1199px) {
+  .mobile-discovery-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 1rem;
+    background: linear-gradient(120deg, #f4f7ff 0%, #edf2ff 100%);
+    border: 1px solid #d8e3ff;
+  }
+
+  .mobile-status-summary {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobile-profile-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .mobile-profile-name {
+    font-weight: 700;
+    color: #1f3355;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-status-hint {
+    margin: 0.25rem 0 0;
+    color: #53698d;
+    font-size: 0.78rem;
+  }
+
+  .mobile-progress {
+    margin-top: 0.4rem;
+  }
+
+  .mobile-progress .crawl-progress-row {
+    margin-top: 0;
+  }
+
+  .mobile-filters-btn {
+    flex-shrink: 0;
+    padding: 0.55rem 0.7rem;
+  }
+
+  .mobile-filters-btn .material-symbols-outlined {
+    font-size: 1.05rem;
+  }
+
+  .filter-count-badge {
+    display: inline-flex;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #2f63da;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0 0.25rem;
+  }
+
+  .sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    background: rgba(20, 34, 58, 0.45);
+  }
+
+  .insights-panel {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1101;
+    padding: 0 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  }
+
+  .insights-panel.is-open {
+    display: block;
+  }
+
+  .insights-panel .settings-card {
+    max-width: 640px;
+    margin: 0 auto;
+    max-height: 88dvh;
+    overflow-y: auto;
+    border-radius: 1rem 1rem 0 0;
+    box-shadow: 0 -18px 48px rgba(15, 23, 42, 0.22);
+  }
+
+  .settings-card .sheet-close-btn,
+  .company-details .sheet-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    border: 1px solid #d4def1;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #37527e;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .settings-card .sheet-subtitle {
+    display: block;
+    margin: 0.2rem 0 0;
+    color: #6b7f9e;
+    font-size: 0.78rem;
+  }
+
+  .settings-card .sheet-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e1e9f8;
+  }
+
+  .settings-card .sheet-footer button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .company-details {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1101;
+    width: min(520px, 100%);
+    max-height: 100dvh;
+    overflow-y: auto;
+    border-radius: 0;
+    padding: 1rem;
+    background: #f7faff;
+    box-shadow: -16px 0 40px rgba(17, 34, 68, 0.18);
+    gap: 0.8rem;
+  }
+
+  .company-details.is-open {
+    display: flex;
+  }
+
+  .company-details-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    position: sticky;
+    top: -1rem;
+    z-index: 2;
+    margin: -0.25rem 0 -0.25rem;
+    padding: 0.5rem 0 0.65rem;
+    background: #f7faff;
+    border-bottom: 1px solid #e1e9f8;
+  }
+
+  .sheet-eyebrow {
+    display: inline-block;
+    color: #53698d;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .company-details .selected-opportunity-section {
+    order: 1;
+  }
+
+  .company-details .company-details-header {
+    order: 2;
+  }
+
+  .company-details .company-info-section {
+    order: 3;
+  }
+
+  .company-details .details-description {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .job-card .preference-scores,
+  .job-card .job-actions {
+    display: none;
+  }
+
+  .job-card-cta {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.15rem;
+    margin-top: 0.65rem;
+    color: #2f63da;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .job-card-cta .material-symbols-outlined {
+    font-size: 1.1rem;
+  }
+
+  .details-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e8eefb;
+  }
+
+  .details-actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 767px) {
+  .job-discovery-page {
+    gap: 0.75rem;
+  }
+
+  .discovery-header {
+    padding: 0.75rem;
+    gap: 0.65rem;
+    align-items: stretch;
+  }
+
+  .search-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .search-wrap input {
+    min-width: 0;
+    font-size: 0.85rem;
+  }
+
+  .header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .header-actions > app-job-discovery-alerts {
+    grid-column: 1 / -1;
+    display: block;
+    min-width: 0;
+  }
+
+  .header-actions button {
+    justify-content: center;
+    min-width: 0;
+    padding: 0.55rem 0.5rem;
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+
+  .header-actions .material-symbols-outlined {
+    font-size: 1.05rem;
+    flex-shrink: 0;
+  }
+
+  .job-card {
+    padding: 0.85rem;
+    border-radius: 0.85rem;
+  }
+
+  .job-card:hover {
+    transform: none;
+  }
+
+  .job-card-top {
+    gap: 0.6rem;
+  }
+
+  .company-avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.65rem;
+  }
+
+  .job-title-block h3 {
+    font-size: 0.98rem;
+  }
+
+  .job-meta {
+    margin-top: 0.6rem;
+    gap: 0.45rem 0.65rem;
+    font-size: 0.75rem;
+  }
+
+  .mobile-discovery-bar {
+    padding: 0.65rem;
+    gap: 0.55rem;
+  }
+
+  .mobile-filters-btn {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  .settings-card,
+  .company-details {
+    padding: 0.85rem;
+  }
+
+  .pagination-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .pagination-controls .page-number-btn,
+  .pagination-controls .first-page-btn,
+  .pagination-controls .last-page-btn {
+    display: none;
+  }
+
+  .pagination-controls .ghost-btn {
+    justify-content: center;
+  }
+
+  .pagination-controls .page-size-control {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .pagination-controls .page-size-control select {
+    min-width: 5rem;
+  }
+}
+

@@ -1,4 +1,4 @@
-import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -30,7 +30,7 @@ interface ActiveProgressSnapshot {
   standalone: true,
   imports: [CommonModule, FormsModule, JobDiscoveryAlertsComponent],
   templateUrl: './job-discovery.component.html',
-  styleUrls: ['./job-discovery.component.css']
+  styleUrls: ['./job-discovery.component.css', './job-discovery.component.mobile.css']
 })
 export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecked {
   private api = inject(ApiService);
@@ -38,6 +38,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   private identityContext = inject(IdentityContextService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   rawJobs: ScoredJobDescription[] = [];
   jobScores: JobPreferenceScore[] = [];
@@ -60,6 +61,10 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   selectedIdentityId = '';
   private routeIdentityId = '';
   private routeJobId = '';
+  private lastRouteJobId = '';
+  filtersOpen = false;
+  detailsOpen = false;
+  private lockedScroller: HTMLElement | null = null;
   selectedCompanyId = '';
   selectedCompanyName = '';
   searchQuery = '';
@@ -115,10 +120,18 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       this.selectedIdentityId = this.routeIdentityId || sharedIdentityId;
 
       const jobId = (params.get('jobId') || '').trim();
+      const jobIdChanged = jobId !== this.lastRouteJobId;
       this.routeJobId = jobId;
+      this.lastRouteJobId = jobId;
       if (jobId) {
         this.selectedJobId = jobId;
+        if (jobIdChanged) {
+          this.detailsOpen = true;
+        }
+      } else if (jobIdChanged) {
+        this.detailsOpen = false;
       }
+      this.updateBackgroundScrollLock();
 
       if (this.routeIdentityId && this.routeIdentityId !== sharedIdentityId) {
         this.identityContext.setSelectedIdentityId(this.routeIdentityId);
@@ -147,6 +160,81 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.scoringStreamSubscription?.unsubscribe();
     this.jobUpdateStreamSubscription?.unsubscribe();
     this.searchDebounceSubscription?.unsubscribe();
+    this.releaseBackgroundScrollLock();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.detailsOpen) {
+      this.closeDetails();
+      return;
+    }
+    if (this.filtersOpen) {
+      this.closeFilters();
+    }
+  }
+
+  @HostListener('window:resize')
+  onViewportResize(): void {
+    if (!this.isCompactViewport()) {
+      this.filtersOpen = false;
+      this.detailsOpen = false;
+    }
+    this.updateBackgroundScrollLock();
+  }
+
+  get activeFilterCount(): number {
+    let count = 0;
+    if (this.scoreThreshold > 0) {
+      count += 1;
+    }
+    if (this.minPreferencesMet > 0) {
+      count += 1;
+    }
+    if (this.remoteOnly) {
+      count += 1;
+    }
+    if (this.hideClosed) {
+      count += 1;
+    }
+    if (this.selectedCompanyId) {
+      count += 1;
+    }
+    return count;
+  }
+
+  openFilters(): void {
+    this.filtersOpen = true;
+    this.updateBackgroundScrollLock();
+  }
+
+  closeFilters(): void {
+    this.filtersOpen = false;
+    this.updateBackgroundScrollLock();
+  }
+
+  resetFilters(): void {
+    this.scoreThreshold = 0;
+    this.minPreferencesMet = 0;
+    this.remoteOnly = false;
+    this.hideClosed = false;
+    this.selectedCompanyId = '';
+    this.selectedCompanyName = '';
+    this.closeDetails();
+    this.updateRouteQuery({
+      page: 1,
+      score_threshold: null,
+      min_preferences_met: null,
+      remote_only: null,
+      hide_closed: null,
+      companyId: null,
+      companyName: null,
+    });
+  }
+
+  closeDetails(): void {
+    this.detailsOpen = false;
+    this.updateBackgroundScrollLock();
   }
 
   loadData(): void {
@@ -314,6 +402,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.selectedIdentityId = filter.identity_id;
     this.identityContext.setSelectedIdentityId(filter.identity_id);
     this.checkedJobIds.clear();
+    this.closeDetails();
     this.updateRouteQuery({
       identityId: filter.identity_id || null,
       companyId: filter.company_id || null,
@@ -586,6 +675,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
   }
 
   markAsNotInterested(job: ScoredJobDescription): void {
+    const wasSelected = this.selectedJob?.id === job.id;
     this.hiddenJobIds.add(job.id);
 
     if (this.selectedJobId === job.id) {
@@ -593,11 +683,24 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       this.selectedJobId = replacement?.id || '';
     }
 
+    if (wasSelected) {
+      this.closeDetails();
+    }
+
     this.feedbackService.showFeedback(`Hidden ${job.title} from this view.`);
   }
 
   selectJob(job: ScoredJobDescription): void {
     this.selectedJobId = job.id;
+    this.filtersOpen = false;
+    this.detailsOpen = true;
+    this.updateBackgroundScrollLock();
+    if (this.isCompactViewport()) {
+      requestAnimationFrame(() => {
+        this.companyDetailsPanel?.nativeElement.scrollTo({ top: 0, behavior: 'auto' });
+      });
+      return;
+    }
     this.focusSelectedOpportunity();
   }
 
@@ -712,6 +815,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
   setScorePreset(value: number): void {
     this.scoreThreshold = value;
+    this.closeDetails();
     this.updateRouteQuery({ page: 1, score_threshold: this.scoreThreshold || null });
   }
 
@@ -721,6 +825,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       return;
     }
     this.scoreThreshold = Math.max(0, Math.min(5, parsed));
+    this.closeDetails();
     this.updateRouteQuery({ page: 1, score_threshold: this.scoreThreshold || null });
   }
 
@@ -733,6 +838,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.minPreferencesMet = max > 0
       ? Math.max(0, Math.min(max, Math.floor(parsed)))
       : Math.max(0, Math.floor(parsed));
+    this.closeDetails();
     this.updateRouteQuery({
       page: 1,
       min_preferences_met: this.minPreferencesMet > 0 ? this.minPreferencesMet : null,
@@ -745,16 +851,19 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
 
   onRemoteOnlyChange(enabled: boolean): void {
     this.remoteOnly = !!enabled;
+    this.closeDetails();
     this.updateRouteQuery({ page: 1, remote_only: this.remoteOnly ? 'true' : null });
   }
 
   onHideClosedChange(enabled: boolean): void {
     this.hideClosed = !!enabled;
+    this.closeDetails();
     this.updateRouteQuery({ page: 1, hide_closed: this.hideClosed ? 'true' : null });
   }
 
   onSearchQueryChange(value: string): void {
     this.searchQuery = value;
+    this.closeDetails();
     this.searchQueryInput$.next(value.trim());
   }
 
@@ -765,6 +874,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     }
 
     this.pageSize = parsed;
+    this.closeDetails();
     this.updateRouteQuery({ page: 1, page_size: String(parsed) });
   }
 
@@ -781,10 +891,12 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
       return;
     }
 
+    this.closeDetails();
     this.updateRouteQuery({ page: targetPage });
   }
 
   clearCompanyFilter(): void {
+    this.closeDetails();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
@@ -801,6 +913,7 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
     this.identityContext.setSelectedIdentityId(normalizedIdentityId);
     this.checkedJobIds.clear();
     this.minPreferencesMet = 0;
+    this.closeDetails();
     this.updateRouteQuery({
       identityId: normalizedIdentityId || null,
       min_preferences_met: null,
@@ -879,6 +992,39 @@ export class JobDiscoveryComponent implements OnInit, OnDestroy, AfterViewChecke
         behavior: 'smooth'
       });
     });
+  }
+
+  private isCompactViewport(): boolean {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(max-width: 1199px)').matches;
+  }
+
+  private updateBackgroundScrollLock(): void {
+    const shouldLock = this.isCompactViewport() && (this.filtersOpen || this.detailsOpen);
+    if (!shouldLock) {
+      this.releaseBackgroundScrollLock();
+      return;
+    }
+    if (this.lockedScroller) {
+      return;
+    }
+    const hostElement = this.host.nativeElement as HTMLElement;
+    const scroller = hostElement.closest('.page-content') as HTMLElement | null;
+    if (!scroller) {
+      return;
+    }
+    this.lockedScroller = scroller;
+    scroller.style.overflow = 'hidden';
+  }
+
+  private releaseBackgroundScrollLock(): void {
+    if (!this.lockedScroller) {
+      return;
+    }
+    this.lockedScroller.style.overflow = '';
+    this.lockedScroller = null;
   }
 
   private getJobCompanyId(job: ScoredJobDescription): string {

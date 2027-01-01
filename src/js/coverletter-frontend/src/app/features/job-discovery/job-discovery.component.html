@@ -1,7 +1,49 @@
-<section class="job-discovery-page">
-  <aside class="insights-panel" *ngIf="!loading">
+<section class="job-discovery-page" [class.has-open-sheet]="filtersOpen || detailsOpen">
+  <div class="mobile-discovery-bar" *ngIf="!loading">
+    <div class="mobile-status-summary">
+      <div class="mobile-profile-row">
+        <span class="mobile-profile-name">{{ activeIdentityName }}</span>
+        <span class="search-status-badge">{{ searchStatusLabel }}</span>
+      </div>
+      <p class="mobile-status-hint" *ngIf="identities.length === 0">Create a Job Profile to start searching for jobs.</p>
+      <div class="mobile-progress" *ngIf="selectedIdentityHasActiveProgress && selectedIdentityActiveProgress as progress">
+        <div class="crawl-progress-row">
+          <span>{{ progress.source === 'crawl' ? 'Finding jobs' : 'AI scoring' }}</span>
+          <span>{{ progress.percent }}%</span>
+        </div>
+        <div class="crawl-progress-track">
+          <div class="crawl-progress-fill" [style.width.%]="progress.percent"></div>
+        </div>
+      </div>
+    </div>
+    <button
+      type="button"
+      class="ghost-btn mobile-filters-btn"
+      aria-label="Open discovery filters"
+      (click)="openFilters()"
+    >
+      <span class="material-symbols-outlined">tune</span>
+      <span>Filters</span>
+      <span class="filter-count-badge" *ngIf="activeFilterCount > 0">{{ activeFilterCount }}</span>
+    </button>
+  </div>
+
+  <div class="sheet-backdrop filters-backdrop" *ngIf="filtersOpen" (click)="closeFilters()"></div>
+
+  <aside class="insights-panel" [class.is-open]="filtersOpen" *ngIf="!loading">
     <section class="settings-card">
-      <h4>Discovery Settings</h4>
+      <div class="settings-card-header">
+        <div>
+          <h4>Discovery Settings</h4>
+          <p class="sheet-subtitle">Filters apply immediately</p>
+        </div>
+        <button
+          type="button"
+          class="sheet-close-btn"
+          aria-label="Close discovery filters"
+          (click)="closeFilters()"
+        >×</button>
+      </div>
 
       <label>
         Job Profile
@@ -97,6 +139,11 @@
           </div>
         </ng-container>
       </div>
+
+      <div class="sheet-footer">
+        <button type="button" class="ghost-btn" (click)="resetFilters()">Reset filters</button>
+        <button type="button" class="primary-btn" (click)="closeFilters()">Done</button>
+      </div>
     </section>
   </aside>
 
@@ -182,6 +229,11 @@
           <button type="button" class="ghost-btn" (click)="markAsNotInterested(job); $event.stopPropagation()">Mark as Not Interested</button>
           <button type="button" class="ghost-btn" (click)="rerankSingleJob(job); $event.stopPropagation()">Re-score</button>
         </div>
+
+        <div class="job-card-cta">
+          <span>View details</span>
+          <span class="material-symbols-outlined">chevron_right</span>
+        </div>
       </article>
 
       <div class="empty-state onboarding-empty-state" *ngIf="filteredJobs.length === 0 && identities.length === 0">
@@ -201,8 +253,8 @@
         </div>
 
         <div class="pagination-controls">
-          <button type="button" class="ghost-btn" [disabled]="!hasPrevPage" (click)="goToPage(1)">First</button>
-          <button type="button" class="ghost-btn" [disabled]="!hasPrevPage" (click)="goToPage(page - 1)">Previous</button>
+          <button type="button" class="ghost-btn first-page-btn" [disabled]="!hasPrevPage" (click)="goToPage(1)">First</button>
+          <button type="button" class="ghost-btn prev-page-btn" [disabled]="!hasPrevPage" (click)="goToPage(page - 1)">Previous</button>
 
           <button
             type="button"
@@ -214,8 +266,8 @@
             {{ pageNumber }}
           </button>
 
-          <button type="button" class="ghost-btn" [disabled]="!hasNextPage" (click)="goToPage(page + 1)">Next</button>
-          <button type="button" class="ghost-btn" [disabled]="!hasNextPage" (click)="goToPage(totalPages)">Last</button>
+          <button type="button" class="ghost-btn next-page-btn" [disabled]="!hasNextPage" (click)="goToPage(page + 1)">Next</button>
+          <button type="button" class="ghost-btn last-page-btn" [disabled]="!hasNextPage" (click)="goToPage(totalPages)">Last</button>
 
           <label class="page-size-control">
             <span>Per page</span>
@@ -229,7 +281,17 @@
       </div>
     </div>
 
-    <aside class="company-details" *ngIf="selectedJob as job" #companyDetailsPanel>
+    <aside class="company-details" [class.is-open]="detailsOpen" *ngIf="selectedJob as job" #companyDetailsPanel>
+      <div class="company-details-topbar">
+        <span class="sheet-eyebrow">Job Details</span>
+        <button
+          type="button"
+          class="sheet-close-btn"
+          aria-label="Close job details"
+          (click)="closeDetails()"
+        >×</button>
+      </div>
+
       <div class="company-details-header">
         <div class="company-avatar">{{ selectedCompanyDisplayName.charAt(0).toUpperCase() }}</div>
         <div>
@@ -238,12 +300,12 @@
         </div>
       </div>
 
-      <div class="company-details-section">
+      <div class="company-details-section company-info-section">
         <h4>Company Details</h4>
         <p>{{ selectedCompanyDescription }}</p>
       </div>
 
-      <div class="company-details-section" #selectedOpportunitySection>
+      <div class="company-details-section selected-opportunity-section" #selectedOpportunitySection>
         <h4>Selected Opportunity</h4>
         <p class="details-title">{{ job.title }}</p>
         <p>{{ job.location || 'Location not set' }} • {{ job.platform || 'Unknown platform' }}</p>
@@ -267,10 +329,15 @@
           <p class="details-source-empty">Source URL not available for this job.</p>
         </ng-template>
         <div class="details-description" [innerHTML]="renderJobDescription(job.description)"></div>
+        <div class="details-actions">
+          <button type="button" class="ghost-btn" (click)="markAsNotInterested(job)">Mark as Not Interested</button>
+          <button type="button" class="ghost-btn" (click)="rerankSingleJob(job)">Re-score</button>
+        </div>
       </div>
     </aside>
   </div>
 
+  <div class="sheet-backdrop details-backdrop" *ngIf="detailsOpen" (click)="closeDetails()"></div>
 </section>
 
 <ng-template #loadingState>
