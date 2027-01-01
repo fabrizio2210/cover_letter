@@ -167,6 +167,62 @@ class EnrichmentAtsEnrichmentTerminalFailure(google.protobuf.message.Message):
     def ClearField(self, field_name: typing_extensions.Literal["failed_at",b"failed_at","failure_type",b"failure_type","last_url",b"last_url","message",b"message"]) -> None: ...
 global___EnrichmentAtsEnrichmentTerminalFailure = EnrichmentAtsEnrichmentTerminalFailure
 
+class HeuristicCareersEnrichment(google.protobuf.message.Message):
+    DESCRIPTOR: google.protobuf.descriptor.Descriptor
+    STATUS_FIELD_NUMBER: builtins.int
+    DISCOVERED_CAREERS_URL_FIELD_NUMBER: builtins.int
+    DETECTED_VENDOR_FIELD_NUMBER: builtins.int
+    HAS_JOB_POSTING_JSONLD_FIELD_NUMBER: builtins.int
+    NEEDS_JS_RENDERING_FIELD_NUMBER: builtins.int
+    CONFIDENCE_SCORE_FIELD_NUMBER: builtins.int
+    PAGES_VISITED_FIELD_NUMBER: builtins.int
+    CHECKED_AT_FIELD_NUMBER: builtins.int
+    NEXT_RETRY_AT_FIELD_NUMBER: builtins.int
+    status: typing.Text
+    """@gotags: bson:"status,omitempty" """
+
+    discovered_careers_url: typing.Text
+    """@gotags: bson:"discovered_careers_url,omitempty" """
+
+    detected_vendor: typing.Text
+    """@gotags: bson:"detected_vendor,omitempty" """
+
+    has_job_posting_jsonld: builtins.bool
+    """@gotags: bson:"has_job_posting_jsonld,omitempty" """
+
+    needs_js_rendering: builtins.bool
+    """@gotags: bson:"needs_js_rendering,omitempty" """
+
+    confidence_score: builtins.float
+    """@gotags: bson:"confidence_score,omitempty" """
+
+    pages_visited: builtins.int
+    """@gotags: bson:"pages_visited,omitempty" """
+
+    @property
+    def checked_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"checked_at,omitempty" """
+        pass
+    @property
+    def next_retry_at(self) -> google.protobuf.timestamp_pb2.Timestamp:
+        """@gotags: bson:"next_retry_at,omitempty" """
+        pass
+    def __init__(self,
+        *,
+        status: typing.Text = ...,
+        discovered_careers_url: typing.Text = ...,
+        detected_vendor: typing.Text = ...,
+        has_job_posting_jsonld: builtins.bool = ...,
+        needs_js_rendering: builtins.bool = ...,
+        confidence_score: builtins.float = ...,
+        pages_visited: builtins.int = ...,
+        checked_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        next_retry_at: typing.Optional[google.protobuf.timestamp_pb2.Timestamp] = ...,
+        ) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["checked_at",b"checked_at","next_retry_at",b"next_retry_at"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["checked_at",b"checked_at","confidence_score",b"confidence_score","detected_vendor",b"detected_vendor","discovered_careers_url",b"discovered_careers_url","has_job_posting_jsonld",b"has_job_posting_jsonld","needs_js_rendering",b"needs_js_rendering","next_retry_at",b"next_retry_at","pages_visited",b"pages_visited","status",b"status"]) -> None: ...
+global___HeuristicCareersEnrichment = HeuristicCareersEnrichment
+
 class Company(google.protobuf.message.Message):
     DESCRIPTOR: google.protobuf.descriptor.Descriptor
     class AtsSlugSearchAttemptsEntry(google.protobuf.message.Message):
@@ -193,6 +249,7 @@ class Company(google.protobuf.message.Message):
     ATS_SLUG_FIELD_NUMBER: builtins.int
     ATS_SLUG_SEARCH_ATTEMPTS_FIELD_NUMBER: builtins.int
     ENRICHMENT_ATS_ENRICHMENT_TERMINAL_FAILURE_FIELD_NUMBER: builtins.int
+    HEURISTIC_CAREERS_ENRICHMENT_FIELD_NUMBER: builtins.int
     id: typing.Text
     """@gotags: bson:"_id,omitempty" """
 
@@ -223,6 +280,10 @@ class Company(google.protobuf.message.Message):
     def enrichment_ats_enrichment_terminal_failure(self) -> global___EnrichmentAtsEnrichmentTerminalFailure:
         """@gotags: bson:"enrichment_ats_enrichment_terminal_failure,omitempty" """
         pass
+    @property
+    def heuristic_careers_enrichment(self) -> global___HeuristicCareersEnrichment:
+        """@gotags: bson:"heuristic_careers_enrichment,omitempty" """
+        pass
     def __init__(self,
         *,
         id: typing.Text = ...,
@@ -234,9 +295,10 @@ class Company(google.protobuf.message.Message):
         ats_slug: typing.Text = ...,
         ats_slug_search_attempts: typing.Optional[typing.Mapping[typing.Text, global___CompanySlugSearchAttempt]] = ...,
         enrichment_ats_enrichment_terminal_failure: typing.Optional[global___EnrichmentAtsEnrichmentTerminalFailure] = ...,
+        heuristic_careers_enrichment: typing.Optional[global___HeuristicCareersEnrichment] = ...,
         ) -> None: ...
-    def HasField(self, field_name: typing_extensions.Literal["enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure"]) -> builtins.bool: ...
-    def ClearField(self, field_name: typing_extensions.Literal["ats_provider",b"ats_provider","ats_slug",b"ats_slug","ats_slug_search_attempts",b"ats_slug_search_attempts","canonical_name",b"canonical_name","description",b"description","discovery_sources",b"discovery_sources","enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","id",b"id","name",b"name"]) -> None: ...
+    def HasField(self, field_name: typing_extensions.Literal["enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","heuristic_careers_enrichment",b"heuristic_careers_enrichment"]) -> builtins.bool: ...
+    def ClearField(self, field_name: typing_extensions.Literal["ats_provider",b"ats_provider","ats_slug",b"ats_slug","ats_slug_search_attempts",b"ats_slug_search_attempts","canonical_name",b"canonical_name","description",b"description","discovery_sources",b"discovery_sources","enrichment_ats_enrichment_terminal_failure",b"enrichment_ats_enrichment_terminal_failure","heuristic_careers_enrichment",b"heuristic_careers_enrichment","id",b"id","name",b"name"]) -> None: ...
 global___Company = Company
 
 class Identity(google.protobuf.message.Message):

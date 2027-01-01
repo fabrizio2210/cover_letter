@@ -501,6 +501,8 @@ def run_enrichment_ats_enrichment(
 
                     else:
                         # Other errors: no ATS provider detected, unexpected errors, etc.
+                        if worker_result.error_type == "no_ats_provider":
+                            result.no_ats_provider_company_ids.append(worker_result.company_id)
                         if worker_result.error_type == "unexpected_error":
                             result.failed_count += 1
                         else:

@@ -17,6 +17,7 @@ def start_worker_metrics(
     *,
     zset_queues: Iterable[str] = (),
     extra_collector: Callable[[object], None] | None = None,
+    extra_collectors: Iterable[Callable[[], None]] = (),
     readiness: Callable[[], dict[str, bool]] | None = None,
 ):
     """Start the internal metrics/health server for a crawler worker.
@@ -35,9 +36,11 @@ def start_worker_metrics(
         zset_queues=zset_queues,
         extra_collector=extra_collector,
     )
+    collectors = [collector]
+    collectors.extend(collector_fn for collector_fn in extra_collectors if collector_fn)
     return start_metrics_server(
         service,
         readiness=readiness,
-        collectors=[collector],
+        collectors=collectors,
         logger=None,
     )

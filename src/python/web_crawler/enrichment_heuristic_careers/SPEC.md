@@ -316,7 +316,8 @@ Add an optional `HeuristicCareersEnrichment heuristic_careers_enrichment = 12;` 
   - input queue depth/age;
   - companies processed by outcome label (`ats_found`, `non_ats_careers_found`, `js_shell`, `not_found`, `terminal_failure`, `skipped`);
   - pages fetched per company;
-  - ONNX batch inference latency.
+  - ONNX batch inference latency;
+  - current MongoDB vendor-hint counts as bounded gauges (`kind`, `vendor`, plus `vendor="other"`) and a total, refreshed with a short cache interval.
 
 ---
 

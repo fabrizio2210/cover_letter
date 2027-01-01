@@ -9,6 +9,7 @@ CRAWLER_TRIGGER_QUEUE = "crawler_trigger_queue"
 CRAWLER_PROGRESS_CHANNEL = "crawler_progress_channel"
 CRAWLER_ATS_JOB_EXTRACTION_QUEUE = "crawler_ats_job_extraction_queue"
 CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE = "enrichment_ats_enrichment_queue"
+CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE = "enrichment_heuristic_careers_queue"
 CRAWLER_LEVELSFYI_QUEUE = "crawler_levelsfyi_queue"
 CRAWLER_YCOMBINATOR_QUEUE = "crawler_ycombinator_queue"
 CRAWLER_HACKERNEWS_QUEUE = "crawler_hackernews_queue"
@@ -85,6 +86,18 @@ class CrawlerConfig:
     crawler_scheduler_status_key: str = "coverletter:crawler:scheduler:status"
     crawler_ats_job_extraction_queue_name: str = CRAWLER_ATS_JOB_EXTRACTION_QUEUE
     crawler_enrichment_ats_enrichment_queue_name: str = CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE
+    crawler_enrichment_heuristic_careers_queue_name: str = CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE
+    crawler_enable_heuristic_careers_fallback: bool = False
+    crawler_heuristic_careers_queue_max_depth: int = 1000
+    heuristic_model_dir: str = "/app/models/heuristic_cross_encoder"
+    heuristic_model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    heuristic_max_depth: int = 2
+    heuristic_max_pages_per_company: int = 6
+    heuristic_max_candidates_per_page: int = 50
+    heuristic_score_threshold: float = 0.0
+    heuristic_per_company_timeout_seconds: int = 25
+    heuristic_retry_cooldown_days: int = 30
+    heuristic_test_mode: bool = False
     crawler_levelsfyi_queue_name: str = CRAWLER_LEVELSFYI_QUEUE
     crawler_ycombinator_queue_name: str = CRAWLER_YCOMBINATOR_QUEUE
     crawler_hackernews_queue_name: str = CRAWLER_HACKERNEWS_QUEUE
@@ -146,6 +159,18 @@ class CrawlerConfig:
             crawler_scheduler_status_key=os.getenv("CRAWLER_SCHEDULER_STATUS_KEY", "coverletter:crawler:scheduler:status"),
             crawler_ats_job_extraction_queue_name=os.getenv("CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME", CRAWLER_ATS_JOB_EXTRACTION_QUEUE),
             crawler_enrichment_ats_enrichment_queue_name=os.getenv("CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME", CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE),
+            crawler_enrichment_heuristic_careers_queue_name=os.getenv("CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME", CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE),
+            crawler_enable_heuristic_careers_fallback=_parse_bool(os.getenv("CRAWLER_ENABLE_HEURISTIC_CAREERS_FALLBACK"), default=False),
+            crawler_heuristic_careers_queue_max_depth=max(1, int(os.getenv("CRAWLER_HEURISTIC_CAREERS_QUEUE_MAX_DEPTH", "1000"))),
+            heuristic_model_dir=os.getenv("HEURISTIC_MODEL_DIR", "/app/models/heuristic_cross_encoder"),
+            heuristic_model_name=os.getenv("HEURISTIC_MODEL_NAME", "cross-encoder/ms-marco-MiniLM-L-6-v2"),
+            heuristic_max_depth=max(0, int(os.getenv("HEURISTIC_MAX_DEPTH", "2"))),
+            heuristic_max_pages_per_company=max(1, int(os.getenv("HEURISTIC_MAX_PAGES_PER_COMPANY", "6"))),
+            heuristic_max_candidates_per_page=max(1, int(os.getenv("HEURISTIC_MAX_CANDIDATES_PER_PAGE", "50"))),
+            heuristic_score_threshold=float(os.getenv("HEURISTIC_SCORE_THRESHOLD", "0.0")),
+            heuristic_per_company_timeout_seconds=max(1, int(os.getenv("HEURISTIC_PER_COMPANY_TIMEOUT_SECONDS", "25"))),
+            heuristic_retry_cooldown_days=max(1, int(os.getenv("HEURISTIC_RETRY_COOLDOWN_DAYS", "30"))),
+            heuristic_test_mode=_parse_bool(os.getenv("HEURISTIC_TEST_MODE"), default=False),
             crawler_levelsfyi_queue_name=os.getenv("CRAWLER_LEVELSFYI_QUEUE_NAME", CRAWLER_LEVELSFYI_QUEUE),
             crawler_ycombinator_queue_name=os.getenv("CRAWLER_YCOMBINATOR_QUEUE_NAME", CRAWLER_YCOMBINATOR_QUEUE),
             crawler_hackernews_queue_name=os.getenv("CRAWLER_HACKERNEWS_QUEUE_NAME", CRAWLER_HACKERNEWS_QUEUE),

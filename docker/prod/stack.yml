@@ -400,6 +400,34 @@ services:
     networks:
       - coverletter_backend
 
+  enrichment-heuristic-careers:
+    image: ${DOCKER_ORG:-fabrizio2210}/coverletter-enrichment-heuristic-careers:${DEPLOY_TAG:-x86_64}
+    command:
+      - /bin/sh
+      - -c
+      - exec python -m src.python.web_crawler.enrichment_heuristic_careers.worker --worker
+    restart: always
+    environment:
+      <<: *observability-env
+      MONGO_HOST: *mongo-uri
+      REDIS_SENTINELS: *redis-sentinels
+      REDIS_MASTER_NAME: *redis-master
+      CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME: "enrichment_heuristic_careers_queue"
+      CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
+      HEURISTIC_MODEL_DIR: "/app/models/heuristic_cross_encoder"
+    networks:
+      - coverletter_backend
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+      labels:
+        <<: *portainer-access-labels
+
   enrichment-ats-enrichment:
     image: ${DOCKER_ORG:-fabrizio2210}/coverletter-enrichment-ats-enrichment:${DEPLOY_TAG:-x86_64}
     command:
@@ -415,6 +443,8 @@ services:
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
+      CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME: "enrichment_heuristic_careers_queue"
+      CRAWLER_ENABLE_HEURISTIC_CAREERS_FALLBACK: "1"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
       SERPER_DAILY_CALL_BUDGET: "250"
       SERPER_CIRCUIT_BREAKER_FAILURE_THRESHOLD: "5"

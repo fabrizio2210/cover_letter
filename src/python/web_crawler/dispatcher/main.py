@@ -4,6 +4,7 @@ import argparse
 import logging
 import time
 import uuid
+from datetime import datetime, timezone
 
 import redis
 
@@ -52,6 +53,7 @@ def _connect_redis(config: CrawlerConfig) -> redis.Redis:
 def _query_companies_needing_enrichment(database) -> list[str]:
     """Return hex _id strings for companies that still need ATS enrichment."""
     companies = database["companies"]
+    now = datetime.now(timezone.utc)
     cursor = companies.find(
         {
             "$and": [
@@ -62,6 +64,17 @@ def _query_companies_needing_enrichment(database) -> list[str]:
                         {"ats_provider": {"$exists": False}},
                         {"ats_slug": {"$in": [None, ""]}},
                         {"ats_slug": {"$exists": False}},
+                    ]
+                },
+                {
+                    "$or": [
+                        {
+                            "heuristic_careers_enrichment.next_retry_at": {
+                                "$exists": False
+                            }
+                        },
+                        {"heuristic_careers_enrichment.next_retry_at": None},
+                        {"heuristic_careers_enrichment.next_retry_at": {"$lte": now}},
                     ]
                 },
             ]

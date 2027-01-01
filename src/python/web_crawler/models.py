@@ -25,6 +25,7 @@ class WorkflowResult:
     failed_companies: list[dict[str, str]] = field(default_factory=list)
     failed_urls: list[dict[str, str]] = field(default_factory=list)
     company_ids: list[str] = field(default_factory=list)
+    no_ats_provider_company_ids: list[str] = field(default_factory=list)
     enrichment_pending_company_ids: list[str] = field(default_factory=list)
     job_ids: list[str] = field(default_factory=list)
     new_company_ids: list[str] = field(default_factory=list)

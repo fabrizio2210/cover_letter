@@ -73,6 +73,7 @@ Stable workflow identifiers:
 - `crawler_a16z`
 - `crawler_sequoia`
 - `enrichment_ats_enrichment`
+- `enrichment_heuristic_careers`
 - `enrichment_retiring_jobs`
 - `crawler_ats_job_extraction`
 - `crawler_4dayweek`
@@ -84,7 +85,7 @@ High-level orchestration:
 3. Fan out all UI-triggered crawler workflows in parallel under the same parent `run_id`, each with its own `workflow_run_id`.
 4. Persist workflow outputs immediately to MongoDB so downstream workflows can consume partial progress without waiting for parent-run completion.
 5. Emit company-discovery events only when a company is newly inserted or when an existing company becomes newly actionable for ATS enrichment.
-6. Consume those company-discovery events in `enrichment_ats_enrichment` and emit ATS-job-trigger events when `ats_provider` plus `ats_slug` become available.
+6. Consume those company-discovery events in `enrichment_ats_enrichment`; when static probing misses, optionally enqueue `enrichment_heuristic_careers`, and emit ATS-job-trigger events when `ats_provider` plus `ats_slug` become available.
 7. Execute ATS-backed crawler workflows, such as `crawler_ats_job_extraction`, from those follow-up triggers, either as part of the same parent run or as singular workflow message executions.
 8. Publish workflow-level progress snapshots to Redis, each carrying parent `run_id` plus `workflow_run_id` and `workflow_id`.
 9. Optionally enqueue `{ "user_id": "...", "job_id": "...", "identity_id": "..." }` messages for scoring after each successful job insert/update.
@@ -136,6 +137,8 @@ Outbound HTTP safety:
 | `CRAWLER_REFERER` | `https://4dayweek.io/jobs` | No | Referer for 4dayweek requests |
 | `CRAWLER_LEVELSFYI_MAX_COMPANIES_PER_ROLE` | `50` | No | Cap on company discoveries retained per identity role from Levels.fyi |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Input queue for the `enrichment_retiring_jobs` worker — one message per job to check |
+| `CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME` | `enrichment_heuristic_careers_queue` | No | Fallback queue for heuristic careers discovery |
+| `CRAWLER_ENABLE_HEURISTIC_CAREERS_FALLBACK` | `0` | No | Enable heuristic careers enqueue after static ATS misses |
 
 Platform-specific configuration may include source names, ATS slugs, and source URLs (via config file or environment).
 
@@ -322,8 +325,9 @@ Role filtering: each extracted job is validated against `identity.roles` before 
 
 Enrichment workflows consume company-discovery events, add ATS metadata, and emit follow-up job extraction triggers.
 
-Stable enrichment workflow identifier:
+Stable enrichment workflow identifiers:
 - `enrichment_ats_enrichment`
+- `enrichment_heuristic_careers`
 
 ##### `enrichment_ats_enrichment`
 
@@ -334,6 +338,16 @@ DB writes: update company document with `ats_provider` and `ats_slug`.
 Output: when both `ats_provider` and `ats_slug` become available, emit an ATS-job-trigger event for `crawler_ats_job_extraction`.
 
 See [`enrichment_ats_enrichment/SPEC.md`](enrichment_ats_enrichment/SPEC.md) for ATS detection signatures, slug resolution sequence, and terminal failure recording.
+
+##### `enrichment_heuristic_careers`
+
+Input: company-discovery events enqueued by `enrichment_ats_enrichment` after a static `no_ats_provider` miss.
+
+DB writes: update the company with validated ATS fields or `heuristic_careers_enrichment` metadata and retry cooldown.
+
+Output: when a supported ATS is validated, emit one `WorkflowDispatchMessage` for `crawler_ats_job_extraction`.
+
+See [`enrichment_heuristic_careers/SPEC.md`](enrichment_heuristic_careers/SPEC.md) for crawling, scoring, persistence, and deployment contracts.
 
 ### 5.5 Workflow Triggering, Dependency, and Persistence Policy
 

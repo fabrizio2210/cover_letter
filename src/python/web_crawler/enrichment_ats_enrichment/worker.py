@@ -18,6 +18,9 @@ from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.models import WorkflowResult
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
 from src.python.web_crawler.serper_guard import SerperGuard
+from src.python.web_crawler.enrichment_ats_enrichment.fallback import (
+    enqueue_heuristic_careers_fallbacks,
+)
 from src.python.web_crawler.enrichment_ats_enrichment.workflow import run_enrichment_ats_enrichment
 from src.python.web_crawler.workflow_messages import (
     parse_company_discovery_event,
@@ -97,6 +100,17 @@ def _run_enrichment_for_event(
         config,
         company_ids=[company_id],
         serper_guard=serper_guard,
+    )
+
+    enqueue_heuristic_careers_fallbacks(
+        redis_client,
+        config,
+        database,
+        company_ids=result.no_ats_provider_company_ids,
+        run_id=run_id,
+        identity_id=identity_id,
+        user_id=user_id,
+        producer_workflow_run_id=workflow_run_id,
     )
 
     # If enrichment succeeded, look up the resolved slug and dispatch extraction.

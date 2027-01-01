@@ -278,11 +278,33 @@ services:
       CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
       CRAWLER_COMPLETION_COOLDOWN_SECONDS: "1800"
       CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME: "enrichment_ats_enrichment_queue"
+      CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME: "enrichment_heuristic_careers_queue"
+      CRAWLER_ENABLE_HEURISTIC_CAREERS_FALLBACK: "1"
       CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
       SERPER_DAILY_CALL_BUDGET: "250"
       SERPER_CIRCUIT_BREAKER_FAILURE_THRESHOLD: "5"
       SERPER_CIRCUIT_BREAKER_COOLDOWN_SECONDS: "900"
       SERPER_API_KEY: ${SERPER_API_KEY}
+    volumes:
+      - ../../:/app
+    networks:
+      - backends
+
+  enrichment-heuristic-careers:
+    image: fabrizio2210/coverletter-enrichment-heuristic-careers-dev
+    build:
+      context: ../..
+      dockerfile: docker/x86_64/Dockerfile-enrichment-heuristic-careers-dev
+    restart: always
+    environment:
+      MONGO_HOST: "mongodb://root:develop@mongo:27017/"
+      REDIS_HOST: redis_cover_letter
+      REDIS_PORT: 6379
+      CRAWLER_PROGRESS_CHANNEL_NAME: "crawler_progress_channel"
+      CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME: "enrichment_heuristic_careers_queue"
+      CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME: "crawler_ats_job_extraction_queue"
+      HEURISTIC_MODEL_DIR: "/app/models/heuristic_cross_encoder"
+      HEURISTIC_SCORE_THRESHOLD: "-9.0"
     volumes:
       - ../../:/app
     networks:

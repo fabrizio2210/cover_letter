@@ -137,3 +137,14 @@ The agent exposes the UserParameter `curator.metrics[<service>]` backed by
 short timeout, merges scaled replicas, and always emits
 `coverletter_target_up{service="..."}`. Zabbix host/template/dashboard setup is
 managed separately. See `docs/observability/SPEC.md`.
+
+## Heuristic careers worker
+
+`enrichment-heuristic-careers` is a single-replica, CPU-only fallback worker
+behind `enrichment-ats-enrichment`. Its ONNX Runtime image is limited to 512M
+memory (256M reservation), so the INT8 cross-encoder and tokenizer must be
+baked into the image under `/app/models/heuristic_cross_encoder` before build
+(see `models/heuristic_cross_encoder/README.md`). The worker performs no model
+downloads or headless browser rendering. The producer flag
+`CRAWLER_ENABLE_HEURISTIC_CAREERS_FALLBACK` can be set back to `0` to stop
+fallback fan-out without redeploying this worker.

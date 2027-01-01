@@ -168,7 +168,7 @@ CompanyDiscoveryEvent {
 }
 ```
 
-Selection criteria: companies collection documents where `enrichment_ats_enrichment_terminal_failure` does not exist **and** (`ats_provider` is missing/null **or** `ats_slug` is missing/null).
+Selection criteria: companies collection documents where `enrichment_ats_enrichment_terminal_failure` does not exist, (`ats_provider` is missing/null **or** `ats_slug` is missing/null), and `heuristic_careers_enrichment.next_retry_at` is absent/null or not in the future.
 
 ---
 

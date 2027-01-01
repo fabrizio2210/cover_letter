@@ -46,6 +46,18 @@ enum ScoringStatus {
     SCORING_STATUS_SKIPPED = 5;
 }
 
+message HeuristicCareersEnrichment {
+    string status = 1; // @gotags: bson:"status,omitempty"
+    string discovered_careers_url = 2; // @gotags: bson:"discovered_careers_url,omitempty"
+    string detected_vendor = 3; // @gotags: bson:"detected_vendor,omitempty"
+    bool has_job_posting_jsonld = 4; // @gotags: bson:"has_job_posting_jsonld,omitempty"
+    bool needs_js_rendering = 5; // @gotags: bson:"needs_js_rendering,omitempty"
+    double confidence_score = 6; // @gotags: bson:"confidence_score,omitempty"
+    int32 pages_visited = 7; // @gotags: bson:"pages_visited,omitempty"
+    google.protobuf.Timestamp checked_at = 8; // @gotags: bson:"checked_at,omitempty"
+    google.protobuf.Timestamp next_retry_at = 9; // @gotags: bson:"next_retry_at,omitempty"
+}
+
 message Company {
     reserved 3, 4;
     reserved "field_id", "field_info";
@@ -58,6 +70,7 @@ message Company {
     string ats_slug = 9; // @gotags: bson:"ats_slug,omitempty"
     map<string, CompanySlugSearchAttempt> ats_slug_search_attempts = 10; // @gotags: bson:"ats_slug_search_attempts,omitempty"
     EnrichmentAtsEnrichmentTerminalFailure enrichment_ats_enrichment_terminal_failure = 11; // @gotags: bson:"enrichment_ats_enrichment_terminal_failure,omitempty"
+    HeuristicCareersEnrichment heuristic_careers_enrichment = 12; // @gotags: bson:"heuristic_careers_enrichment,omitempty"
 }
 
 message Identity {

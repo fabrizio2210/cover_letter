@@ -48,7 +48,7 @@ Inherited from `CrawlerConfig`. Relevant subset:
 
 ## 4. Responsibilities
 
-- Parse `WorkflowDispatchMessage` from the input queue; drop malformed messages.
+- Parse `WorkflowDispatchMessage` from the input queue; drop malformed messages. Dispatch may originate from `enrichment_ats_enrichment` or the heuristic fallback `enrichment_heuristic_careers` with `trigger_kind="company_enriched"`.
 - Validate `user_id` on input payload and derive per-user DB name as `cover_letter_<user_id>`.
 - Load identity roles from per-user `database["identities"]`; skip extraction entirely if the identity has no roles.
 - Load ATS-enriched companies from global `cover_letter_global.companies` (filter: `ats_provider` and `ats_slug` both non-empty).

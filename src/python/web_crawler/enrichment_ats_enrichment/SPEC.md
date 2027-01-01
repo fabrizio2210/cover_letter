@@ -124,6 +124,10 @@ WorkflowDispatchMessage {
 
 ---
 
+## 7.1 Optional Heuristic Careers Fallback
+
+When `CRAWLER_ENABLE_HEURISTIC_CAREERS_FALLBACK=1`, a company finishing with `error_type == "no_ats_provider"` is considered for the decoupled `enrichment_heuristic_careers` queue. Before enqueueing, the producer re-checks that the company is not inside `heuristic_careers_enrichment.next_retry_at > now` and that `LLEN` is below `CRAWLER_HEURISTIC_CAREERS_QUEUE_MAX_DEPTH`. Eligible companies receive one `CompanyDiscoveryEvent` serialized with `company_discovery_event_to_json` and `reason="no_ats_provider"`. A full queue or Redis error logs a warning and never fails the ATS enrichment attempt.
+
 ## 8. Slug Resolution Sequence
 
 1. `_detect_ats_worker` probes all candidate URLs; if direct slug is found in the ATS board URL, resolution succeeds.

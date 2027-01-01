@@ -26,6 +26,7 @@ _WORKFLOW_MESSAGES = {
     "crawler_ycombinator": "Collecting Y Combinator company candidates",
     "crawler_hackernews": "Collecting Hacker News company candidates",
     "enrichment_ats_enrichment": "Resolving ATS providers and slugs",
+    "enrichment_heuristic_careers": "Searching company websites for careers pages",
     "crawler_ats_job_extraction": "Fetching ATS job postings",
     "crawler_4dayweek": "Collecting 4dayweek jobs",
     "crawler_levelsfyi": "Collecting Levels.fyi jobs",
