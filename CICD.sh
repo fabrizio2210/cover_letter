@@ -72,6 +72,84 @@ assert_swarm_secret_exists() {
   fi
 }
 
+assert_swarm_jwt_secrets_valid() {
+  local validator_image="${JWT_SECRET_VALIDATOR_IMAGE:-${DOCKER_ORG}/coverletter-api:${DEPLOY_TAG}}"
+  local validation_output
+
+  # Docker does not expose Swarm secret values via the API. Run a one-shot
+  # service with the secrets mounted and validate them without printing their
+  # contents. The API startup checks these same conditions and fails closed, so
+  # catching them here prevents deploying a stack whose API cannot start.
+  if ! validation_output="$(
+    set -u
+    service_name="coverletter-jwt-secret-check-$(date +%s)-$$"
+    cleanup_secret_check() {
+      docker service rm "$service_name" >/dev/null 2>&1 || true
+    }
+    trap cleanup_secret_check EXIT
+
+    if ! docker service create --detach --name "$service_name" \
+        --restart-condition none --with-registry-auth \
+        --secret COVERLETTER_JWT_SECRET \
+        --secret COVERLETTER_ADMIN_JWT_SECRET \
+        --entrypoint /bin/sh "$validator_image" -c '
+          set -eu
+          jwt_secret="$(cat /run/secrets/COVERLETTER_JWT_SECRET)"
+          admin_jwt_secret="$(cat /run/secrets/COVERLETTER_ADMIN_JWT_SECRET)"
+          validate_secret() {
+            name="$1"
+            value="$2"
+            [ -n "$(printf "%s" "$value" | tr -d "[:space:]")" ] || {
+              echo "$name must be set"
+              exit 1
+            }
+            [ "$value" != "change_this_secret" ] || {
+              echo "$name must not use the placeholder value"
+              exit 1
+            }
+            bytes="$(printf "%s" "$value" | wc -c | tr -d " ")"
+            [ "$bytes" -ge 32 ] || {
+              echo "$name must be at least 32 bytes"
+              exit 1
+            }
+          }
+          validate_secret JWT_SECRET "$jwt_secret"
+          validate_secret ADMIN_JWT_SECRET "$admin_jwt_secret"
+          [ "$jwt_secret" != "$admin_jwt_secret" ] || {
+            echo "JWT_SECRET and ADMIN_JWT_SECRET must be different"
+            exit 1
+          }
+        ' >/dev/null 2>&1; then
+      echo "could not start JWT secret validation service"
+      exit 1
+    fi
+
+    state=""
+    for _ in $(seq 1 120); do
+      state="$(docker service ps "$service_name" --format '{{.CurrentState}}' 2>/dev/null | head -n 1 || true)"
+      case "$state" in
+        Complete*) exit 0 ;;
+        Failed*|Rejected*|Shutdown*) break ;;
+      esac
+      sleep 1
+    done
+
+    docker service logs --raw --tail 20 "$service_name" 2>&1 || true
+    if [ -z "$state" ]; then
+      echo "timed out waiting for JWT secret validation service"
+    else
+      echo "JWT secret validation service did not complete: $state"
+    fi
+    exit 1
+  )"; then
+    echo "Invalid production JWT secrets; refusing deployment:"
+    printf '%s\n' "$validation_output"
+    exit 2
+  fi
+
+  echo "[ci] production JWT secrets validated"
+}
+
 ################
 # Login creation
 
@@ -191,6 +269,8 @@ if [ "${DEPLOY:-0}" == "1" ]; then
   for required_secret in COVERLETTER_GEMINI_TOKEN COVERLETTER_ADMIN_PASSWORD COVERLETTER_AUTH_USERS_JSON COVERLETTER_AUTH_ALLOWED_EMAILS COVERLETTER_APP_BASE_URL COVERLETTER_ADMIN_JWT_SECRET COVERLETTER_JWT_SECRET COVERLETTER_SERPER_API_KEY COVERLETTER_SMTP_USERNAME COVERLETTER_SMTP_PASSWORD COVERLETTER_ZBX_SERVER_ACTIVE; do
     assert_swarm_secret_exists "$required_secret"
   done
+
+  assert_swarm_jwt_secrets_valid
 
   export DOCKER_ORG
   export DEPLOY_TAG
