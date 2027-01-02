@@ -1,0 +1,244 @@
+<section class="admin-settings-page">
+  <app-admin-nav />
+
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h3>Admin Dashboard</h3>
+      <p class="page-description">Operational statistics for heuristic discovery, queues, workflows, and the scheduler.</p>
+    </div>
+    <button type="button" class="secondary-button" (click)="refresh()">Refresh</button>
+  </header>
+
+  <section class="telemetry-section" aria-labelledby="heuristic-heading">
+    <div class="section-intro">
+      <h4 id="heuristic-heading">Heuristic Careers Discovery</h4>
+      <p>Company careers-page and supported ATS discovery outcomes from the heuristic worker.</p>
+    </div>
+
+    <section class="settings-card telemetry-card" aria-labelledby="heuristic-outcomes-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="heuristic-outcomes-heading">Discovery outcomes</h5>
+          <p>Current state across companies checked by heuristic discovery.</p>
+        </div>
+      </div>
+
+      @if (heuristicSummaryLoading) {
+        <p class="telemetry-muted">Loading heuristic discovery stats…</p>
+      } @else if (heuristicSummaryError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load heuristic careers statistics.</span>
+          <button type="button" class="link-button" (click)="loadHeuristicSummary()">Retry</button>
+        </div>
+      } @else if (heuristicSummary) {
+        <div class="heuristic-summary-grid">
+          <article class="telemetry-metric-card"><span>Tracked companies</span><strong>{{ heuristicSummary.tracked_companies }}</strong></article>
+          <article class="telemetry-metric-card"><span>ATS found</span><strong>{{ heuristicSummary.outcomes.ats_found }}</strong></article>
+          <article class="telemetry-metric-card"><span>Non-ATS careers pages</span><strong>{{ heuristicSummary.outcomes.non_ats_careers_found }}</strong></article>
+          <article class="telemetry-metric-card"><span>JS shells</span><strong>{{ heuristicSummary.outcomes.js_shell }}</strong></article>
+          <article class="telemetry-metric-card"><span>Not found</span><strong>{{ heuristicSummary.outcomes.not_found }}</strong></article>
+          <article class="telemetry-metric-card"><span>Terminal failures</span><strong>{{ heuristicSummary.outcomes.terminal_failure }}</strong></article>
+        </div>
+
+        <div class="heuristic-lists">
+          <div class="heuristic-list-card">
+            <h6>Top missing vendors</h6>
+            <p class="queue-note">{{ heuristicSummary.vendor_hinted_companies }} companies with vendor hints</p>
+            @if (heuristicSummary.top_missing_vendors.length > 0) {
+              <div class="vendor-list">
+                @for (vendor of heuristicSummary.top_missing_vendors; track vendor.vendor) {
+                  <div class="vendor-row">
+                    <div class="vendor-row-header">
+                      <strong>{{ vendor.vendor }}</strong>
+                      <span>{{ vendor.count }} total · {{ vendor.non_ats }} non-ATS · {{ vendor.other }} other</span>
+                    </div>
+                    <div class="vendor-bar-track" aria-hidden="true">
+                      <div class="vendor-bar" [style.width.%]="vendorShare(vendor.count)"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="telemetry-muted">No missing vendor hints recorded yet.</p>
+            }
+          </div>
+
+          <div class="heuristic-list-card">
+            <h6>Supported ATS found by heuristic</h6>
+            @if (heuristicSummary.supported_ats.length > 0) {
+              <div class="queue-items">
+                @for (provider of heuristicSummary.supported_ats; track provider.vendor) {
+                  <div class="queue-item"><span>{{ provider.vendor }}</span><strong>{{ provider.count }}</strong></div>
+                }
+              </div>
+            } @else {
+              <p class="telemetry-muted">No supported ATS boards found yet.</p>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  </section>
+
+  <section class="telemetry-section" aria-labelledby="telemetry-heading">
+    <div class="section-intro">
+      <h4 id="telemetry-heading">Crawler Telemetry &amp; Queues</h4>
+      <p>Global operational visibility for crawler queues and workflow discovery metrics.</p>
+    </div>
+
+    <section class="settings-card telemetry-card" aria-labelledby="scheduler-status-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="scheduler-status-heading">Crawler Scheduler</h5>
+          <p>Runtime status and last tick summary.</p>
+        </div>
+        @if (status) {
+          <span class="status-badge" [ngClass]="statusClass()">{{ statusLabel() }}</span>
+        }
+      </div>
+      @if (loadingStatus) {
+        <p class="telemetry-muted">Loading scheduler status…</p>
+      } @else if (statusError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load scheduler status.</span>
+          <button type="button" class="link-button" (click)="loadStatus()">Retry</button>
+        </div>
+      } @else if (status) {
+        <div class="details-grid">
+          <div><span class="detail-label">UTC cron</span><code>{{ status.cron || '—' }}</code></div>
+          <div><span class="detail-label">Running</span><span>{{ status.running === null ? '—' : (status.running ? 'Yes' : 'No') }}</span></div>
+          <div><span class="detail-label">Heartbeat</span><span>{{ formatTimestamp(status.heartbeat_at) }}</span></div>
+          <div><span class="detail-label">Next tick</span><span>{{ formatTimestamp(status.next_tick_at) }}</span></div>
+          <div><span class="detail-label">Last tick</span><span>{{ formatTimestamp(status.last_tick_at) }}</span></div>
+          <div><span class="detail-label">Active runs</span><span>{{ status.active_runs }}</span></div>
+          <div><span class="detail-label">Queued triggers</span><span>{{ status.queued_triggers }}</span></div>
+          <div><span class="detail-label">Setting updated</span><span>{{ formatTimestamp(status.updated_at) }}</span></div>
+        </div>
+        @if (status.last_tick_summary) {
+          <section class="tick-summary" aria-labelledby="last-tick-heading">
+            <h5 id="last-tick-heading">Last tick ({{ status.last_tick_summary.status }})</h5>
+            <div class="summary-grid">
+              <span>Scanned databases: {{ status.last_tick_summary.scanned_databases }}</span>
+              <span>Scanned identities: {{ status.last_tick_summary.scanned_identities }}</span>
+              <span>Enqueued: {{ status.last_tick_summary.enqueued }}</span>
+              <span>Disabled: {{ status.last_tick_summary.skipped_disabled }}</span>
+              <span>No roles: {{ status.last_tick_summary.skipped_no_roles }}</span>
+              <span>Already running: {{ status.last_tick_summary.skipped_already_running }}</span>
+              <span>Already queued: {{ status.last_tick_summary.skipped_already_queued }}</span>
+              <span>Invalid: {{ status.last_tick_summary.skipped_invalid }}</span>
+              <span>Errors: {{ status.last_tick_summary.errors }}</span>
+            </div>
+          </section>
+        }
+      }
+    </section>
+
+    <section class="settings-card telemetry-card" aria-labelledby="queue-backlog-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="queue-backlog-heading">Global Queue Backlog &amp; Active Workflows</h5>
+          <p>Live global Redis queue depths and active crawler workflows across runs.</p>
+        </div>
+      </div>
+      @if (activitySummaryLoading) {
+        <p class="telemetry-muted">Loading activity status…</p>
+      } @else if (activitySummaryError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load queue telemetry.</span>
+          <button type="button" class="link-button" (click)="loadTelemetry()">Retry</button>
+        </div>
+      } @else if (activitySummary) {
+        <div class="telemetry-subsection">
+          <h6>Active Workflows</h6>
+          @if (activitySummary.active_workflows.length > 0) {
+            <div class="active-workflows-list">
+              @for (workflow of activitySummary.active_workflows; track $index) {
+                <div class="workflow-item">
+                  <span class="workflow-status-badge" [class.workflow-status-running]="workflow.status === 'running'">{{ workflow.status }}</span>
+                  <span class="workflow-name">{{ getWorkflowLabel(workflow.workflow_id) }}</span>
+                  <code class="workflow-id">{{ workflow.workflow_id }}</code>
+                  @if (workflow.message) { <span class="workflow-message">{{ workflow.message }}</span> }
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="telemetry-muted">No active workflows.</p>
+          }
+        </div>
+        <div class="telemetry-subsection">
+          <h6>Global Queue Backlog</h6>
+          <p class="queue-note">Global counts across all identities</p>
+          <div class="queue-items">
+            @if (activitySummary.global_queue_depth.crawler_trigger > 0) { <div class="queue-item"><span>Crawler triggers:</span> <strong>{{ activitySummary.global_queue_depth.crawler_trigger }}</strong></div> }
+            @if (activitySummary.global_queue_depth.crawler_ycombinator > 0) { <div class="queue-item"><span>YC discovery:</span> <strong>{{ activitySummary.global_queue_depth.crawler_ycombinator }}</strong></div> }
+            @if (activitySummary.global_queue_depth.crawler_hackernews > 0) { <div class="queue-item"><span>HN discovery:</span> <strong>{{ activitySummary.global_queue_depth.crawler_hackernews }}</strong></div> }
+            @if (activitySummary.global_queue_depth.crawler_ats_job_extraction > 0) { <div class="queue-item"><span>ATS extraction:</span> <strong>{{ activitySummary.global_queue_depth.crawler_ats_job_extraction }}</strong></div> }
+            @if (activitySummary.global_queue_depth.crawler_levelsfyi > 0) { <div class="queue-item"><span>LevelsFyi crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_levelsfyi }}</strong></div> }
+            @if (activitySummary.global_queue_depth.crawler_4dayweek > 0) { <div class="queue-item"><span>4DayWeek crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_4dayweek }}</strong></div> }
+            @if (activitySummary.global_queue_depth.crawler_enrichment_ats > 0) { <div class="queue-item"><span>Enrichment:</span> <strong>{{ activitySummary.global_queue_depth.crawler_enrichment_ats }}</strong></div> }
+            @if (activitySummary.global_queue_depth.job_scoring > 0) { <div class="queue-item"><span>Job scoring:</span> <strong>{{ activitySummary.global_queue_depth.job_scoring }}</strong></div> }
+            @if (isQueueEmpty(activitySummary.global_queue_depth)) { <div class="queue-item"><span class="queue-empty">No pending work</span></div> }
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="settings-card telemetry-card" aria-labelledby="cumulative-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="cumulative-heading">Cumulative Discoveries by Workflow</h5>
+          <p>All-time persisted counters grouped by crawler workflow (jobs for crawler workflows, companies for company discovery).</p>
+        </div>
+      </div>
+      @if (loadingWorkflowCumulativeJobs) {
+        <p class="telemetry-muted">Loading cumulative workflow jobs…</p>
+      } @else if (workflowCumulativeJobsError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load cumulative workflow counters.</span>
+          <button type="button" class="link-button" (click)="loadTelemetry()">Retry</button>
+        </div>
+      } @else {
+        <div class="telemetry-grid">
+          @for (workflow of workflowCumulativeJobsRows; track workflow.workflow_id) {
+            <article class="telemetry-metric-card">
+              <span class="metric-chip">{{ workflow.workflow_id }}</span>
+              <h6>{{ getWorkflowLabel(workflow.workflow_id) }} • {{ getCumulativeCounterLabel(workflow.workflow_id) }}</h6>
+              <p>{{ workflow.discovered_jobs_cumulative }}</p>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="settings-card telemetry-card" aria-labelledby="last-run-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="last-run-heading">Last Completed Run per Workflow</h5>
+          @if (lastRunCompletedAtLabel) { <p>Completed {{ lastRunCompletedAtLabel }}</p> } @else { <p>Workflow results from each workflow's latest completed run.</p> }
+        </div>
+      </div>
+      @if (loadingWorkflowStats) {
+        <p class="telemetry-muted">Loading workflow visibility…</p>
+      } @else if (lastRunWorkflowStatsError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load last completed run stats.</span>
+          <button type="button" class="link-button" (click)="loadTelemetry()">Retry</button>
+        </div>
+      } @else if (hasWorkflowStats) {
+        <div class="telemetry-grid">
+          @for (workflow of workflowStatsRows; track workflow.workflow_id) {
+            <article class="telemetry-metric-card">
+              <span class="metric-chip">{{ workflow.workflow_id }}</span>
+              <h6>{{ getWorkflowLabel(workflow.workflow_id) }}</h6>
+              <div class="workflow-stat-row"><span>Discovered jobs</span><strong>{{ workflow.discovered_jobs }}</strong></div>
+              <div class="workflow-stat-row"><span>Discovered companies</span><strong>{{ workflow.discovered_companies }}</strong></div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="telemetry-empty">No completed crawl run is available yet.</div>
+      }
+    </section>
+  </section>
+</section>

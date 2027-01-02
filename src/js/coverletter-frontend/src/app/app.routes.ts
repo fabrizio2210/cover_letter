@@ -8,6 +8,7 @@ import { JobDiscoveryComponent } from './features/job-discovery/job-discovery.co
 import { IdentitiesComponent } from './features/identities/identities.component';
 import { SettingsComponent } from './features/settings/settings.component';
 import { AdminSettingsComponent } from './features/settings/admin-settings.component';
+import { AdminDashboardComponent } from './features/admin/admin-dashboard.component';
 import { authGuard } from './core/auth/auth.guard';
 import { adminGuard } from './core/auth/admin.guard';
 
@@ -15,6 +16,8 @@ export const routes: Routes = [
     { path: 'login/verify', component: LoginVerifyComponent },
     { path: 'login', component: LoginComponent },
     { path: 'admin/login', component: AdminLoginComponent },
+    { path: 'admin', redirectTo: '/admin/dashboard', pathMatch: 'full' },
+    { path: 'admin/dashboard', component: AdminDashboardComponent, canActivate: [adminGuard] },
     { path: 'admin/settings', component: AdminSettingsComponent, canActivate: [adminGuard] },
     { path: 'settings', redirectTo: '/dashboard/settings', pathMatch: 'full' },
     { path: 'job-discovery', redirectTo: '/dashboard/job-discovery', pathMatch: 'full' },

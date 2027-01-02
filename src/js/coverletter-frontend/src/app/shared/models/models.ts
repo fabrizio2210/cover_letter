@@ -236,6 +236,34 @@ export interface ActivitySummaryResponse {
   global_queue_depth: ActivityQueueDepth;
 }
 
+export interface HeuristicCareersOutcomes {
+  ats_found: number;
+  non_ats_careers_found: number;
+  js_shell: number;
+  not_found: number;
+  terminal_failure: number;
+}
+
+export interface HeuristicMissingVendor {
+  vendor: string;
+  count: number;
+  non_ats: number;
+  other: number;
+}
+
+export interface HeuristicSupportedATS {
+  vendor: string;
+  count: number;
+}
+
+export interface HeuristicCareersSummaryResponse {
+  tracked_companies: number;
+  vendor_hinted_companies: number;
+  outcomes: HeuristicCareersOutcomes;
+  top_missing_vendors: HeuristicMissingVendor[];
+  supported_ats: HeuristicSupportedATS[];
+}
+
 export interface JobAlertFilter {
   identity_id: string;
   company_id: string;

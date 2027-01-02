@@ -1,0 +1,70 @@
+.heuristic-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.heuristic-summary-grid .telemetry-metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.heuristic-summary-grid .telemetry-metric-card strong {
+  font-size: 1.5rem;
+}
+
+.heuristic-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 1rem;
+}
+
+.heuristic-list-card {
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 0.6rem;
+  padding: 0.9rem;
+}
+
+.heuristic-list-card h6 {
+  margin: 0 0 0.5rem;
+}
+
+.vendor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.vendor-row-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+
+.vendor-row-header span {
+  opacity: 0.72;
+  text-align: right;
+}
+
+.vendor-bar-track {
+  height: 0.45rem;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.vendor-bar {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+}
+
+@media (max-width: 900px) {
+  .heuristic-lists {
+    grid-template-columns: 1fr;
+  }
+}

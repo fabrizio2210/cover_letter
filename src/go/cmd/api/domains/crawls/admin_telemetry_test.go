@@ -35,6 +35,7 @@ func buildAdminTelemetryRouter(secret []byte) *gin.Engine {
 	admin.GET("/crawls/activity-summary", GetAdminActivitySummary)
 	admin.GET("/crawls/last-run/workflow-stats", GetAdminLastRunWorkflowStats)
 	admin.GET("/crawls/workflow-cumulative-jobs", GetAdminWorkflowCumulativeJobs)
+	admin.GET("/crawls/heuristic-careers-summary", GetAdminHeuristicCareersSummary)
 	return router
 }
 
@@ -56,6 +57,7 @@ func TestAdminCrawlTelemetryRequiresAdminJWT(t *testing.T) {
 		"/api/admin/crawls/activity-summary",
 		"/api/admin/crawls/last-run/workflow-stats",
 		"/api/admin/crawls/workflow-cumulative-jobs",
+		"/api/admin/crawls/heuristic-careers-summary",
 	}
 
 	adminToken := signedToken(t, adminSecret, jwt.MapClaims{

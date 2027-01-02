@@ -79,6 +79,7 @@ var GetActivitySummary = crawlsdomain.GetActivitySummary
 var GetAdminActivitySummary = crawlsdomain.GetAdminActivitySummary
 var GetAdminLastRunWorkflowStats = crawlsdomain.GetAdminLastRunWorkflowStats
 var GetAdminWorkflowCumulativeJobs = crawlsdomain.GetAdminWorkflowCumulativeJobs
+var GetAdminHeuristicCareersSummary = crawlsdomain.GetAdminHeuristicCareersSummary
 var StreamCrawlProgress = crawlsdomain.StreamCrawlProgress
 var GetActiveScoring = crawlsdomain.GetActiveScoring
 var StreamScoringProgress = crawlsdomain.StreamScoringProgress

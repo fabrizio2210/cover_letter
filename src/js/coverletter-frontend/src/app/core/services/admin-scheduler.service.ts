@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   ActivitySummaryResponse,
   CrawlerSchedulerStatus,
+  HeuristicCareersSummaryResponse,
   LastRunWorkflowStatsResponse,
   WorkflowCumulativeJobsResponse,
 } from '../../shared/models/models';
@@ -32,5 +33,11 @@ export class AdminSchedulerService {
 
   getWorkflowCumulativeJobs(): Observable<WorkflowCumulativeJobsResponse> {
     return this.http.get<WorkflowCumulativeJobsResponse>('/api/admin/crawls/workflow-cumulative-jobs');
+  }
+
+  getHeuristicCareersSummary(): Observable<HeuristicCareersSummaryResponse> {
+    return this.http.get<HeuristicCareersSummaryResponse>(
+      '/api/admin/crawls/heuristic-careers-summary'
+    );
   }
 }

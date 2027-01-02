@@ -73,6 +73,7 @@ func main() {
 		admin.GET("/crawls/activity-summary", facade.GetAdminActivitySummary)
 		admin.GET("/crawls/last-run/workflow-stats", facade.GetAdminLastRunWorkflowStats)
 		admin.GET("/crawls/workflow-cumulative-jobs", facade.GetAdminWorkflowCumulativeJobs)
+		admin.GET("/crawls/heuristic-careers-summary", facade.GetAdminHeuristicCareersSummary)
 
 		// Global collection mutations are admin-only.
 		admin.POST("/companies", facade.CreateCompany)
