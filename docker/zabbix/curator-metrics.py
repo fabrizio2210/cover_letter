@@ -32,6 +32,7 @@ SERVICE_TARGETS = {
     "crawler-levelsfyi": ("crawler-levelsfyi", 9090, "/metrics"),
     "crawler-4dayweek": ("crawler-4dayweek", 9090, "/metrics"),
     "enrichment-ats-enrichment": ("enrichment-ats-enrichment", 9090, "/metrics"),
+    "enrichment-heuristic-careers": ("enrichment-heuristic-careers", 9090, "/metrics"),
     "enrichment-retiring-jobs": ("enrichment-retiring-jobs", 9090, "/metrics"),
     "frontend": ("coverletter-frontend", 9090, "/metrics"),
 }
