@@ -441,6 +441,8 @@ services:
       traefik.enable: "true"
       traefik.http.routers.frontend.rule: "PathPrefix(`/`)"
       traefik.http.services.frontend-service.loadbalancer.server.port: 4200
+    environment:
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ${FRONTEND_ALLOWED_HOSTS:-}
     volumes:
       - ../../src/js/coverletter-frontend/src:/app/src
     ports:
