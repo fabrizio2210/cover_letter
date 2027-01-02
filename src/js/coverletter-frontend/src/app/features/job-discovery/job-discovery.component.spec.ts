@@ -330,6 +330,8 @@ describe('JobDiscoveryComponent refreshJobsOnTerminalProgress', () => {
         crawler_levelsfyi: 0,
         crawler_4dayweek: 0,
         crawler_enrichment_ats: 0,
+        enrichment_heuristic_careers: 0,
+        enrichment_retiring_jobs: 0,
         job_scoring: 0,
       },
     } as any));
@@ -775,6 +777,8 @@ describe('JobDiscoveryComponent source URL display', () => {
         crawler_levelsfyi: 0,
         crawler_4dayweek: 0,
         crawler_enrichment_ats: 0,
+        enrichment_heuristic_careers: 0,
+        enrichment_retiring_jobs: 0,
         job_scoring: 0,
       },
     } as any));

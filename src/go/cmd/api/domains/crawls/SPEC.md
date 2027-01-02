@@ -20,6 +20,9 @@ Owned admin telemetry endpoints (admin JWT via `ADMIN_JWT_SECRET`, `role == "adm
 - GET /api/admin/crawls/activity-summary
 - GET /api/admin/crawls/last-run/workflow-stats
 - GET /api/admin/crawls/workflow-cumulative-jobs
+- GET /api/admin/crawls/heuristic-careers-summary
+- GET /api/admin/crawls/job-discovery-summary
+- GET /api/admin/crawls/workflow-runs
 
 ## HTTP Contract
 
@@ -92,6 +95,7 @@ Query params:
 Rules:
 - `active_workflows` includes only the authenticated user's crawl snapshots; passing another tenant's `identity_id` yields an empty list.
 - Queue-depth values are global Redis results, not identity-scoped: `ZCARD` for sorted-set queues (`crawler_trigger_queue` and `job_scoring_queue`) and `LLEN` for all list-based queues.
+- Activity summary queue depth keys include `crawler_trigger`, `crawler_ycombinator`, `crawler_hackernews`, `crawler_ats_job_extraction`, `crawler_levelsfyi`, `crawler_4dayweek`, `crawler_enrichment_ats`, `enrichment_heuristic_careers`, `enrichment_retiring_jobs`, and `job_scoring`.
 - Active workflows include `queued` and `running` states.
 
 ### GET /api/crawls/last-run/workflow-stats
@@ -102,6 +106,9 @@ Rules:
 - Identity-agnostic endpoint.
 - Includes only workflows with id prefix `crawler_`.
 - Stable order: `crawler_ycombinator`, `crawler_hackernews`, `crawler_levelsfyi`, `crawler_4dayweek`, `crawler_ats_job_extraction`.
+- Reads persisted `stats.crawler_workflow_last_runs.last_completed_by_workflow` first; falls back to the in-memory crawl hub when the document is missing, has no completed runs, or the read fails.
+- Per-workflow items include existing `discovered_jobs` and `discovered_companies` plus additive `inserted_jobs`, `updated_jobs`, `inserted_companies`, `updated_companies`, `run_id`, `completed_at`, `duration_ms`, and `status` when persisted. Hub fallback items have zero split counters and no persisted metadata.
+- `completed_at` is the latest completion timestamp across returned workflows.
 - If nothing has completed yet: `{ "completed_at": null, "workflows": [] }`.
 
 ### GET /api/crawls/workflow-cumulative-jobs
@@ -109,8 +116,10 @@ Rules:
 Response `200`: global cumulative discovered-job counters by crawler workflow.
 
 Rules:
-- Counters are global and persisted.
+- Counters are global and persisted in `stats.crawler_workflow_cumulative_jobs`.
 - Stable workflow order matches dashboard order.
+- Each item includes legacy `discovered_jobs_cumulative` plus additive split fields `inserted_jobs_cumulative`, `updated_jobs_cumulative`, `discovered_companies_cumulative`, `inserted_companies_cumulative`, and `updated_companies_cumulative`. Missing maps decode as zero.
+- Split counters begin with crawler runs recorded after the telemetry rollout; legacy totals remain unchanged.
 
 ### Admin Telemetry Endpoints (`GET /api/admin/crawls/*`)
 
@@ -119,8 +128,17 @@ Require a valid admin JWT (`ADMIN_JWT_SECRET`, `role == "admin"`). Missing or no
 - `GET /api/admin/crawls/activity-summary`: returns global Redis queue depths and currently active workflows across all users/runs, including legacy snapshots without `user_id` (same response shape as `GET /api/crawls/activity-summary`, without requiring a per-user JWT).
 - `GET /api/admin/crawls/last-run/workflow-stats`: returns the latest completed `crawler_` workflow stats (same response shape and ordering as `GET /api/crawls/last-run/workflow-stats`).
 - `GET /api/admin/crawls/workflow-cumulative-jobs`: returns global cumulative persisted discovery counters by `crawler_` workflow (same response shape and ordering as `GET /api/crawls/workflow-cumulative-jobs`).
+- `GET /api/admin/crawls/heuristic-careers-summary`: returns heuristic careers discovery outcomes, top missing vendors, and supported ATS counts from global `companies`.
+- `GET /api/admin/crawls/job-discovery-summary`: returns a read-only live job-discovery health summary aggregated from global `companies` and `job-descriptions`:
+  - `generated_at`: RFC3339 timestamp when the aggregation ran.
+  - `live_inventory`: `open_jobs` (`is_open != false`), `closed_jobs` (`is_open == false`), `new_jobs_24h` / `new_jobs_7d` (`created_at.seconds` within window), and `companies_with_open_jobs` (distinct company references on open jobs).
+  - `funnel`: `tracked_companies` (heuristic status in `ats_found`, `non_ats_careers_found`, `js_shell`, `not_found`), `ats_resolved_companies` (`ats_provider` and `ats_slug` both present/non-empty), `ats_companies_with_open_jobs` (`ats_resolved_companies` minus companies with zero open jobs, clamped at zero), and `open_jobs`.
+  - `platforms`: open-job counts grouped by `platform`, sorted by count descending then platform ascending.
+  - `operations`: `never_checked_companies` (no heuristic status), `due_retry_companies` (`next_retry_at <= now`), and `ats_companies_without_open_jobs`.
+  - `zero_job_ats_companies`: up to 10 ATS-resolved companies with no open jobs (`name`, `ats_provider`, `ats_slug`), sorted by name ascending.
+- `GET /api/admin/crawls/workflow-runs`: returns recent persisted crawler workflow run history from `stats.crawler_workflow_last_runs.history_by_workflow`, flattening all workflows, sorted by `completed_at` descending with stable tie-breaks, and defaulting to 20 results. Optional query params: `workflow_id` (exact workflow filter) and `limit` (positive integer clamped to 50; invalid values return `400`). Response is `{ "runs": [...] }` with `workflow_id`, `run_id`, `workflow_run_id`, `status`, `completed_at`, `duration_ms`, split/discovered job and company counts, `skipped`, `failed`, and optional `reason`. Missing history doc returns an empty `runs` array.
 
-These endpoints power the **Crawler Telemetry & Queues** section in Admin Settings (`/admin/settings`), allowing operational visibility to remain strictly under admin scope while user-facing views stay free of internal queue/workflow telemetry.
+These endpoints power the admin-only **Admin Dashboard** (`/admin/dashboard`) and **Crawler Telemetry & Queues** views, allowing operational visibility to remain strictly under admin scope while user-facing views stay free of internal queue/workflow telemetry. At API startup, idempotent global indexes are ensured for Phase 1/2 aggregates (`job-descriptions`: open+created_at, open+platform, open+company; `companies`: ATS provider+slug, heuristic status+next_retry_at); index-ensure failures log a warning without blocking startup.
 
 ### GET /api/crawls/stream
 

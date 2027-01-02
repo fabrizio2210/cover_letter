@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/db"
 	alertsdomain "github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/alerts"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/domains/identities"
 	"github.com/fabrizio2210/cover_letter/src/go/cmd/api/facade"
@@ -74,6 +75,8 @@ func main() {
 		admin.GET("/crawls/last-run/workflow-stats", facade.GetAdminLastRunWorkflowStats)
 		admin.GET("/crawls/workflow-cumulative-jobs", facade.GetAdminWorkflowCumulativeJobs)
 		admin.GET("/crawls/heuristic-careers-summary", facade.GetAdminHeuristicCareersSummary)
+		admin.GET("/crawls/job-discovery-summary", facade.GetAdminJobDiscoverySummary)
+		admin.GET("/crawls/workflow-runs", facade.GetAdminWorkflowRuns)
 
 		// Global collection mutations are admin-only.
 		admin.POST("/companies", facade.CreateCompany)
@@ -126,6 +129,12 @@ func main() {
 		auth.GET("/scoring/active", facade.GetActiveScoring)
 		auth.GET("/scoring/stream", facade.StreamScoringProgress)
 	}
+
+	indexCtx, cancelIndexes := context.WithTimeout(context.Background(), 15*time.Second)
+	if err := db.EnsureGlobalIndexes(indexCtx); err != nil {
+		log.Printf("warning: failed to ensure global MongoDB indexes: %v", err)
+	}
+	cancelIndexes()
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

@@ -43,10 +43,14 @@ func (m *mockMongoDatabase) Collection(name string) MongoCollectionIface {
 }
 
 type mockMongoCollection struct {
-	findOneFn func(ctx context.Context, filter interface{}) MongoSingleResultIface
+	findOneFn   func(ctx context.Context, filter interface{}) MongoSingleResultIface
+	aggregateFn func(ctx context.Context, pipeline interface{}) (MongoCursorIface, error)
 }
 
 func (m *mockMongoCollection) Aggregate(ctx context.Context, pipeline interface{}) (MongoCursorIface, error) {
+	if m.aggregateFn != nil {
+		return m.aggregateFn(ctx, pipeline)
+	}
 	return &mockMongoCursor{}, nil
 }
 
@@ -835,6 +839,13 @@ func TestGetActiveCrawls_OmitsSupersededQueuedLifecycleSnapshots(t *testing.T) {
 
 func TestGetLastRunWorkflowStats(t *testing.T) {
 	setTestGlobals(t)
+	SetMongoClientProvider(func() MongoClientIface {
+		return &mockMongoClient{db: &mockMongoDatabase{collections: map[string]MongoCollectionIface{
+			statsCollectionName: &mockMongoCollection{findOneFn: func(ctx context.Context, filter interface{}) MongoSingleResultIface {
+				return &mockMongoSingleResult{decodeFn: func(v interface{}) error { return mongo.ErrNoDocuments }}
+			}},
+		}}}
+	})
 
 	c, w := testctx.CreateGinTestContext(http.MethodGet, "/api/crawls/last-run/workflow-stats", nil)
 	GetLastRunWorkflowStats(c)

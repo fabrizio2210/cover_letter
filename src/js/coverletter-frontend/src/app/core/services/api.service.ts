@@ -160,6 +160,8 @@ export class ApiService {
           crawler_levelsfyi: 0,
           crawler_4dayweek: 0,
           crawler_enrichment_ats: 0,
+          enrichment_heuristic_careers: 0,
+          enrichment_retiring_jobs: 0,
           job_scoring: 0,
         },
       })));

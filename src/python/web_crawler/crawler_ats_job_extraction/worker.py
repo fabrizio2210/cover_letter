@@ -13,7 +13,7 @@ from src.python.web_crawler.redis_client import connect_redis
 from src.python.web_crawler.crawler_ats_job_extraction.workflow import run_crawler_ats_job_extraction
 from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
-from src.python.web_crawler.workflow_counters import increment_discovered_jobs_counter
+from src.python.web_crawler.workflow_counters import record_workflow_run
 from src.python.web_crawler.workflow_messages import parse_workflow_dispatch
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(message)s")
@@ -87,12 +87,20 @@ def worker_main(config: CrawlerConfig) -> None:
                     identity_database=user_database,
                 )
                 discovered_jobs = crawl_result.inserted_count + crawl_result.updated_count
-                increment_discovered_jobs_counter(
+                finished_at = utc_timestamp()
+                record_workflow_run(
                     config,
                     workflow_id=_WORKFLOW_ID,
-                    delta=discovered_jobs,
+                    run_id=run_id,
+                    workflow_run_id=workflow_run_id,
+                    status="completed",
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    inserted_jobs=crawl_result.inserted_count,
+                    updated_jobs=crawl_result.updated_count,
+                    skipped=crawl_result.skipped_count,
+                    failed=crawl_result.failed_count,
                 )
-                finished_at = utc_timestamp()
                 publish_progress(
                     redis_client,
                     config,
@@ -112,6 +120,16 @@ def worker_main(config: CrawlerConfig) -> None:
             except Exception as exc:
                 logger.exception("crawler_ats_job_extraction failed for identity %s: %s", identity_id, exc)
                 finished_at = utc_timestamp()
+                record_workflow_run(
+                    config,
+                    workflow_id=_WORKFLOW_ID,
+                    run_id=run_id,
+                    workflow_run_id=workflow_run_id,
+                    status="failed",
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    reason="run_failed",
+                )
                 publish_progress(
                     redis_client,
                     config,

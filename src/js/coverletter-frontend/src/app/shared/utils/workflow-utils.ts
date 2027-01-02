@@ -14,6 +14,7 @@ const workflowLabels: Record<WorkflowKey, string> = {
   queued: 'Queued',
   enrichment_ats_enrichment: 'ATS enrichment',
   enrichment_retiring_jobs: 'Retirement check',
+  enrichment_heuristic_careers: 'Heuristic careers discovery',
   crawler_ats_job_extraction: 'ATS extraction',
   crawler_ycombinator: 'YC discovery',
   crawler_hackernews: 'HN discovery',
@@ -27,7 +28,7 @@ export function getWorkflowLabel(workflow?: string | null): string {
     return 'Queued';
   }
 
-  return workflowLabels[workflow as WorkflowKey] || 'Queued';
+  return workflowLabels[workflow as WorkflowKey] || workflow;
 }
 
 export function getCrawlSnapshotKey(progress: Pick<CrawlProgress, 'workflow_run_id' | 'run_id' | 'identity_id' | 'workflow_id' | 'workflow'>): string {

@@ -265,8 +265,9 @@ Common output rules for crawler workflows:
 - Each crawler workflow must expose terminal workflow counters for dashboard visibility of the last completed parent run: `discovered_jobs` and `discovered_companies`.
 - `discovered_jobs` and `discovered_companies` are persisted-result counters only (`inserted + updated`) and must not include raw pre-filter candidates.
 - Workflow visibility counters must be non-negative integers.
-- Successful crawler workflow completions also increment global cumulative discovered-jobs counters in MongoDB (`stats` collection) using `inserted + updated` deltas.
-- Cumulative counters are keyed by `workflow_id` and exposed by API endpoint `GET /api/crawls/workflow-cumulative-jobs`.
+- Successful crawler workflow completions persist global cumulative counters in MongoDB (`stats` collection, `_id = crawler_workflow_cumulative_jobs`): legacy `discovered_jobs_by_workflow` (`inserted + updated`), plus split `inserted_jobs_by_workflow`, `updated_jobs_by_workflow`, `discovered_companies_by_workflow`, `inserted_companies_by_workflow`, and `updated_companies_by_workflow`. Legacy fields remain populated for compatibility.
+- Completed and failed crawler workflow runs also persist to `stats` (`_id = crawler_workflow_last_runs`): `last_completed_by_workflow` holds the latest completed run per workflow and `history_by_workflow` holds the last 20 runs per workflow in chronological append order with `$slice`. Each entry records `run_id`, `workflow_run_id`, `status`, `completed_at` (BSON date), `duration_ms`, inserted/updated/discovered job and company counts, `skipped`, `failed`, and `reason`. Failed runs append to history without replacing `last_completed_by_workflow`.
+- Cumulative counters and last-run documents are keyed by `workflow_id` and exposed by API endpoints `GET /api/crawls/workflow-cumulative-jobs`, `GET /api/crawls/last-run/workflow-stats`, and admin `GET /api/admin/crawls/workflow-runs`.
 
 Workflow visibility counter mapping:
 - `crawler_ycombinator`: `discovered_companies` may be positive; `discovered_jobs` must be `0`.
@@ -455,6 +456,7 @@ Rules that apply everywhere:
 |---|---|---|
 | `job-descriptions` (global DB) | read/insert/update | Store normalized job records |
 | `companies` (global DB) | read/insert/update | Resolve, create, and ATS-enrich company documents |
+| `stats` (global DB) | insert/update | Persist cumulative workflow counters and bounded last-run/history telemetry |
 | `identities` (per-user DB) | read | Resolve identity roles by `user_id + identity_id` |
 | `crawls` (per-user DB) | optional insert/update | Store crawl run summaries/telemetry if implemented |
 

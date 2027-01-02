@@ -63,6 +63,148 @@
   background: linear-gradient(90deg, #3b82f6, #60a5fa);
 }
 
+.metric-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.1rem;
+}
+
+.discovery-generated {
+  margin-top: 0.35rem !important;
+  font-size: 0.8rem !important;
+  color: #7c8ea8 !important;
+}
+
+.discovery-funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.9rem;
+}
+
+.discovery-funnel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.discovery-funnel-card strong {
+  font-size: 1.6rem;
+  color: #2563eb;
+}
+
+.discovery-funnel-card small {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.discovery-operations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.discovery-operations > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+  font-size: 0.85rem;
+}
+
+.discovery-operations strong {
+  font-size: 1.35rem;
+  color: #0f172a;
+}
+
+.metric-guide {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: #f8fafc;
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.metric-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.metric-guide ul {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.workflow-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.3rem 0 0.5rem;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.workflow-breakdown span {
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: #eef2ff;
+}
+
+.workflow-meta {
+  color: #64748b;
+  font-size: 0.76rem;
+}
+
+.workflow-runs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.workflow-run-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.65rem;
+  background: #f8fafc;
+}
+
+.workflow-run-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.workflow-run-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.78rem;
+  color: #475569;
+}
+
+.workflow-run-id {
+  color: #7c8ea8;
+  font-family: monospace;
+}
+
+.workflow-status-failed {
+  background: #fde2e1;
+  color: #9b1c1c;
+}
+
 @media (max-width: 900px) {
   .heuristic-lists {
     grid-template-columns: 1fr;

@@ -42,6 +42,8 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 | \`crawler_ats_job_extraction\` | Extracts jobs from ATS platforms |
 | \`crawler_4dayweek\` | Extracts jobs from 4dayweek.io |
 | \`crawler_levelsfyi\` | Extracts jobs from Levels.fyi |
+| \`enrichment_retiring_jobs\` | Marks closed jobs and removes stale ones |
+| \`enrichment_heuristic_careers\` | Discovers careers pages and supported ATS boards from company websites |
 
 ---
 
@@ -52,7 +54,7 @@ Crawl progress is tracked via SSE. The \`CrawlProgress\` type defines the status
 - **Onboarding & Guided Tour**: First-login **Welcome Modal** + 4-step cross-route **Spotlight Tour** (**Job Profiles** → **New Profile** → **Job Discovery** → **Find Jobs**), persisted per user (`JWT sub`) in `localStorage` and replayable on demand via the **Guided Tour** control in the app shell.
 - **Job Profiles** (`/dashboard/identities`): CRUD for user `Identity` profiles with softened copy, friendly Profile Name (auto-slugified for the API), target roles, optional per-profile **Automatic job search** toggle (`scheduled_crawl_enabled`), and weighted AI scoring preferences (including optional quick-add starter preferences during creation).
 - **Job Discovery** (`/dashboard/job-discovery`): Trigger (**Find Jobs**) and monitor user-scoped job searches; browse AI-scored jobs, filter matches, re-score jobs, and manage scheduled email alerts. Internal global queue backlogs and non-functional placeholder controls are excluded.
-- **Settings & Admin**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states; plus admin-only global settings and operational telemetry at `/admin/settings` (`global_settings` scope + admin telemetry endpoints, behind `adminGuard`) for viewing live crawler scheduler status, toggling global scheduled crawling, and inspecting global queue backlogs and per-workflow discovery metrics.
+- **Settings & Admin**: User-specific account settings at `/dashboard/settings` (`user_settings` scope): optional saved email address plus six-digit OTP email verification with resend cooldown and Verified/Not verified states; admin-only operational telemetry and metric explanations at `/admin/dashboard` (`GET /api/admin/crawls/*`, behind `adminGuard`) covering Job Discovery Health, heuristic careers outcomes, queues, workflows, and scheduler status; plus admin-only global settings at `/admin/settings` (`global_settings` scope) for toggling global scheduled crawling and viewing scheduler status.
 
 ### 4.1 Score Display Contract
 

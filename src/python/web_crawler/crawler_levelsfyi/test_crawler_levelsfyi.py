@@ -610,7 +610,7 @@ class CrawlerLevelsFyiWorkerTests(unittest.TestCase):
             patch("src.python.web_crawler.crawler_levelsfyi.worker.get_database", return_value=FakeDatabase()), \
             patch("src.python.web_crawler.crawler_levelsfyi.worker.get_user_database", return_value=FakeDatabase()), \
             patch("src.python.web_crawler.crawler_levelsfyi.worker.run_crawler_levelsfyi", return_value=result) as mock_run, \
-            patch("src.python.web_crawler.crawler_levelsfyi.worker.increment_discovered_jobs_counter") as mock_increment, \
+            patch("src.python.web_crawler.crawler_levelsfyi.worker.record_workflow_run") as mock_record, \
             patch("src.python.web_crawler.crawler_levelsfyi.worker._emit_enrichment_events") as mock_emit, \
             patch("src.python.web_crawler.crawler_levelsfyi.worker.publish_progress") as mock_publish, \
             patch("src.python.web_crawler.crawler_levelsfyi.worker.time.sleep", side_effect=StopIteration):
@@ -618,11 +618,15 @@ class CrawlerLevelsFyiWorkerTests(unittest.TestCase):
                 worker_module.worker_main(config)
 
         mock_run.assert_called_once()
-        mock_increment.assert_called_once_with(
-            config,
-            workflow_id="crawler_levelsfyi",
-            delta=2,
-        )
+        mock_record.assert_called_once()
+        record_kwargs = mock_record.call_args.kwargs
+        self.assertEqual(mock_record.call_args.args[0], config)
+        self.assertEqual(record_kwargs["workflow_id"], "crawler_levelsfyi")
+        self.assertEqual(record_kwargs["run_id"], "run-1")
+        self.assertEqual(record_kwargs["workflow_run_id"], "wf-1")
+        self.assertEqual(record_kwargs["status"], "completed")
+        self.assertEqual(record_kwargs["inserted_jobs"], 1)
+        self.assertEqual(record_kwargs["updated_jobs"], 1)
         mock_emit.assert_called_once()
         self.assertEqual(mock_emit.call_args.kwargs.get("user_id"), "test_user")
         statuses = [call.kwargs.get("status") for call in mock_publish.mock_calls if hasattr(call, "kwargs")]

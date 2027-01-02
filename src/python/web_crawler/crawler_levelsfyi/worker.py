@@ -18,7 +18,7 @@ from src.python.web_crawler.crawler_levelsfyi.workflow import (
 )
 from src.python.web_crawler.db import get_database, get_user_database
 from src.python.web_crawler.progress import publish_progress, utc_timestamp
-from src.python.web_crawler.workflow_counters import increment_discovered_jobs_counter
+from src.python.web_crawler.workflow_counters import record_workflow_run
 from src.python.web_crawler.workflow_messages import parse_workflow_dispatch
 
 logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(message)s")
@@ -118,12 +118,6 @@ def worker_main(config: CrawlerConfig) -> None:
                     identity_database=user_database,
                 )
 
-                increment_discovered_jobs_counter(
-                    config,
-                    workflow_id=_WORKFLOW_ID,
-                    delta=crawl_result.inserted_count + crawl_result.updated_count,
-                )
-
                 _emit_enrichment_events(
                     redis_client,
                     config,
@@ -135,6 +129,21 @@ def worker_main(config: CrawlerConfig) -> None:
                 )
 
                 finished_at = utc_timestamp()
+                record_workflow_run(
+                    config,
+                    workflow_id=_WORKFLOW_ID,
+                    run_id=run_id,
+                    workflow_run_id=workflow_run_id,
+                    status="completed",
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    inserted_jobs=crawl_result.inserted_count,
+                    updated_jobs=crawl_result.updated_count,
+                    inserted_companies=crawl_result.companies_inserted_count,
+                    updated_companies=crawl_result.companies_updated_count,
+                    skipped=crawl_result.skipped_count,
+                    failed=len(crawl_result.failed_urls),
+                )
                 publish_progress(
                     redis_client,
                     config,
@@ -172,6 +181,16 @@ def worker_main(config: CrawlerConfig) -> None:
                     "crawler_levelsfyi failed for identity %s: %s", identity_id, exc
                 )
                 finished_at = utc_timestamp()
+                record_workflow_run(
+                    config,
+                    workflow_id=_WORKFLOW_ID,
+                    run_id=run_id,
+                    workflow_run_id=workflow_run_id,
+                    status="failed",
+                    started_at=started_at,
+                    finished_at=finished_at,
+                    reason="run_failed",
+                )
                 publish_progress(
                     redis_client,
                     config,

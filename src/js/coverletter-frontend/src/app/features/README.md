@@ -3,6 +3,7 @@
 This directory contains route/domain-oriented frontend feature slices.
 
 Current features:
+- `admin`
 - `auth`
 - `dashboard`
 - `job-discovery`

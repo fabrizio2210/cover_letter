@@ -146,7 +146,8 @@ export interface CrawlProgress {
     | 'crawler_ats_job_extraction'
     | 'crawler_4dayweek'
     | 'crawler_levelsfyi'
-    | 'enrichment_retiring_jobs';
+    | 'enrichment_retiring_jobs'
+    | 'enrichment_heuristic_careers';
   identity_id: string;
   status: 'queued' | 'running' | 'completed' | 'failed' | 'rejected';
   workflow:
@@ -158,6 +159,7 @@ export interface CrawlProgress {
     | 'crawler_4dayweek'
     | 'crawler_levelsfyi'
     | 'enrichment_retiring_jobs'
+    | 'enrichment_heuristic_careers'
     | 'finalizing';
   message?: string;
   estimated_total: number;
@@ -183,15 +185,25 @@ export interface ScoringProgress {
   reason?: string;
 }
 
+export type DashboardWorkflowId =
+  | 'crawler_ycombinator'
+  | 'crawler_hackernews'
+  | 'crawler_ats_job_extraction'
+  | 'crawler_4dayweek'
+  | 'crawler_levelsfyi';
+
 export interface LastRunWorkflowStatsItem {
-  workflow_id:
-    | 'crawler_ycombinator'
-    | 'crawler_hackernews'
-    | 'crawler_ats_job_extraction'
-    | 'crawler_4dayweek'
-    | 'crawler_levelsfyi';
+  workflow_id: DashboardWorkflowId;
   discovered_jobs: number;
   discovered_companies: number;
+  inserted_jobs?: number;
+  updated_jobs?: number;
+  inserted_companies?: number;
+  updated_companies?: number;
+  run_id?: string;
+  completed_at?: string | Timestamp | null;
+  duration_ms?: number;
+  status?: string;
 }
 
 export interface LastRunWorkflowStatsResponse {
@@ -200,17 +212,39 @@ export interface LastRunWorkflowStatsResponse {
 }
 
 export interface WorkflowCumulativeJobsItem {
-  workflow_id:
-    | 'crawler_ycombinator'
-    | 'crawler_hackernews'
-    | 'crawler_ats_job_extraction'
-    | 'crawler_4dayweek'
-    | 'crawler_levelsfyi';
+  workflow_id: DashboardWorkflowId;
   discovered_jobs_cumulative: number;
+  inserted_jobs_cumulative?: number;
+  updated_jobs_cumulative?: number;
+  discovered_companies_cumulative?: number;
+  inserted_companies_cumulative?: number;
+  updated_companies_cumulative?: number;
 }
 
 export interface WorkflowCumulativeJobsResponse {
   workflows: WorkflowCumulativeJobsItem[];
+}
+
+export interface WorkflowRunItem {
+  workflow_id: string;
+  run_id: string;
+  workflow_run_id: string;
+  status: string;
+  completed_at?: string | Timestamp | null;
+  duration_ms: number;
+  inserted_jobs: number;
+  updated_jobs: number;
+  discovered_jobs: number;
+  inserted_companies: number;
+  updated_companies: number;
+  discovered_companies: number;
+  skipped: number;
+  failed: number;
+  reason?: string;
+}
+
+export interface WorkflowRunsResponse {
+  runs: WorkflowRunItem[];
 }
 
 export interface ActiveWorkflowItem {
@@ -227,6 +261,8 @@ export interface ActivityQueueDepth {
   crawler_levelsfyi: number;
   crawler_4dayweek: number;
   crawler_enrichment_ats: number;
+  enrichment_heuristic_careers: number;
+  enrichment_retiring_jobs: number;
   job_scoring: number;
 }
 
@@ -262,6 +298,47 @@ export interface HeuristicCareersSummaryResponse {
   outcomes: HeuristicCareersOutcomes;
   top_missing_vendors: HeuristicMissingVendor[];
   supported_ats: HeuristicSupportedATS[];
+}
+
+export interface JobDiscoveryLiveInventory {
+  open_jobs: number;
+  closed_jobs: number;
+  new_jobs_24h: number;
+  new_jobs_7d: number;
+  companies_with_open_jobs: number;
+}
+
+export interface JobDiscoveryFunnel {
+  tracked_companies: number;
+  ats_resolved_companies: number;
+  ats_companies_with_open_jobs: number;
+  open_jobs: number;
+}
+
+export interface JobDiscoveryPlatformCount {
+  platform: string;
+  open_jobs: number;
+}
+
+export interface JobDiscoveryOperations {
+  never_checked_companies: number;
+  due_retry_companies: number;
+  ats_companies_without_open_jobs: number;
+}
+
+export interface ZeroJobATSCompany {
+  name: string;
+  ats_provider: string;
+  ats_slug: string;
+}
+
+export interface JobDiscoverySummaryResponse {
+  generated_at: string;
+  live_inventory: JobDiscoveryLiveInventory;
+  funnel: JobDiscoveryFunnel;
+  platforms: JobDiscoveryPlatformCount[];
+  operations: JobDiscoveryOperations;
+  zero_job_ats_companies: ZeroJobATSCompany[];
 }
 
 export interface JobAlertFilter {

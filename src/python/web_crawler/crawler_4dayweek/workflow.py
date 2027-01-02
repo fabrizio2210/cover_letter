@@ -243,7 +243,11 @@ def run_crawler_4dayweek(
             )
         )
 
-    _, _, all_company_ids = upsert_companies(companies_collection, discovered_companies)
+    companies_inserted, companies_updated, all_company_ids = upsert_companies(
+        companies_collection, discovered_companies
+    )
+    result.companies_inserted_count += companies_inserted
+    result.companies_updated_count += companies_updated
     canonical_to_oid = _merge_company_lookup(companies_collection, discovered_canonical_names, all_company_ids)
     result.new_company_ids = []
     for canonical, oid in canonical_to_oid.items():
@@ -276,7 +280,7 @@ def run_crawler_4dayweek(
                 company_oid = existing["_id"]
                 canonical_to_oid[canonical] = company_oid
             else:
-                _, _, new_ids = upsert_companies(
+                inline_inserted, inline_updated, new_ids = upsert_companies(
                     companies_collection,
                     [
                         DiscoveredCompany(
@@ -288,6 +292,8 @@ def run_crawler_4dayweek(
                         )
                     ],
                 )
+                result.companies_inserted_count += inline_inserted
+                result.companies_updated_count += inline_updated
                 if new_ids:
                     company_oid = _to_object_id(new_ids[0])
                     if company_oid is not None:

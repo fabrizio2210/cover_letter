@@ -36,6 +36,8 @@ func buildAdminTelemetryRouter(secret []byte) *gin.Engine {
 	admin.GET("/crawls/last-run/workflow-stats", GetAdminLastRunWorkflowStats)
 	admin.GET("/crawls/workflow-cumulative-jobs", GetAdminWorkflowCumulativeJobs)
 	admin.GET("/crawls/heuristic-careers-summary", GetAdminHeuristicCareersSummary)
+	admin.GET("/crawls/job-discovery-summary", GetAdminJobDiscoverySummary)
+	admin.GET("/crawls/workflow-runs", GetAdminWorkflowRuns)
 	return router
 }
 
@@ -58,6 +60,8 @@ func TestAdminCrawlTelemetryRequiresAdminJWT(t *testing.T) {
 		"/api/admin/crawls/last-run/workflow-stats",
 		"/api/admin/crawls/workflow-cumulative-jobs",
 		"/api/admin/crawls/heuristic-careers-summary",
+		"/api/admin/crawls/job-discovery-summary",
+		"/api/admin/crawls/workflow-runs",
 	}
 
 	adminToken := signedToken(t, adminSecret, jwt.MapClaims{
@@ -130,14 +134,16 @@ func TestAdminCrawlTelemetryResponses(t *testing.T) {
 
 	SetQueueDepthsProvider(func(queueNames map[string]string) map[string]int64 {
 		return map[string]int64{
-			queueCrawlerTrigger:       3,
-			queueCrawlerYCombinator:   1,
-			queueJobScoring:           4,
-			queueCrawlerHackerNews:    0,
-			queueCrawlerATSExtraction: 0,
-			queueCrawlerLevelsfyi:     0,
-			queueCrawler4DayWeek:      0,
-			queueCrawlerEnrichmentAts: 0,
+			queueCrawlerTrigger:             3,
+			queueCrawlerYCombinator:         1,
+			queueJobScoring:                 4,
+			queueCrawlerHackerNews:          0,
+			queueCrawlerATSExtraction:       0,
+			queueCrawlerLevelsfyi:           0,
+			queueCrawler4DayWeek:            0,
+			queueCrawlerEnrichmentAts:       0,
+			queueEnrichmentHeuristicCareers: 6,
+			queueEnrichmentRetiringJobs:     2,
 		}
 	})
 
@@ -196,7 +202,8 @@ func TestAdminCrawlTelemetryResponses(t *testing.T) {
 	if err := json.Unmarshal(activityRec.Body.Bytes(), &activity); err != nil {
 		t.Fatalf("invalid activity summary JSON: %v", err)
 	}
-	if activity.GlobalQueueDepth.CrawlerTrigger != 3 || activity.GlobalQueueDepth.JobScoring != 4 {
+	if activity.GlobalQueueDepth.CrawlerTrigger != 3 || activity.GlobalQueueDepth.JobScoring != 4 ||
+		activity.GlobalQueueDepth.EnrichmentHeuristicCareers != 6 || activity.GlobalQueueDepth.EnrichmentRetiringJobs != 2 {
 		t.Fatalf("unexpected queue depths: %+v", activity.GlobalQueueDepth)
 	}
 	if len(activity.ActiveWorkflows) != 1 || activity.ActiveWorkflows[0].WorkflowID != workflowCrawlerYCombinator {

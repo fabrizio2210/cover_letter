@@ -6,19 +6,22 @@ import {
   ActivitySummaryResponse,
   CrawlerSchedulerStatus,
   HeuristicCareersSummaryResponse,
+  JobDiscoverySummaryResponse,
   LastRunWorkflowStatsItem,
   LastRunWorkflowStatsResponse,
   Timestamp,
   WorkflowCumulativeJobsItem,
   WorkflowCumulativeJobsResponse,
+  WorkflowRunsResponse,
 } from '../../shared/models/models';
 import { dashboardWorkflowOrder, getWorkflowLabel } from '../../shared/utils/workflow-utils';
+import { MetricInfoComponent } from '../../shared/components/metric-info.component';
 import { AdminNavComponent } from './admin-nav.component';
 
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, AdminNavComponent],
+  imports: [CommonModule, AdminNavComponent, MetricInfoComponent],
   templateUrl: './admin-dashboard.component.html',
   styleUrls: ['../settings/admin-settings.component.css', './admin-dashboard.component.css'],
 })
@@ -41,9 +44,17 @@ export class AdminDashboardComponent implements OnInit {
   loadingWorkflowStats = true;
   lastRunWorkflowStatsError = false;
 
+  workflowRuns: WorkflowRunsResponse = { runs: [] };
+  loadingWorkflowRuns = true;
+  workflowRunsError = false;
+
   heuristicSummary: HeuristicCareersSummaryResponse | null = null;
   heuristicSummaryLoading = true;
   heuristicSummaryError = false;
+
+  jobDiscoverySummary: JobDiscoverySummaryResponse | null = null;
+  jobDiscoverySummaryLoading = true;
+  jobDiscoverySummaryError = false;
 
   ngOnInit(): void {
     this.refresh();
@@ -53,6 +64,7 @@ export class AdminDashboardComponent implements OnInit {
     this.loadStatus();
     this.loadTelemetry();
     this.loadHeuristicSummary();
+    this.loadJobDiscoverySummary();
   }
 
   loadStatus(): void {
@@ -75,6 +87,7 @@ export class AdminDashboardComponent implements OnInit {
     this.loadActivitySummary();
     this.loadWorkflowCumulativeJobs();
     this.loadLastRunWorkflowStats();
+    this.loadWorkflowRuns();
   }
 
   loadHeuristicSummary(): void {
@@ -89,6 +102,22 @@ export class AdminDashboardComponent implements OnInit {
         this.heuristicSummary = null;
         this.heuristicSummaryError = true;
         this.heuristicSummaryLoading = false;
+      },
+    });
+  }
+
+  loadJobDiscoverySummary(): void {
+    this.jobDiscoverySummaryLoading = true;
+    this.jobDiscoverySummaryError = false;
+    this.schedulerService.getJobDiscoverySummary().subscribe({
+      next: (summary) => {
+        this.jobDiscoverySummary = summary;
+        this.jobDiscoverySummaryLoading = false;
+      },
+      error: () => {
+        this.jobDiscoverySummary = null;
+        this.jobDiscoverySummaryError = true;
+        this.jobDiscoverySummaryLoading = false;
       },
     });
   }
@@ -141,6 +170,22 @@ export class AdminDashboardComponent implements OnInit {
     });
   }
 
+  loadWorkflowRuns(): void {
+    this.loadingWorkflowRuns = true;
+    this.workflowRunsError = false;
+    this.schedulerService.getWorkflowRuns(undefined, 20).subscribe({
+      next: (response) => {
+        this.workflowRuns = response || { runs: [] };
+        this.loadingWorkflowRuns = false;
+      },
+      error: () => {
+        this.workflowRuns = { runs: [] };
+        this.loadingWorkflowRuns = false;
+        this.workflowRunsError = true;
+      },
+    });
+  }
+
   statusLabel(): string {
     if (!this.status) {
       return '';
@@ -164,12 +209,30 @@ export class AdminDashboardComponent implements OnInit {
     return this.status.effective_enabled ? 'enabled' : 'disabled';
   }
 
-  formatTimestamp(value: Timestamp | null | undefined): string {
+  formatTimestamp(value: Timestamp | string | null | undefined): string {
     if (!value) {
       return '—';
     }
-    const date = new Date((value.seconds || 0) * 1000 + Math.floor((value.nanos || 0) / 1_000_000));
+    const date = typeof value === 'string'
+      ? new Date(value)
+      : new Date((value.seconds || 0) * 1000 + Math.floor((value.nanos || 0) / 1_000_000));
     return Number.isNaN(date.getTime()) ? '—' : date.toISOString().replace('.000Z', 'Z');
+  }
+
+  formatDuration(durationMs: number | undefined): string {
+    if (!durationMs || durationMs <= 0) {
+      return '—';
+    }
+    if (durationMs < 1000) {
+      return `${durationMs} ms`;
+    }
+    const totalSeconds = durationMs / 1000;
+    if (totalSeconds < 60) {
+      return `${totalSeconds.toFixed(1)} s`;
+    }
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = Math.round(totalSeconds % 60);
+    return `${minutes}m ${seconds}s`;
   }
 
   get workflowStatsRows(): LastRunWorkflowStatsItem[] {
@@ -219,8 +282,44 @@ export class AdminDashboardComponent implements OnInit {
     return getWorkflowLabel(workflowId);
   }
 
+  get jobDiscoveryGeneratedAtLabel(): string {
+    if (!this.jobDiscoverySummary?.generated_at) {
+      return '';
+    }
+    const date = new Date(this.jobDiscoverySummary.generated_at);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+  }
+
+  get atsCompaniesWithOpenJobsRate(): number {
+    const funnel = this.jobDiscoverySummary?.funnel;
+    if (!funnel || funnel.ats_resolved_companies <= 0) {
+      return 0;
+    }
+    return Math.round((funnel.ats_companies_with_open_jobs / funnel.ats_resolved_companies) * 100);
+  }
+
   getCumulativeCounterLabel(workflowId: WorkflowCumulativeJobsItem['workflow_id']): string {
-    return workflowId === 'crawler_ycombinator' ? 'Discovered companies' : 'Discovered jobs';
+    return this.isCompanyDiscoveryWorkflow(workflowId) ? 'Discovered companies' : 'Discovered jobs';
+  }
+
+  getCumulativeInserted(item: WorkflowCumulativeJobsItem): number {
+    return this.isCompanyDiscoveryWorkflow(item.workflow_id)
+      ? (item.inserted_companies_cumulative ?? 0)
+      : (item.inserted_jobs_cumulative ?? 0);
+  }
+
+  getCumulativeUpdated(item: WorkflowCumulativeJobsItem): number {
+    return this.isCompanyDiscoveryWorkflow(item.workflow_id)
+      ? (item.updated_companies_cumulative ?? 0)
+      : (item.updated_jobs_cumulative ?? 0);
+  }
+
+  hasCumulativeBreakdown(item: WorkflowCumulativeJobsItem): boolean {
+    return this.getCumulativeInserted(item) + this.getCumulativeUpdated(item) > 0;
+  }
+
+  private isCompanyDiscoveryWorkflow(workflowId: string): boolean {
+    return workflowId === 'crawler_ycombinator' || workflowId === 'crawler_hackernews';
   }
 
   isQueueEmpty(queueDepth: ActivityQueueDepth | null | undefined): boolean {
@@ -234,6 +333,8 @@ export class AdminDashboardComponent implements OnInit {
       queueDepth.crawler_levelsfyi === 0 &&
       queueDepth.crawler_4dayweek === 0 &&
       queueDepth.crawler_enrichment_ats === 0 &&
+      queueDepth.enrichment_heuristic_careers === 0 &&
+      queueDepth.enrichment_retiring_jobs === 0 &&
       queueDepth.job_scoring === 0;
   }
 }

@@ -5,10 +5,255 @@
     <div>
       <p class="eyebrow">Administration</p>
       <h3>Admin Dashboard</h3>
-      <p class="page-description">Operational statistics for heuristic discovery, queues, workflows, and the scheduler.</p>
+      <p class="page-description">Operational statistics for job discovery, heuristic discovery, queues, workflows, and the scheduler.</p>
     </div>
     <button type="button" class="secondary-button" (click)="refresh()">Refresh</button>
   </header>
+
+  <section class="telemetry-section" aria-labelledby="job-discovery-heading">
+    <div class="section-intro">
+      <h4 id="job-discovery-heading">Job Discovery Health</h4>
+      <p>Live job inventory and discovery funnel from tracked companies through ATS resolution to open jobs.</p>
+      @if (jobDiscoveryGeneratedAtLabel) {
+        <p class="discovery-generated">Updated {{ jobDiscoveryGeneratedAtLabel }}</p>
+      }
+    </div>
+
+    <section class="settings-card telemetry-card" aria-labelledby="job-discovery-summary-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="job-discovery-summary-heading">Discovery inventory &amp; funnel</h5>
+          <p>Computed from global companies and job-descriptions collections.</p>
+        </div>
+      </div>
+
+      @if (jobDiscoverySummaryLoading) {
+        <p class="telemetry-muted">Loading job discovery health…</p>
+      } @else if (jobDiscoverySummaryError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load job discovery health.</span>
+          <button type="button" class="link-button" (click)="loadJobDiscoverySummary()">Retry</button>
+        </div>
+      } @else if (jobDiscoverySummary) {
+        <div class="telemetry-subsection">
+          <h6>Discovery funnel</h6>
+          <div class="discovery-funnel-grid">
+            <article class="telemetry-metric-card discovery-funnel-card">
+              <span class="metric-label">
+                Tracked companies
+                <app-metric-info
+                  label="Tracked companies"
+                  definition="Companies that have a heuristic careers result."
+                  formula="ats_found + non_ats_careers_found + js_shell + not_found. Excludes never-checked companies and terminal failures."
+                  source="companies.heuristic_careers_enrichment.status"
+                  action="If this stays flat while never-checked grows, check the heuristic careers queue and worker."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.funnel.tracked_companies }}</strong>
+            </article>
+            <article class="telemetry-metric-card discovery-funnel-card">
+              <span class="metric-label">
+                ATS-resolved companies
+                <app-metric-info
+                  label="ATS-resolved companies"
+                  definition="Companies with both an ATS provider and an ATS slug, allowing the ATS job extraction workflow to read their board."
+                  formula="Companies where ats_provider and ats_slug are both present and non-empty."
+                  source="companies.ats_provider, companies.ats_slug"
+                  action="Companies missing one of these fields still need ATS enrichment or heuristic discovery."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.funnel.ats_resolved_companies }}</strong>
+            </article>
+            <article class="telemetry-metric-card discovery-funnel-card">
+              <span class="metric-label">
+                ATS companies with open jobs
+                <app-metric-info
+                  label="ATS companies with open jobs"
+                  definition="ATS-resolved companies that currently have at least one open job."
+                  formula="ATS-resolved companies minus ATS-resolved companies with no open jobs."
+                  source="companies joined with open job-descriptions"
+                  action="Low conversion points at ATS extraction failures or boards with no matching roles."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.funnel.ats_companies_with_open_jobs }}</strong>
+              @if (jobDiscoverySummary.funnel.ats_resolved_companies > 0) {
+                <small>{{ atsCompaniesWithOpenJobsRate }}% of ATS-resolved companies</small>
+              } @else {
+                <small>No ATS-resolved companies yet</small>
+              }
+            </article>
+          </div>
+        </div>
+
+        <div class="telemetry-subsection">
+          <h6>Live job inventory</h6>
+          <div class="heuristic-summary-grid">
+            <article class="telemetry-metric-card">
+              <span class="metric-label">
+                Open jobs
+                <app-metric-info
+                  label="Open jobs"
+                  definition="Current unique job documents that are not marked closed."
+                  formula="Job documents where is_open is not false."
+                  source="job-descriptions"
+                  action="This is the source of truth for current inventory; use it instead of cumulative discoveries."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.live_inventory.open_jobs }}</strong>
+            </article>
+            <article class="telemetry-metric-card">
+              <span class="metric-label">
+                New jobs (24h)
+                <app-metric-info
+                  label="New jobs (24h)"
+                  definition="Jobs first inserted during the last 24 hours."
+                  formula="Job documents where created_at.seconds is within the last 24 hours."
+                  source="job-descriptions.created_at"
+                  action="A drop to zero after a successful crawl usually points at role filtering, ATS extraction, or missing ATS slugs."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.live_inventory.new_jobs_24h }}</strong>
+            </article>
+            <article class="telemetry-metric-card">
+              <span class="metric-label">
+                New jobs (7d)
+                <app-metric-info
+                  label="New jobs (7d)"
+                  definition="Jobs first inserted during the last 7 days."
+                  formula="Job documents where created_at.seconds is within the last 7 days."
+                  source="job-descriptions.created_at"
+                  action="Compare with the weekly crawl schedule and queue backlog to spot stalled discovery."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.live_inventory.new_jobs_7d }}</strong>
+            </article>
+            <article class="telemetry-metric-card">
+              <span class="metric-label">
+                Closed jobs
+                <app-metric-info
+                  label="Closed jobs"
+                  definition="Job documents marked closed by the retirement check workflow."
+                  formula="Job documents where is_open is false."
+                  source="job-descriptions.is_open"
+                  action="Closed jobs older than 60 days are removed automatically; a sudden spike can mean a source started returning 404s."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.live_inventory.closed_jobs }}</strong>
+            </article>
+            <article class="telemetry-metric-card">
+              <span class="metric-label">
+                Companies with open jobs
+                <app-metric-info
+                  label="Companies with open jobs"
+                  definition="Distinct companies linked to at least one open job."
+                  formula="Distinct non-empty company references across open job documents."
+                  source="job-descriptions.company"
+                  action="Use alongside ATS companies with open jobs to see non-ATS sources such as 4dayweek and Levels.fyi."
+                ></app-metric-info>
+              </span>
+              <strong>{{ jobDiscoverySummary.live_inventory.companies_with_open_jobs }}</strong>
+            </article>
+          </div>
+        </div>
+
+        <div class="heuristic-lists">
+          <div class="heuristic-list-card">
+            <h6>
+              Open jobs by platform
+              <app-metric-info
+                label="Open jobs by platform"
+                definition="Open job documents grouped by source platform."
+                formula="Count of open jobs grouped by platform."
+                source="job-descriptions.platform"
+                action="A single platform dominating or disappearing can indicate one ATS adapter or source workflow is unhealthy."
+              ></app-metric-info>
+            </h6>
+            @if (jobDiscoverySummary.platforms.length > 0) {
+              <div class="queue-items">
+                @for (platform of jobDiscoverySummary.platforms; track platform.platform) {
+                  <div class="queue-item">
+                    <span>{{ platform.platform }}</span>
+                    <strong>{{ platform.open_jobs }}</strong>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="telemetry-muted">No open jobs recorded yet.</p>
+            }
+          </div>
+
+          <div class="heuristic-list-card">
+            <h6>
+              ATS companies with no open jobs
+              <app-metric-info
+                label="ATS companies with no open jobs"
+                definition="ATS-resolved companies that currently have no open job documents."
+                formula="ATS-resolved companies with zero matching open job-descriptions."
+                source="companies joined with job-descriptions"
+                action="Check whether ATS job extraction is failing for these companies, their board slug is wrong, or they simply have no matching roles."
+              ></app-metric-info>
+            </h6>
+            @if (jobDiscoverySummary.operations.ats_companies_without_open_jobs > 0) {
+              <p class="queue-note">
+                {{ jobDiscoverySummary.operations.ats_companies_without_open_jobs }} of {{ jobDiscoverySummary.funnel.ats_resolved_companies }} ATS-resolved companies have no open jobs
+              </p>
+              <div class="queue-items">
+                @for (company of jobDiscoverySummary.zero_job_ats_companies; track company.name + company.ats_provider + company.ats_slug) {
+                  <div class="queue-item">
+                    <span>{{ company.name }}</span>
+                    <strong>{{ company.ats_provider }}/{{ company.ats_slug }}</strong>
+                  </div>
+                }
+              </div>
+            } @else if (jobDiscoverySummary.funnel.ats_resolved_companies > 0) {
+              <p class="telemetry-muted">Every ATS-resolved company has at least one open job.</p>
+            } @else {
+              <p class="telemetry-muted">No ATS-resolved companies yet.</p>
+            }
+          </div>
+        </div>
+
+        <div class="discovery-operations">
+          <div>
+            <span class="metric-label">
+              Never heuristic-checked
+              <app-metric-info
+                label="Never heuristic-checked"
+                definition="Companies with no heuristic careers status yet."
+                formula="Companies where heuristic_careers_enrichment.status is missing or empty."
+                source="companies.heuristic_careers_enrichment.status"
+                action="A growing number means companies are not reaching the heuristic worker or the fallback is disabled."
+              ></app-metric-info>
+            </span>
+            <strong>{{ jobDiscoverySummary.operations.never_checked_companies }}</strong>
+          </div>
+          <div>
+            <span class="metric-label">
+              Retry due
+              <app-metric-info
+                label="Retry due"
+                definition="Companies whose heuristic retry cooldown has elapsed."
+                formula="Companies where next_retry_at is set and not in the future."
+                source="companies.heuristic_careers_enrichment.next_retry_at"
+                action="If this grows while the heuristic queue is empty, check whether failed or non-ATS companies are being re-enqueued."
+              ></app-metric-info>
+            </span>
+            <strong>{{ jobDiscoverySummary.operations.due_retry_companies }}</strong>
+          </div>
+        </div>
+      }
+    </section>
+
+    <details class="metric-guide">
+      <summary>How to read these metrics</summary>
+      <ul>
+        <li>Open jobs and closed jobs are live counts from job-descriptions; new jobs use first-insert time.</li>
+        <li>ATS-resolved companies have both an ATS provider and slug. ATS companies with no open jobs are the best starting point for extraction issues.</li>
+        <li>All-time cumulative counters include updates to existing jobs; the New/Updated split starts from the first completed run recorded by the latest crawler telemetry release.</li>
+        <li>Queue depth shows waiting work, not failures. A growing queue with an idle worker usually means the worker is stopped or blocked.</li>
+      </ul>
+    </details>
+  </section>
 
   <section class="telemetry-section" aria-labelledby="heuristic-heading">
     <div class="section-intro">
@@ -33,17 +278,98 @@
         </div>
       } @else if (heuristicSummary) {
         <div class="heuristic-summary-grid">
-          <article class="telemetry-metric-card"><span>Tracked companies</span><strong>{{ heuristicSummary.tracked_companies }}</strong></article>
-          <article class="telemetry-metric-card"><span>ATS found</span><strong>{{ heuristicSummary.outcomes.ats_found }}</strong></article>
-          <article class="telemetry-metric-card"><span>Non-ATS careers pages</span><strong>{{ heuristicSummary.outcomes.non_ats_careers_found }}</strong></article>
-          <article class="telemetry-metric-card"><span>JS shells</span><strong>{{ heuristicSummary.outcomes.js_shell }}</strong></article>
-          <article class="telemetry-metric-card"><span>Not found</span><strong>{{ heuristicSummary.outcomes.not_found }}</strong></article>
-          <article class="telemetry-metric-card"><span>Terminal failures</span><strong>{{ heuristicSummary.outcomes.terminal_failure }}</strong></article>
+          <article class="telemetry-metric-card">
+            <span class="metric-label">
+              Tracked companies
+              <app-metric-info
+                label="Tracked companies"
+                definition="Companies that have a heuristic careers result."
+                formula="ats_found + non_ats_careers_found + js_shell + not_found; excludes never-checked companies and terminal failures."
+                source="companies.heuristic_careers_enrichment.status"
+                action="Check Never heuristic-checked in Job Discovery Health if this is lower than expected."
+              ></app-metric-info>
+            </span>
+            <strong>{{ heuristicSummary.tracked_companies }}</strong>
+          </article>
+          <article class="telemetry-metric-card">
+            <span class="metric-label">
+              ATS found
+              <app-metric-info
+                label="ATS found"
+                definition="Companies where heuristic discovery resolved a supported ATS provider and slug."
+                formula="Companies with heuristic status ats_found."
+                source="companies.heuristic_careers_enrichment.status"
+                action="These companies feed ATS job extraction; watch ATS companies with no open jobs."
+              ></app-metric-info>
+            </span>
+            <strong>{{ heuristicSummary.outcomes.ats_found }}</strong>
+          </article>
+          <article class="telemetry-metric-card">
+            <span class="metric-label">
+              Non-ATS careers pages
+              <app-metric-info
+                label="Non-ATS careers pages"
+                definition="Companies with a careers page but no supported ATS detected."
+                formula="Companies with heuristic status non_ats_careers_found."
+                source="companies.heuristic_careers_enrichment.status"
+                action="High totals suggest unsupported ATS vendors or custom career pages worth adding adapters for."
+              ></app-metric-info>
+            </span>
+            <strong>{{ heuristicSummary.outcomes.non_ats_careers_found }}</strong>
+          </article>
+          <article class="telemetry-metric-card">
+            <span class="metric-label">
+              JS shells
+              <app-metric-info
+                label="JS shells"
+                definition="Careers pages that looked like client-rendered app shells with little crawlable content."
+                formula="Companies with heuristic status js_shell."
+                source="companies.heuristic_careers_enrichment.status"
+                action="If this grows, consider adding JavaScript rendering support."
+              ></app-metric-info>
+            </span>
+            <strong>{{ heuristicSummary.outcomes.js_shell }}</strong>
+          </article>
+          <article class="telemetry-metric-card">
+            <span class="metric-label">
+              Not found
+              <app-metric-info
+                label="Not found"
+                definition="Companies where heuristic discovery could not identify a careers page."
+                formula="Companies with heuristic status not_found."
+                source="companies.heuristic_careers_enrichment.status"
+                action="These companies are retried after the configured heuristic cooldown."
+              ></app-metric-info>
+            </span>
+            <strong>{{ heuristicSummary.outcomes.not_found }}</strong>
+          </article>
+          <article class="telemetry-metric-card">
+            <span class="metric-label">
+              Terminal failures
+              <app-metric-info
+                label="Terminal failures"
+                definition="Companies with a terminal ATS enrichment failure record."
+                formula="Companies where enrichment_ats_enrichment_terminal_failure exists."
+                source="companies.enrichment_ats_enrichment_terminal_failure"
+                action="Counted separately from tracked companies; investigate repeated failures or unsupported domains."
+              ></app-metric-info>
+            </span>
+            <strong>{{ heuristicSummary.outcomes.terminal_failure }}</strong>
+          </article>
         </div>
 
         <div class="heuristic-lists">
           <div class="heuristic-list-card">
-            <h6>Top missing vendors</h6>
+            <h6>
+              Top missing vendors
+              <app-metric-info
+                label="Top missing vendors"
+                definition="Detected careers vendors that are not yet supported ATS providers, grouped by vendor."
+                formula="Companies with vendor hints grouped by detected_vendor and status; supported vendors are excluded."
+                source="companies.heuristic_careers_enrichment.detected_vendor"
+                action="Prioritize vendors with high counts for new adapter support."
+              ></app-metric-info>
+            </h6>
             <p class="queue-note">{{ heuristicSummary.vendor_hinted_companies }} companies with vendor hints</p>
             @if (heuristicSummary.top_missing_vendors.length > 0) {
               <div class="vendor-list">
@@ -65,7 +391,16 @@
           </div>
 
           <div class="heuristic-list-card">
-            <h6>Supported ATS found by heuristic</h6>
+            <h6>
+              Supported ATS found by heuristic
+              <app-metric-info
+                label="Supported ATS found by heuristic"
+                definition="Companies where heuristic discovery detected a supported ATS provider."
+                formula="Companies with a supported vendor hint (greenhouse, lever, ashby)."
+                source="companies.heuristic_careers_enrichment.detected_vendor"
+                action="These boards are eligible for ATS job extraction."
+              ></app-metric-info>
+            </h6>
             @if (heuristicSummary.supported_ats.length > 0) {
               <div class="queue-items">
                 @for (provider of heuristicSummary.supported_ats; track provider.vendor) {
@@ -90,7 +425,16 @@
     <section class="settings-card telemetry-card" aria-labelledby="scheduler-status-heading">
       <div class="card-header">
         <div>
-          <h5 id="scheduler-status-heading">Crawler Scheduler</h5>
+          <h5 id="scheduler-status-heading">
+            Crawler Scheduler
+            <app-metric-info
+              label="Crawler Scheduler"
+              definition="Runtime status of the service that enqueues scheduled crawls from each profile's automatic job search setting."
+              formula="Read from the scheduler heartbeat and status key in Redis."
+              source="Redis scheduler status"
+              action="Scheduler offline means scheduled crawls stop; check the scheduler service and its Zabbix metrics."
+            ></app-metric-info>
+          </h5>
           <p>Runtime status and last tick summary.</p>
         </div>
         @if (status) {
@@ -167,7 +511,16 @@
           }
         </div>
         <div class="telemetry-subsection">
-          <h6>Global Queue Backlog</h6>
+          <h6>
+            Global Queue Backlog
+            <app-metric-info
+              label="Global Queue Backlog"
+              definition="Pending messages waiting in each Redis queue across all identities."
+              formula="Sorted-set queues use ZCARD; list queues use LLEN."
+              source="Redis queues"
+              action="Depth is waiting work, not failures. A growing queue with an idle worker means the worker is stopped or blocked."
+            ></app-metric-info>
+          </h6>
           <p class="queue-note">Global counts across all identities</p>
           <div class="queue-items">
             @if (activitySummary.global_queue_depth.crawler_trigger > 0) { <div class="queue-item"><span>Crawler triggers:</span> <strong>{{ activitySummary.global_queue_depth.crawler_trigger }}</strong></div> }
@@ -177,6 +530,8 @@
             @if (activitySummary.global_queue_depth.crawler_levelsfyi > 0) { <div class="queue-item"><span>LevelsFyi crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_levelsfyi }}</strong></div> }
             @if (activitySummary.global_queue_depth.crawler_4dayweek > 0) { <div class="queue-item"><span>4DayWeek crawl:</span> <strong>{{ activitySummary.global_queue_depth.crawler_4dayweek }}</strong></div> }
             @if (activitySummary.global_queue_depth.crawler_enrichment_ats > 0) { <div class="queue-item"><span>Enrichment:</span> <strong>{{ activitySummary.global_queue_depth.crawler_enrichment_ats }}</strong></div> }
+            @if (activitySummary.global_queue_depth.enrichment_heuristic_careers > 0) { <div class="queue-item"><span>Heuristic careers:</span> <strong>{{ activitySummary.global_queue_depth.enrichment_heuristic_careers }}</strong></div> }
+            @if (activitySummary.global_queue_depth.enrichment_retiring_jobs > 0) { <div class="queue-item"><span>Retiring jobs check:</span> <strong>{{ activitySummary.global_queue_depth.enrichment_retiring_jobs }}</strong></div> }
             @if (activitySummary.global_queue_depth.job_scoring > 0) { <div class="queue-item"><span>Job scoring:</span> <strong>{{ activitySummary.global_queue_depth.job_scoring }}</strong></div> }
             @if (isQueueEmpty(activitySummary.global_queue_depth)) { <div class="queue-item"><span class="queue-empty">No pending work</span></div> }
           </div>
@@ -187,7 +542,16 @@
     <section class="settings-card telemetry-card" aria-labelledby="cumulative-heading">
       <div class="card-header">
         <div>
-          <h5 id="cumulative-heading">Cumulative Discoveries by Workflow</h5>
+          <h5 id="cumulative-heading">
+            Cumulative Discoveries by Workflow
+            <app-metric-info
+              label="Cumulative Discoveries by Workflow"
+              definition="All-time sum reported by each workflow of persisted discovered jobs or companies, split into new inserts and updates when available."
+              formula="Workers increment the total by inserted + updated records and maintain separate new/updated counters for every completed crawler run."
+              source="stats.crawler_workflow_cumulative_jobs"
+              action="Recrawls update existing jobs and inflate this counter; use Open jobs for current inventory and the New/Updated split for freshness."
+            ></app-metric-info>
+          </h5>
           <p>All-time persisted counters grouped by crawler workflow (jobs for crawler workflows, companies for company discovery).</p>
         </div>
       </div>
@@ -205,6 +569,12 @@
               <span class="metric-chip">{{ workflow.workflow_id }}</span>
               <h6>{{ getWorkflowLabel(workflow.workflow_id) }} • {{ getCumulativeCounterLabel(workflow.workflow_id) }}</h6>
               <p>{{ workflow.discovered_jobs_cumulative }}</p>
+              @if (hasCumulativeBreakdown(workflow)) {
+                <div class="workflow-breakdown">
+                  <span>New {{ getCumulativeInserted(workflow) }}</span>
+                  <span>Updated {{ getCumulativeUpdated(workflow) }}</span>
+                </div>
+              }
             </article>
           }
         </div>
@@ -214,7 +584,16 @@
     <section class="settings-card telemetry-card" aria-labelledby="last-run-heading">
       <div class="card-header">
         <div>
-          <h5 id="last-run-heading">Last Completed Run per Workflow</h5>
+          <h5 id="last-run-heading">
+            Last Completed Run per Workflow
+            <app-metric-info
+              label="Last Completed Run per Workflow"
+              definition="Most recent completed result persisted for each crawler workflow, including inserted/updated counts, duration, and run ID."
+              formula="Latest completed entry from the global crawler workflow last-run document; falls back to the in-memory hub only until the first persisted run exists."
+              source="stats.crawler_workflow_last_runs"
+              action="If a workflow card is missing or stale, check its worker queue and recent workflow runs."
+            ></app-metric-info>
+          </h5>
           @if (lastRunCompletedAtLabel) { <p>Completed {{ lastRunCompletedAtLabel }}</p> } @else { <p>Workflow results from each workflow's latest completed run.</p> }
         </div>
       </div>
@@ -232,7 +611,25 @@
               <span class="metric-chip">{{ workflow.workflow_id }}</span>
               <h6>{{ getWorkflowLabel(workflow.workflow_id) }}</h6>
               <div class="workflow-stat-row"><span>Discovered jobs</span><strong>{{ workflow.discovered_jobs }}</strong></div>
+              @if ((workflow.inserted_jobs ?? 0) + (workflow.updated_jobs ?? 0) > 0) {
+                <div class="workflow-breakdown">
+                  <span>New {{ workflow.inserted_jobs ?? 0 }}</span>
+                  <span>Updated {{ workflow.updated_jobs ?? 0 }}</span>
+                </div>
+              }
               <div class="workflow-stat-row"><span>Discovered companies</span><strong>{{ workflow.discovered_companies }}</strong></div>
+              @if ((workflow.inserted_companies ?? 0) + (workflow.updated_companies ?? 0) > 0) {
+                <div class="workflow-breakdown">
+                  <span>New {{ workflow.inserted_companies ?? 0 }}</span>
+                  <span>Updated {{ workflow.updated_companies ?? 0 }}</span>
+                </div>
+              }
+              @if (workflow.completed_at) {
+                <div class="workflow-meta">Completed {{ formatTimestamp(workflow.completed_at) }}</div>
+              }
+              @if (workflow.duration_ms) {
+                <div class="workflow-meta">Duration {{ formatDuration(workflow.duration_ms) }}</div>
+              }
             </article>
           }
         </div>
@@ -240,5 +637,76 @@
         <div class="telemetry-empty">No completed crawl run is available yet.</div>
       }
     </section>
+
+    <section class="settings-card telemetry-card" aria-labelledby="recent-runs-heading">
+      <div class="card-header">
+        <div>
+          <h5 id="recent-runs-heading">
+            Recent Workflow Runs
+            <app-metric-info
+              label="Recent Workflow Runs"
+              definition="Newest completed and failed crawler workflow runs retained across API restarts."
+              formula="Flattened history from per-workflow capped lists (last 20 runs each), sorted by completion time descending."
+              source="stats.crawler_workflow_last_runs.history_by_workflow"
+              action="Use failure reasons, durations, and new/updated counts to spot degraded or stalled crawler workflows."
+            ></app-metric-info>
+          </h5>
+          <p>Up to 20 most recent runs across all crawler workflows, including failures.</p>
+        </div>
+      </div>
+      @if (loadingWorkflowRuns) {
+        <p class="telemetry-muted">Loading recent workflow runs…</p>
+      } @else if (workflowRunsError) {
+        <div class="telemetry-error" role="alert">
+          <span>We couldn't load recent workflow runs.</span>
+          <button type="button" class="link-button" (click)="loadWorkflowRuns()">Retry</button>
+        </div>
+      } @else if (workflowRuns.runs.length > 0) {
+        <div class="workflow-runs-list">
+          @for (run of workflowRuns.runs; track $index) {
+            <article class="workflow-run-row">
+              <div class="workflow-run-header">
+                <span class="workflow-status-badge" [class.workflow-status-failed]="run.status === 'failed'">{{ run.status }}</span>
+                <strong class="workflow-name">{{ getWorkflowLabel(run.workflow_id) }}</strong>
+                <span class="workflow-meta">{{ formatTimestamp(run.completed_at) }}</span>
+                <span class="workflow-meta">Duration {{ formatDuration(run.duration_ms) }}</span>
+              </div>
+              <div class="workflow-run-counts">
+                @if (run.discovered_jobs > 0 || run.inserted_jobs > 0 || run.updated_jobs > 0) {
+                  <span>Jobs: {{ run.discovered_jobs }} (new {{ run.inserted_jobs }} · updated {{ run.updated_jobs }})</span>
+                }
+                @if (run.discovered_companies > 0 || run.inserted_companies > 0 || run.updated_companies > 0) {
+                  <span>Companies: {{ run.discovered_companies }} (new {{ run.inserted_companies }} · updated {{ run.updated_companies }})</span>
+                }
+                @if (run.skipped > 0) {
+                  <span>Skipped: {{ run.skipped }}</span>
+                }
+                @if (run.failed > 0) {
+                  <span>Failed: {{ run.failed }}</span>
+                }
+                @if (run.reason) {
+                  <span>Reason: {{ run.reason }}</span>
+                }
+                @if (run.run_id) {
+                  <span class="workflow-run-id">Run {{ run.run_id }}</span>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="telemetry-empty">No workflow run history is available yet.</div>
+      }
+    </section>
+
+    <details class="metric-guide">
+      <summary>How to read these metrics</summary>
+      <ul>
+        <li>Scheduler offline stops automatic searches; manual Find Jobs triggers can still be queued.</li>
+        <li>Queue depths are waiting messages across all identities, not failure counts. Compare them with active workflows and worker health.</li>
+        <li>Cumulative discoveries count inserted and updated records; the New/Updated split starts with runs recorded after the telemetry rollout. Open jobs shows unique current inventory.</li>
+        <li>Last completed run and recent workflow run history are persisted in MongoDB and survive API restarts.</li>
+      </ul>
+    </details>
   </section>
 </section>

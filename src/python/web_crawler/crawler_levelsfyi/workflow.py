@@ -225,7 +225,11 @@ def run_crawler_levelsfyi(
             canonical = canonicalize_company_name(card.company_name)
             company_name_to_card.setdefault(canonical, card)
 
-    _, _, all_company_ids = upsert_companies(companies_collection, discovered_companies)
+    companies_inserted, companies_updated, all_company_ids = upsert_companies(
+        companies_collection, discovered_companies
+    )
+    result.companies_inserted_count += companies_inserted
+    result.companies_updated_count += companies_updated
 
     # Build a lookup: canonical_name -> company_oid (from DB after upsert)
     canonical_to_oid: dict[str, ObjectId] = {}
@@ -271,7 +275,9 @@ def run_crawler_levelsfyi(
                     source_url=card.source_url,
                     domain=card.domain,
                 )
-                _, _, new_ids = upsert_companies(companies_collection, [dc])
+                inline_inserted, inline_updated, new_ids = upsert_companies(companies_collection, [dc])
+                result.companies_inserted_count += inline_inserted
+                result.companies_updated_count += inline_updated
                 if new_ids:
                     company_oid = _to_object_id(new_ids[0])
                     if company_oid:

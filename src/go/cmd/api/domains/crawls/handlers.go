@@ -27,19 +27,21 @@ import (
 )
 
 const (
-	defaultCrawlerTriggerQueue       = "crawler_trigger_queue"
-	defaultCrawlerProgressChannel    = "crawler_progress_channel"
-	defaultScoringProgressChannel    = "scoring_progress_channel"
-	defaultCrawlerYCombinatorQueue   = "crawler_ycombinator_queue"
-	defaultCrawlerHackerNewsQueue    = "crawler_hackernews_queue"
-	defaultCrawlerATSExtractionQueue = "crawler_ats_job_extraction_queue"
-	defaultCrawlerLevelsfyiQueue     = "crawler_levelsfyi_queue"
-	defaultCrawler4DayWeekQueue      = "crawler_4dayweek_queue"
-	defaultCrawlerEnrichmentAtsQueue = "enrichment_ats_enrichment_queue"
-	defaultJobScoringQueue           = "job_scoring_queue"
-	statsCollectionName              = "stats"
-	workflowCountersDocID            = "crawler_workflow_cumulative_jobs"
-	workflowCountersField            = "discovered_jobs_by_workflow"
+	defaultCrawlerTriggerQueue             = "crawler_trigger_queue"
+	defaultCrawlerProgressChannel          = "crawler_progress_channel"
+	defaultScoringProgressChannel          = "scoring_progress_channel"
+	defaultCrawlerYCombinatorQueue         = "crawler_ycombinator_queue"
+	defaultCrawlerHackerNewsQueue          = "crawler_hackernews_queue"
+	defaultCrawlerATSExtractionQueue       = "crawler_ats_job_extraction_queue"
+	defaultCrawlerLevelsfyiQueue           = "crawler_levelsfyi_queue"
+	defaultCrawler4DayWeekQueue            = "crawler_4dayweek_queue"
+	defaultCrawlerEnrichmentAtsQueue       = "enrichment_ats_enrichment_queue"
+	defaultEnrichmentHeuristicCareersQueue = "enrichment_heuristic_careers_queue"
+	defaultEnrichmentRetiringJobsQueue     = "enrichment_retiring_jobs_queue"
+	defaultJobScoringQueue                 = "job_scoring_queue"
+	statsCollectionName                    = "stats"
+	workflowCountersDocID                  = "crawler_workflow_cumulative_jobs"
+	workflowCountersField                  = "discovered_jobs_by_workflow"
 
 	workflowCrawlerYCombinator   = "crawler_ycombinator"
 	workflowCrawlerHackerNews    = "crawler_hackernews"
@@ -391,6 +393,14 @@ func GetActiveCrawls(c *gin.Context) {
 func GetLastRunWorkflowStats(c *gin.Context) {
 	ensureCrawlProgressBridge()
 
+	if doc, found, err := readPersistedWorkflowLastRuns(c.Request.Context()); err == nil && found {
+		completedAt, items := persistedLastRunWorkflowStats(doc)
+		if len(items) > 0 {
+			c.JSON(http.StatusOK, lastRunWorkflowStatsResponse{CompletedAt: completedAt, Workflows: items})
+			return
+		}
+	}
+
 	completedAt, items := crawlHub.lastRunWorkflowStats()
 	if len(items) == 0 {
 		c.JSON(http.StatusOK, lastRunWorkflowStatsResponse{CompletedAt: nil, Workflows: []lastRunWorkflowStatsItem{}})
@@ -415,22 +425,35 @@ func GetWorkflowCumulativeJobs(c *gin.Context) {
 		return
 	}
 
-	rawByWorkflow, _ := statsDoc[workflowCountersField].(bson.M)
-	if rawByWorkflow == nil {
-		if alt, ok := statsDoc[workflowCountersField].(map[string]interface{}); ok {
-			rawByWorkflow = bson.M(alt)
-		}
-	}
+	rawByWorkflow := bsonFieldMap(statsDoc, workflowCountersField)
+	rawInsertedJobs := bsonFieldMap(statsDoc, insertedJobsByWorkflowField)
+	rawUpdatedJobs := bsonFieldMap(statsDoc, updatedJobsByWorkflowField)
+	rawDiscoveredCompanies := bsonFieldMap(statsDoc, discoveredCompaniesByWorkflowField)
+	rawInsertedCompanies := bsonFieldMap(statsDoc, insertedCompaniesByWorkflowField)
+	rawUpdatedCompanies := bsonFieldMap(statsDoc, updatedCompaniesByWorkflowField)
 
 	workflows := defaultWorkflowCumulativeJobs()
 	for idx := range workflows {
-		if rawByWorkflow == nil {
-			continue
-		}
-		workflows[idx].DiscoveredJobsCumulative = clampNonNegative(toInt32(rawByWorkflow[workflows[idx].WorkflowID]))
+		workflowID := workflows[idx].WorkflowID
+		workflows[idx].DiscoveredJobsCumulative = clampNonNegative(toInt32(rawByWorkflow[workflowID]))
+		workflows[idx].InsertedJobsCumulative = clampNonNegative(toInt32(rawInsertedJobs[workflowID]))
+		workflows[idx].UpdatedJobsCumulative = clampNonNegative(toInt32(rawUpdatedJobs[workflowID]))
+		workflows[idx].DiscoveredCompaniesCumulative = clampNonNegative(toInt32(rawDiscoveredCompanies[workflowID]))
+		workflows[idx].InsertedCompaniesCumulative = clampNonNegative(toInt32(rawInsertedCompanies[workflowID]))
+		workflows[idx].UpdatedCompaniesCumulative = clampNonNegative(toInt32(rawUpdatedCompanies[workflowID]))
 	}
 
 	c.JSON(http.StatusOK, workflowCumulativeJobsResponse{Workflows: workflows})
+}
+
+func bsonFieldMap(doc bson.M, field string) bson.M {
+	if raw, ok := doc[field].(bson.M); ok && raw != nil {
+		return raw
+	}
+	if alt, ok := doc[field].(map[string]interface{}); ok {
+		return bson.M(alt)
+	}
+	return bson.M{}
 }
 
 func buildActivitySummary(identityID string, activeCrawls []*models.CrawlProgress) activitySummaryResponse {
@@ -457,14 +480,16 @@ func buildActivitySummary(identityID string, activeCrawls []*models.CrawlProgres
 		IdentityID:      identityID,
 		ActiveWorkflows: activeWorkflows,
 		GlobalQueueDepth: activityQueueDepth{
-			CrawlerTrigger:       queueDepths[queueCrawlerTrigger],
-			CrawlerYCombinator:   queueDepths[queueCrawlerYCombinator],
-			CrawlerHackerNews:    queueDepths[queueCrawlerHackerNews],
-			CrawlerATSExtraction: queueDepths[queueCrawlerATSExtraction],
-			CrawlerLevelsfyi:     queueDepths[queueCrawlerLevelsfyi],
-			Crawler4DayWeek:      queueDepths[queueCrawler4DayWeek],
-			CrawlerEnrichmentAts: queueDepths[queueCrawlerEnrichmentAts],
-			JobScoring:           queueDepths[queueJobScoring],
+			CrawlerTrigger:             queueDepths[queueCrawlerTrigger],
+			CrawlerYCombinator:         queueDepths[queueCrawlerYCombinator],
+			CrawlerHackerNews:          queueDepths[queueCrawlerHackerNews],
+			CrawlerATSExtraction:       queueDepths[queueCrawlerATSExtraction],
+			CrawlerLevelsfyi:           queueDepths[queueCrawlerLevelsfyi],
+			Crawler4DayWeek:            queueDepths[queueCrawler4DayWeek],
+			CrawlerEnrichmentAts:       queueDepths[queueCrawlerEnrichmentAts],
+			EnrichmentHeuristicCareers: queueDepths[queueEnrichmentHeuristicCareers],
+			EnrichmentRetiringJobs:     queueDepths[queueEnrichmentRetiringJobs],
+			JobScoring:                 queueDepths[queueJobScoring],
 		},
 	}
 }
@@ -1077,8 +1102,13 @@ type workflowCumulativeJobsResponse struct {
 }
 
 type workflowCumulativeJobsItem struct {
-	WorkflowID               string `json:"workflow_id"`
-	DiscoveredJobsCumulative int32  `json:"discovered_jobs_cumulative"`
+	WorkflowID                    string `json:"workflow_id"`
+	DiscoveredJobsCumulative      int32  `json:"discovered_jobs_cumulative"`
+	InsertedJobsCumulative        int32  `json:"inserted_jobs_cumulative"`
+	UpdatedJobsCumulative         int32  `json:"updated_jobs_cumulative"`
+	DiscoveredCompaniesCumulative int32  `json:"discovered_companies_cumulative"`
+	InsertedCompaniesCumulative   int32  `json:"inserted_companies_cumulative"`
+	UpdatedCompaniesCumulative    int32  `json:"updated_companies_cumulative"`
 }
 
 func defaultWorkflowCumulativeJobs() []workflowCumulativeJobsItem {
@@ -1113,9 +1143,17 @@ func toInt32(value interface{}) int32 {
 }
 
 type lastRunWorkflowStatsItem struct {
-	WorkflowID          string `json:"workflow_id"`
-	DiscoveredJobs      int32  `json:"discovered_jobs"`
-	DiscoveredCompanies int32  `json:"discovered_companies"`
+	WorkflowID          string                 `json:"workflow_id"`
+	DiscoveredJobs      int32                  `json:"discovered_jobs"`
+	DiscoveredCompanies int32                  `json:"discovered_companies"`
+	InsertedJobs        int32                  `json:"inserted_jobs"`
+	UpdatedJobs         int32                  `json:"updated_jobs"`
+	InsertedCompanies   int32                  `json:"inserted_companies"`
+	UpdatedCompanies    int32                  `json:"updated_companies"`
+	RunID               string                 `json:"run_id,omitempty"`
+	CompletedAt         *timestamppb.Timestamp `json:"completed_at,omitempty"`
+	DurationMs          int64                  `json:"duration_ms,omitempty"`
+	Status              string                 `json:"status,omitempty"`
 }
 
 func normalizeCrawlProgress(snapshot *models.CrawlProgress) *models.CrawlProgress {
@@ -1184,25 +1222,29 @@ func timestampPtr(now time.Time) *timestamppb.Timestamp {
 
 // Queue depth response types
 const (
-	queueCrawlerTrigger       = "crawler_trigger"
-	queueCrawlerYCombinator   = "crawler_ycombinator"
-	queueCrawlerHackerNews    = "crawler_hackernews"
-	queueCrawlerATSExtraction = "crawler_ats_job_extraction"
-	queueCrawlerLevelsfyi     = "crawler_levelsfyi"
-	queueCrawler4DayWeek      = "crawler_4dayweek"
-	queueCrawlerEnrichmentAts = "crawler_enrichment_ats"
-	queueJobScoring           = "job_scoring"
+	queueCrawlerTrigger             = "crawler_trigger"
+	queueCrawlerYCombinator         = "crawler_ycombinator"
+	queueCrawlerHackerNews          = "crawler_hackernews"
+	queueCrawlerATSExtraction       = "crawler_ats_job_extraction"
+	queueCrawlerLevelsfyi           = "crawler_levelsfyi"
+	queueCrawler4DayWeek            = "crawler_4dayweek"
+	queueCrawlerEnrichmentAts       = "crawler_enrichment_ats"
+	queueEnrichmentHeuristicCareers = "enrichment_heuristic_careers"
+	queueEnrichmentRetiringJobs     = "enrichment_retiring_jobs"
+	queueJobScoring                 = "job_scoring"
 )
 
 type activityQueueDepth struct {
-	CrawlerTrigger       int64 `json:"crawler_trigger"`
-	CrawlerYCombinator   int64 `json:"crawler_ycombinator"`
-	CrawlerHackerNews    int64 `json:"crawler_hackernews"`
-	CrawlerATSExtraction int64 `json:"crawler_ats_job_extraction"`
-	CrawlerLevelsfyi     int64 `json:"crawler_levelsfyi"`
-	Crawler4DayWeek      int64 `json:"crawler_4dayweek"`
-	CrawlerEnrichmentAts int64 `json:"crawler_enrichment_ats"`
-	JobScoring           int64 `json:"job_scoring"`
+	CrawlerTrigger             int64 `json:"crawler_trigger"`
+	CrawlerYCombinator         int64 `json:"crawler_ycombinator"`
+	CrawlerHackerNews          int64 `json:"crawler_hackernews"`
+	CrawlerATSExtraction       int64 `json:"crawler_ats_job_extraction"`
+	CrawlerLevelsfyi           int64 `json:"crawler_levelsfyi"`
+	Crawler4DayWeek            int64 `json:"crawler_4dayweek"`
+	CrawlerEnrichmentAts       int64 `json:"crawler_enrichment_ats"`
+	EnrichmentHeuristicCareers int64 `json:"enrichment_heuristic_careers"`
+	EnrichmentRetiringJobs     int64 `json:"enrichment_retiring_jobs"`
+	JobScoring                 int64 `json:"job_scoring"`
 }
 
 type activeWorkflowItem struct {
@@ -1219,27 +1261,31 @@ type activitySummaryResponse struct {
 
 func getQueueNames() map[string]string {
 	return map[string]string{
-		queueCrawlerTrigger:       os.Getenv("CRAWLER_TRIGGER_QUEUE_NAME"),
-		queueCrawlerYCombinator:   os.Getenv("CRAWLER_YCOMBINATOR_QUEUE_NAME"),
-		queueCrawlerHackerNews:    os.Getenv("CRAWLER_HACKERNEWS_QUEUE_NAME"),
-		queueCrawlerATSExtraction: os.Getenv("CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME"),
-		queueCrawlerLevelsfyi:     os.Getenv("CRAWLER_LEVELSFYI_QUEUE_NAME"),
-		queueCrawler4DayWeek:      os.Getenv("CRAWLER_4DAYWEEK_QUEUE_NAME"),
-		queueCrawlerEnrichmentAts: os.Getenv("CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME"),
-		queueJobScoring:           os.Getenv("JOB_SCORING_QUEUE_NAME"),
+		queueCrawlerTrigger:             os.Getenv("CRAWLER_TRIGGER_QUEUE_NAME"),
+		queueCrawlerYCombinator:         os.Getenv("CRAWLER_YCOMBINATOR_QUEUE_NAME"),
+		queueCrawlerHackerNews:          os.Getenv("CRAWLER_HACKERNEWS_QUEUE_NAME"),
+		queueCrawlerATSExtraction:       os.Getenv("CRAWLER_ATS_JOB_EXTRACTION_QUEUE_NAME"),
+		queueCrawlerLevelsfyi:           os.Getenv("CRAWLER_LEVELSFYI_QUEUE_NAME"),
+		queueCrawler4DayWeek:            os.Getenv("CRAWLER_4DAYWEEK_QUEUE_NAME"),
+		queueCrawlerEnrichmentAts:       os.Getenv("CRAWLER_ENRICHMENT_ATS_ENRICHMENT_QUEUE_NAME"),
+		queueEnrichmentHeuristicCareers: os.Getenv("CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME"),
+		queueEnrichmentRetiringJobs:     os.Getenv("CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME"),
+		queueJobScoring:                 os.Getenv("JOB_SCORING_QUEUE_NAME"),
 	}
 }
 
 func applyQueueDefaults(queueNames map[string]string) map[string]string {
 	defaults := map[string]string{
-		queueCrawlerTrigger:       defaultCrawlerTriggerQueue,
-		queueCrawlerYCombinator:   defaultCrawlerYCombinatorQueue,
-		queueCrawlerHackerNews:    defaultCrawlerHackerNewsQueue,
-		queueCrawlerATSExtraction: defaultCrawlerATSExtractionQueue,
-		queueCrawlerLevelsfyi:     defaultCrawlerLevelsfyiQueue,
-		queueCrawler4DayWeek:      defaultCrawler4DayWeekQueue,
-		queueCrawlerEnrichmentAts: defaultCrawlerEnrichmentAtsQueue,
-		queueJobScoring:           defaultJobScoringQueue,
+		queueCrawlerTrigger:             defaultCrawlerTriggerQueue,
+		queueCrawlerYCombinator:         defaultCrawlerYCombinatorQueue,
+		queueCrawlerHackerNews:          defaultCrawlerHackerNewsQueue,
+		queueCrawlerATSExtraction:       defaultCrawlerATSExtractionQueue,
+		queueCrawlerLevelsfyi:           defaultCrawlerLevelsfyiQueue,
+		queueCrawler4DayWeek:            defaultCrawler4DayWeekQueue,
+		queueCrawlerEnrichmentAts:       defaultCrawlerEnrichmentAtsQueue,
+		queueEnrichmentHeuristicCareers: defaultEnrichmentHeuristicCareersQueue,
+		queueEnrichmentRetiringJobs:     defaultEnrichmentRetiringJobsQueue,
+		queueJobScoring:                 defaultJobScoringQueue,
 	}
 	for key, defaultValue := range defaults {
 		if queueNames[key] == "" {

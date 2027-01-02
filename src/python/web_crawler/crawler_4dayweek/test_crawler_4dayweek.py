@@ -340,7 +340,7 @@ class Crawler4DayWeekWorkerTests(unittest.TestCase):
                 "src.python.web_crawler.crawler_4dayweek.worker.run_crawler_4dayweek",
                 return_value=WorkflowResult(new_company_ids=[str(ObjectId())]),
             ), \
-            patch("src.python.web_crawler.crawler_4dayweek.worker.increment_discovered_jobs_counter") as mock_increment:
+            patch("src.python.web_crawler.crawler_4dayweek.worker.record_workflow_run") as mock_record:
             with self.assertRaises(KeyboardInterrupt):
                 worker_module.worker_main(config)
 
@@ -349,11 +349,15 @@ class Crawler4DayWeekWorkerTests(unittest.TestCase):
         self.assertEqual(payloads[0]["workflow_id"], "crawler_4dayweek")
         self.assertEqual(payloads[0]["reason"], "new_company_via_4dayweek")
         self.assertEqual(payloads[0]["user_id"], "user-1")
-        mock_increment.assert_called_once_with(
-            config,
-            workflow_id="crawler_4dayweek",
-            delta=0,
-        )
+        mock_record.assert_called_once()
+        kwargs = mock_record.call_args.kwargs
+        self.assertEqual(mock_record.call_args.args[0], config)
+        self.assertEqual(kwargs["workflow_id"], "crawler_4dayweek")
+        self.assertEqual(kwargs["run_id"], "run-1")
+        self.assertEqual(kwargs["workflow_run_id"], "workflow-1")
+        self.assertEqual(kwargs["status"], "completed")
+        self.assertEqual(kwargs["inserted_jobs"], 0)
+        self.assertEqual(kwargs["updated_jobs"], 0)
 
 
 if __name__ == "__main__":

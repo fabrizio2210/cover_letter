@@ -15,6 +15,8 @@ class WorkflowResult:
     enriched_count: int = 0
     inserted_count: int = 0
     updated_count: int = 0
+    companies_inserted_count: int = 0
+    companies_updated_count: int = 0
     skipped_count: int = 0
     failed_count: int = 0
     deleted_count: int = 0

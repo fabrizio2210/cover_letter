@@ -5,8 +5,10 @@ import {
   ActivitySummaryResponse,
   CrawlerSchedulerStatus,
   HeuristicCareersSummaryResponse,
+  JobDiscoverySummaryResponse,
   LastRunWorkflowStatsResponse,
   WorkflowCumulativeJobsResponse,
+  WorkflowRunsResponse,
 } from '../../shared/models/models';
 
 @Injectable({ providedIn: 'root' })
@@ -38,6 +40,26 @@ export class AdminSchedulerService {
   getHeuristicCareersSummary(): Observable<HeuristicCareersSummaryResponse> {
     return this.http.get<HeuristicCareersSummaryResponse>(
       '/api/admin/crawls/heuristic-careers-summary'
+    );
+  }
+
+  getJobDiscoverySummary(): Observable<JobDiscoverySummaryResponse> {
+    return this.http.get<JobDiscoverySummaryResponse>(
+      '/api/admin/crawls/job-discovery-summary'
+    );
+  }
+
+  getWorkflowRuns(workflowId?: string, limit = 20): Observable<WorkflowRunsResponse> {
+    const params = new URLSearchParams();
+    if (workflowId) {
+      params.set('workflow_id', workflowId);
+    }
+    if (limit > 0) {
+      params.set('limit', String(limit));
+    }
+    const query = params.toString();
+    return this.http.get<WorkflowRunsResponse>(
+      `/api/admin/crawls/workflow-runs${query ? `?${query}` : ''}`
     );
   }
 }

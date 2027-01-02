@@ -83,6 +83,7 @@ Per-user collections:
 | `SCORING_RATE_LIMIT_PER_HOUR` | `20` | No | Jobs domain per-user manual scoring request hourly limit |
 | `SCORING_RATE_LIMIT_PER_DAY` | `100` | No | Jobs domain per-user manual scoring request daily limit |
 | `CRAWLER_ENRICHMENT_RETIRING_JOBS_QUEUE_NAME` | `enrichment_retiring_jobs_queue` | No | Jobs domain retirement check queue |
+| `CRAWLER_ENRICHMENT_HEURISTIC_CAREERS_QUEUE_NAME` | `enrichment_heuristic_careers_queue` | No | Crawls domain heuristic careers queue depth telemetry |
 | `RETIREMENT_CHECK_RATE_LIMIT_PER_HOUR` | `15` | No | Jobs domain per-user retirement-check request hourly limit |
 | `RETIREMENT_CHECK_COOLDOWN_SECONDS` | `3600` | No | Jobs domain per-job retirement-check dedup/cooldown TTL |
 | `JOB_UPDATE_CHANNEL_NAME` | `job_update_channel` | No | Jobs domain SSE relay |
