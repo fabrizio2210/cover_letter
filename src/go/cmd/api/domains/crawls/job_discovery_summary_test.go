@@ -18,13 +18,13 @@ func TestAdminJobDiscoverySummaryAggregatesExistingCollections(t *testing.T) {
 	companies := &mockMongoCollection{aggregateFn: func(ctx context.Context, pipeline interface{}) (MongoCursorIface, error) {
 		return &heuristicMockCursor{docs: []bson.M{{
 			"heuristic":     bson.A{bson.M{"count": 293}},
-			"ats_resolved":  bson.A{bson.M{"count": 42}},
 			"never_checked": bson.A{bson.M{"count": 17}},
 			"due_retry":     bson.A{bson.M{"count": 5}},
-			"zero_job_ats":  bson.A{bson.M{"count": 2}},
-			"zero_job_ats_companies": bson.A{
-				bson.M{"name": "Acme", "ats_provider": "lever", "ats_slug": "acme"},
-				bson.M{"name": "Beta", "ats_provider": "greenhouse", "ats_slug": "beta"},
+			"ats_companies": bson.A{
+				bson.M{"company_id": "c1", "name": "Acme", "ats_provider": "lever", "ats_slug": "acme"},
+				bson.M{"company_id": "c4", "name": "Delta", "ats_provider": "ashby", "ats_slug": "delta"},
+				bson.M{"company_id": "c3", "name": "Gamma", "ats_provider": "greenhouse", "ats_slug": "gamma"},
+				bson.M{"company_id": "c2", "name": "Beta", "ats_provider": "greenhouse", "ats_slug": "beta"},
 			},
 		}}}, nil
 	}}
@@ -36,7 +36,10 @@ func TestAdminJobDiscoverySummaryAggregatesExistingCollections(t *testing.T) {
 				"new_jobs_24h": 7,
 				"new_jobs_7d":  25,
 			}},
-			"companies_with_open_jobs": bson.A{bson.M{"count": 30}},
+			"open_company_ids": bson.A{
+				bson.M{"company_id": "c1"},
+				bson.M{"company_id": "c4"},
+			},
 			"platforms": bson.A{
 				bson.M{"platform": "greenhouse", "open_jobs": 70},
 				bson.M{"platform": "lever", "open_jobs": 50},
@@ -68,11 +71,11 @@ func TestAdminJobDiscoverySummaryAggregatesExistingCollections(t *testing.T) {
 	}
 	if response.LiveInventory.OpenJobs != 120 || response.LiveInventory.ClosedJobs != 4 ||
 		response.LiveInventory.NewJobs24h != 7 || response.LiveInventory.NewJobs7d != 25 ||
-		response.LiveInventory.CompaniesWithOpenJobs != 30 {
+		response.LiveInventory.CompaniesWithOpenJobs != 2 {
 		t.Fatalf("unexpected live inventory: %+v", response.LiveInventory)
 	}
-	if response.Funnel.TrackedCompanies != 293 || response.Funnel.ATSResolvedCompanies != 42 ||
-		response.Funnel.ATSCompaniesWithOpenJobs != 40 || response.Funnel.OpenJobs != 120 {
+	if response.Funnel.TrackedCompanies != 293 || response.Funnel.ATSResolvedCompanies != 4 ||
+		response.Funnel.ATSCompaniesWithOpenJobs != 2 || response.Funnel.OpenJobs != 120 {
 		t.Fatalf("unexpected funnel: %+v", response.Funnel)
 	}
 	if response.Operations.NeverCheckedCompanies != 17 || response.Operations.DueRetryCompanies != 5 ||
@@ -82,8 +85,8 @@ func TestAdminJobDiscoverySummaryAggregatesExistingCollections(t *testing.T) {
 	if len(response.Platforms) != 2 || response.Platforms[0].Platform != "greenhouse" || response.Platforms[0].OpenJobs != 70 {
 		t.Fatalf("unexpected platforms: %+v", response.Platforms)
 	}
-	if len(response.ZeroJobATSCompanies) != 2 || response.ZeroJobATSCompanies[0].Name != "Acme" ||
-		response.ZeroJobATSCompanies[0].ATSProvider != "lever" {
+	if len(response.ZeroJobATSCompanies) != 2 || response.ZeroJobATSCompanies[0].Name != "Beta" ||
+		response.ZeroJobATSCompanies[0].ATSProvider != "greenhouse" || response.ZeroJobATSCompanies[1].Name != "Gamma" {
 		t.Fatalf("unexpected zero-job ATS companies: %+v", response.ZeroJobATSCompanies)
 	}
 }
