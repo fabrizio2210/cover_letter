@@ -26,7 +26,6 @@ type jobDiscoveryLiveInventory struct {
 }
 
 type jobDiscoveryFunnel struct {
-	TrackedCompanies         int `json:"tracked_companies"`
 	ATSResolvedCompanies     int `json:"ats_resolved_companies"`
 	ATSCompaniesWithOpenJobs int `json:"ats_companies_with_open_jobs"`
 	OpenJobs                 int `json:"open_jobs"`
@@ -70,7 +69,6 @@ type jobDiscoveryATSCompany struct {
 }
 
 type jobDiscoveryCompanyFacet struct {
-	Heuristic    []jobDiscoveryCountRow   `bson:"heuristic"`
 	NeverChecked []jobDiscoveryCountRow   `bson:"never_checked"`
 	DueRetry     []jobDiscoveryCountRow   `bson:"due_retry"`
 	ATSCompanies []jobDiscoveryATSCompany `bson:"ats_companies"`
@@ -146,7 +144,6 @@ func loadJobDiscoveryJobFacet(ctx context.Context, collection MongoCollectionIfa
 }
 
 func jobDiscoveryCompanyPipeline(now time.Time) bson.A {
-	trackedStatuses := bson.A{"ats_found", "non_ats_careers_found", "js_shell", "not_found"}
 	atsResolvedMatch := bson.D{
 		{Key: "ats_provider", Value: bson.D{{Key: "$exists", Value: true}, {Key: "$nin", Value: bson.A{"", nil}}}},
 		{Key: "ats_slug", Value: bson.D{{Key: "$exists", Value: true}, {Key: "$nin", Value: bson.A{"", nil}}}},
@@ -161,10 +158,6 @@ func jobDiscoveryCompanyPipeline(now time.Time) bson.A {
 	}}}
 
 	return bson.A{bson.D{{Key: "$facet", Value: bson.D{
-		{Key: "heuristic", Value: bson.A{
-			bson.D{{Key: "$match", Value: bson.D{{Key: "heuristic_careers_enrichment.status", Value: bson.D{{Key: "$in", Value: trackedStatuses}}}}}},
-			bson.D{{Key: "$count", Value: "count"}},
-		}},
 		{Key: "never_checked", Value: bson.A{
 			bson.D{{Key: "$match", Value: neverCheckedMatch}},
 			bson.D{{Key: "$count", Value: "count"}},
@@ -331,7 +324,6 @@ func buildJobDiscoverySummary(now time.Time, companyFacet jobDiscoveryCompanyFac
 			CompaniesWithOpenJobs: companiesWithOpenJobs,
 		},
 		Funnel: jobDiscoveryFunnel{
-			TrackedCompanies:         firstCount(companyFacet.Heuristic),
 			ATSResolvedCompanies:     atsResolved,
 			ATSCompaniesWithOpenJobs: atsCompaniesWithOpenJobs,
 			OpenJobs:                 openJobs,

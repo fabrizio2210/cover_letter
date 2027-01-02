@@ -11,14 +11,14 @@ This file owns admin-only navigation and dashboard behavior.
 ## Dashboard Sections
 
 - **Job Discovery Health** (`GET /api/admin/crawls/job-discovery-summary`):
-  - Discovery funnel cards: tracked companies, ATS-resolved companies, and ATS companies with open jobs (including conversion percentage when the denominator is non-zero).
-  - Live job inventory cards: open jobs, new jobs (24h), new jobs (7d), closed jobs, and companies with open jobs.
+  - ATS discovery funnel cards: ATS-resolved companies and ATS companies with open jobs (including conversion percentage when the denominator is non-zero). Heuristic-only tracked-company metrics live exclusively in the Heuristic Careers Discovery section.
+  - Live job inventory cards: open jobs, new jobs (24h), new jobs (7d), closed jobs, and companies with open jobs (all sources).
   - Open jobs by platform list and an actionable list of up to 10 ATS-resolved companies with no open jobs.
   - Operations strip: never heuristic-checked companies and retry-due companies.
   - Shows the summary `generated_at` timestamp and degrades gracefully with Retry on fetch failure.
 - **Heuristic Careers Discovery** (`GET /api/admin/crawls/heuristic-careers-summary`):
-  - Outcome cards for tracked companies, ATS found, non-ATS careers pages, JS shells, not found, and terminal failures.
-  - Top missing vendors and supported ATS lists with empty states.
+  - Outcome cards for heuristic-checked companies, ATS found, careers pages without supported ATS, JS shells, not found, and terminal failures.
+  - Detected unsupported vendors (top vendor hints grouped by vendor, showing careers-page-found vs other-outcome counts) and supported ATS lists with empty states.
 - **Crawler Telemetry & Queues**:
   - Crawler Scheduler card (`GET /api/admin/settings/scheduler`).
   - Global Queue Backlog & Active Workflows (`GET /api/admin/crawls/activity-summary`), including queue depths for `crawler_trigger`, `crawler_ycombinator`, `crawler_hackernews`, `crawler_ats_job_extraction`, `crawler_levelsfyi`, `crawler_4dayweek`, `crawler_enrichment_ats`, `enrichment_heuristic_careers`, `enrichment_retiring_jobs`, and `job_scoring`.

@@ -128,11 +128,11 @@ Require a valid admin JWT (`ADMIN_JWT_SECRET`, `role == "admin"`). Missing or no
 - `GET /api/admin/crawls/activity-summary`: returns global Redis queue depths and currently active workflows across all users/runs, including legacy snapshots without `user_id` (same response shape as `GET /api/crawls/activity-summary`, without requiring a per-user JWT).
 - `GET /api/admin/crawls/last-run/workflow-stats`: returns the latest completed `crawler_` workflow stats (same response shape and ordering as `GET /api/crawls/last-run/workflow-stats`).
 - `GET /api/admin/crawls/workflow-cumulative-jobs`: returns global cumulative persisted discovery counters by `crawler_` workflow (same response shape and ordering as `GET /api/crawls/workflow-cumulative-jobs`).
-- `GET /api/admin/crawls/heuristic-careers-summary`: returns heuristic careers discovery outcomes, top missing vendors, and supported ATS counts from global `companies`.
+- `GET /api/admin/crawls/heuristic-careers-summary`: returns heuristic careers discovery outcomes, top unsupported vendor hints (`top_missing_vendors`, with per-vendor `careers_page_found` for status `non_ats_careers_found` and `other_outcomes` for other statuses), and supported ATS counts from global `companies`.
 - `GET /api/admin/crawls/job-discovery-summary`: returns a read-only live job-discovery health summary aggregated from global `companies` and `job-descriptions`:
   - `generated_at`: RFC3339 timestamp when the aggregation ran.
   - `live_inventory`: `open_jobs` (`is_open != false`), `closed_jobs` (`is_open == false`), `new_jobs_24h` / `new_jobs_7d` (`created_at.seconds` within window), and `companies_with_open_jobs` (distinct company references on open jobs).
-  - `funnel`: `tracked_companies` (heuristic status in `ats_found`, `non_ats_careers_found`, `js_shell`, `not_found`), `ats_resolved_companies` (`ats_provider` and `ats_slug` both present/non-empty), `ats_companies_with_open_jobs` (`ats_resolved_companies` minus companies with zero open jobs, clamped at zero), and `open_jobs`.
+  - `funnel`: `ats_resolved_companies` (`ats_provider` and `ats_slug` both present/non-empty), `ats_companies_with_open_jobs` (distinct ATS-resolved companies with at least one open job), and `open_jobs`.
   - `platforms`: open-job counts grouped by `platform`, sorted by count descending then platform ascending.
   - `operations`: `never_checked_companies` (no heuristic status), `due_retry_companies` (`next_retry_at <= now`), and `ats_companies_without_open_jobs`.
   - `zero_job_ats_companies`: up to 10 ATS-resolved companies with no open jobs (`name`, `ats_provider`, `ats_slug`), sorted by name ascending.

@@ -13,7 +13,7 @@
   <section class="telemetry-section" aria-labelledby="job-discovery-heading">
     <div class="section-intro">
       <h4 id="job-discovery-heading">Job Discovery Health</h4>
-      <p>Live job inventory and discovery funnel from tracked companies through ATS resolution to open jobs.</p>
+      <p>Live job inventory and ATS discovery funnel from ATS resolution to open jobs.</p>
       @if (jobDiscoveryGeneratedAtLabel) {
         <p class="discovery-generated">Updated {{ jobDiscoveryGeneratedAtLabel }}</p>
       }
@@ -36,21 +36,8 @@
         </div>
       } @else if (jobDiscoverySummary) {
         <div class="telemetry-subsection">
-          <h6>Discovery funnel</h6>
+          <h6>ATS discovery funnel</h6>
           <div class="discovery-funnel-grid">
-            <article class="telemetry-metric-card discovery-funnel-card">
-              <span class="metric-label">
-                Tracked companies
-                <app-metric-info
-                  label="Tracked companies"
-                  definition="Companies that have a heuristic careers result."
-                  formula="ats_found + non_ats_careers_found + js_shell + not_found. Excludes never-checked companies and terminal failures."
-                  source="companies.heuristic_careers_enrichment.status"
-                  action="If this stays flat while never-checked grows, check the heuristic careers queue and worker."
-                ></app-metric-info>
-              </span>
-              <strong>{{ jobDiscoverySummary.funnel.tracked_companies }}</strong>
-            </article>
             <article class="telemetry-metric-card discovery-funnel-card">
               <span class="metric-label">
                 ATS-resolved companies
@@ -142,10 +129,10 @@
             </article>
             <article class="telemetry-metric-card">
               <span class="metric-label">
-                Companies with open jobs
+                Companies with open jobs (all sources)
                 <app-metric-info
-                  label="Companies with open jobs"
-                  definition="Distinct companies linked to at least one open job."
+                  label="Companies with open jobs (all sources)"
+                  definition="Distinct companies linked to at least one open job across all sources."
                   formula="Distinct non-empty company references across open job documents."
                   source="job-descriptions.company"
                   action="Use alongside ATS companies with open jobs to see non-ATS sources such as 4dayweek and Levels.fyi."
@@ -280,13 +267,13 @@
         <div class="heuristic-summary-grid">
           <article class="telemetry-metric-card">
             <span class="metric-label">
-              Tracked companies
+              Heuristic-checked companies
               <app-metric-info
-                label="Tracked companies"
+                label="Heuristic-checked companies"
                 definition="Companies that have a heuristic careers result."
                 formula="ats_found + non_ats_careers_found + js_shell + not_found; excludes never-checked companies and terminal failures."
                 source="companies.heuristic_careers_enrichment.status"
-                action="Check Never heuristic-checked in Job Discovery Health if this is lower than expected."
+                action="If this is lower than expected, check Never heuristic-checked in Job Discovery Health."
               ></app-metric-info>
             </span>
             <strong>{{ heuristicSummary.tracked_companies }}</strong>
@@ -306,10 +293,10 @@
           </article>
           <article class="telemetry-metric-card">
             <span class="metric-label">
-              Non-ATS careers pages
+              Careers pages without supported ATS
               <app-metric-info
-                label="Non-ATS careers pages"
-                definition="Companies with a careers page but no supported ATS detected."
+                label="Careers pages without supported ATS"
+                definition="Companies where a careers page was found, but no supported ATS provider could be resolved."
                 formula="Companies with heuristic status non_ats_careers_found."
                 source="companies.heuristic_careers_enrichment.status"
                 action="High totals suggest unsupported ATS vendors or custom career pages worth adding adapters for."
@@ -361,11 +348,11 @@
         <div class="heuristic-lists">
           <div class="heuristic-list-card">
             <h6>
-              Top missing vendors
+              Detected unsupported vendors
               <app-metric-info
-                label="Top missing vendors"
-                definition="Detected careers vendors that are not yet supported ATS providers, grouped by vendor."
-                formula="Companies with vendor hints grouped by detected_vendor and status; supported vendors are excluded."
+                label="Detected unsupported vendors"
+                definition="Hiring platforms or career-page vendors detected on company websites that are not yet supported by our ATS crawlers."
+                formula="Companies with an unsupported detected_vendor hint grouped by vendor and status; supported greenhouse, lever, and ashby hints are excluded. 'Careers page found' counts heuristic status non_ats_careers_found; 'other outcomes' counts other statuses such as not_found or js_shell."
                 source="companies.heuristic_careers_enrichment.detected_vendor"
                 action="Prioritize vendors with high counts for new adapter support."
               ></app-metric-info>
@@ -377,7 +364,7 @@
                   <div class="vendor-row">
                     <div class="vendor-row-header">
                       <strong>{{ vendor.vendor }}</strong>
-                      <span>{{ vendor.count }} total · {{ vendor.non_ats }} non-ATS · {{ vendor.other }} other</span>
+                      <span>{{ vendor.count }} total · {{ vendor.careers_page_found }} careers page found · {{ vendor.other_outcomes }} other outcomes</span>
                     </div>
                     <div class="vendor-bar-track" aria-hidden="true">
                       <div class="vendor-bar" [style.width.%]="vendorShare(vendor.count)"></div>
@@ -386,7 +373,7 @@
                 }
               </div>
             } @else {
-              <p class="telemetry-muted">No missing vendor hints recorded yet.</p>
+              <p class="telemetry-muted">No unsupported vendor hints recorded yet.</p>
             }
           </div>
 

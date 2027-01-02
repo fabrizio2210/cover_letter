@@ -93,7 +93,7 @@ func TestAdminHeuristicCareersSummaryAggregatesAndSorts(t *testing.T) {
 		t.Fatalf("expected 2 missing vendors, got %+v", response.TopMissingVendors)
 	}
 	if response.TopMissingVendors[0].Vendor != "bamboohr" || response.TopMissingVendors[0].Count != 16 ||
-		response.TopMissingVendors[0].NonATs != 14 || response.TopMissingVendors[0].Other != 2 {
+		response.TopMissingVendors[0].CareersPageFound != 14 || response.TopMissingVendors[0].OtherOutcomes != 2 {
 		t.Fatalf("unexpected top vendor: %+v", response.TopMissingVendors[0])
 	}
 	if response.TopMissingVendors[1].Vendor != "jazzhr" || response.TopMissingVendors[1].Count != 4 {

@@ -145,8 +145,8 @@ describe('AdminDashboardComponent', () => {
       terminal_failure: 7,
     },
     top_missing_vendors: [
-      { vendor: 'bamboohr', count: 16, non_ats: 14, other: 2 },
-      { vendor: 'jazzhr', count: 4, non_ats: 3, other: 1 },
+      { vendor: 'bamboohr', count: 16, careers_page_found: 14, other_outcomes: 2 },
+      { vendor: 'jazzhr', count: 4, careers_page_found: 3, other_outcomes: 1 },
     ],
     supported_ats: [
       { vendor: 'ashby', count: 2 },
@@ -163,7 +163,6 @@ describe('AdminDashboardComponent', () => {
       companies_with_open_jobs: 30,
     },
     funnel: {
-      tracked_companies: 293,
       ats_resolved_companies: 42,
       ats_companies_with_open_jobs: 40,
       open_jobs: 120,
@@ -214,7 +213,8 @@ describe('AdminDashboardComponent', () => {
     expect(schedulerService.getJobDiscoverySummary).toHaveBeenCalled();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Job Discovery Health');
-    expect(text).toContain('Discovery funnel');
+    expect(text).toContain('ATS discovery funnel');
+    expect(text).toContain('Companies with open jobs (all sources)');
     expect(text).toContain('Live job inventory');
     expect(text).toContain('95% of ATS-resolved companies');
     expect(text).toContain('greenhouse');
@@ -259,7 +259,6 @@ describe('AdminDashboardComponent', () => {
       },
       zero_job_ats_companies: [],
       funnel: {
-        tracked_companies: 0,
         ats_resolved_companies: 0,
         ats_companies_with_open_jobs: 0,
         open_jobs: 0,
@@ -275,11 +274,13 @@ describe('AdminDashboardComponent', () => {
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Heuristic Careers Discovery');
-    expect(text).toContain('Tracked companies');
+    expect(text).toContain('Heuristic-checked companies');
+    expect(text).not.toContain('Tracked companies');
     expect(text).toContain('293');
-    expect(text).toContain('Top missing vendors');
+    expect(text).toContain('Careers pages without supported ATS');
+    expect(text).toContain('Detected unsupported vendors');
     expect(text).toContain('bamboohr');
-    expect(text).toContain('16 total');
+    expect(text).toContain('16 total · 14 careers page found · 2 other outcomes');
     expect(text).toContain('Supported ATS found by heuristic');
   });
 
@@ -331,7 +332,7 @@ describe('AdminDashboardComponent', () => {
     schedulerService.getWorkflowRuns.and.returnValue(of({ runs: [] }));
     fixture.detectChanges();
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('No missing vendor hints recorded yet.');
+    expect(text).toContain('No unsupported vendor hints recorded yet.');
     expect(text).toContain('No supported ATS boards found yet.');
     expect(text).toContain('No completed crawl run is available yet.');
     expect(text).toContain('No workflow run history is available yet.');

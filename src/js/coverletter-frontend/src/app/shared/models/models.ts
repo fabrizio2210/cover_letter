@@ -283,8 +283,8 @@ export interface HeuristicCareersOutcomes {
 export interface HeuristicMissingVendor {
   vendor: string;
   count: number;
-  non_ats: number;
-  other: number;
+  careers_page_found: number;
+  other_outcomes: number;
 }
 
 export interface HeuristicSupportedATS {
@@ -309,7 +309,6 @@ export interface JobDiscoveryLiveInventory {
 }
 
 export interface JobDiscoveryFunnel {
-  tracked_companies: number;
   ats_resolved_companies: number;
   ats_companies_with_open_jobs: number;
   open_jobs: number;

@@ -21,10 +21,10 @@ type heuristicOutcomes struct {
 }
 
 type heuristicVendorCount struct {
-	Vendor string `json:"vendor"`
-	Count  int    `json:"count"`
-	NonATs int    `json:"non_ats"`
-	Other  int    `json:"other"`
+	Vendor           string `json:"vendor"`
+	Count            int    `json:"count"`
+	CareersPageFound int    `json:"careers_page_found"`
+	OtherOutcomes    int    `json:"other_outcomes"`
 }
 
 type heuristicSupportedATS struct {
@@ -127,9 +127,9 @@ func GetAdminHeuristicCareersSummary(c *gin.Context) {
 		}
 		entry.Count += row.Count
 		if strings.TrimSpace(row.ID.Status) == "non_ats_careers_found" {
-			entry.NonATs += row.Count
+			entry.CareersPageFound += row.Count
 		} else {
-			entry.Other += row.Count
+			entry.OtherOutcomes += row.Count
 		}
 	}
 

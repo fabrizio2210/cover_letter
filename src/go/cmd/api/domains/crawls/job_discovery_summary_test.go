@@ -17,7 +17,6 @@ func TestAdminJobDiscoverySummaryAggregatesExistingCollections(t *testing.T) {
 	setTestGlobals(t)
 	companies := &mockMongoCollection{aggregateFn: func(ctx context.Context, pipeline interface{}) (MongoCursorIface, error) {
 		return &heuristicMockCursor{docs: []bson.M{{
-			"heuristic":     bson.A{bson.M{"count": 293}},
 			"never_checked": bson.A{bson.M{"count": 17}},
 			"due_retry":     bson.A{bson.M{"count": 5}},
 			"ats_companies": bson.A{
@@ -74,7 +73,7 @@ func TestAdminJobDiscoverySummaryAggregatesExistingCollections(t *testing.T) {
 		response.LiveInventory.CompaniesWithOpenJobs != 2 {
 		t.Fatalf("unexpected live inventory: %+v", response.LiveInventory)
 	}
-	if response.Funnel.TrackedCompanies != 293 || response.Funnel.ATSResolvedCompanies != 4 ||
+	if response.Funnel.ATSResolvedCompanies != 4 ||
 		response.Funnel.ATSCompaniesWithOpenJobs != 2 || response.Funnel.OpenJobs != 120 {
 		t.Fatalf("unexpected funnel: %+v", response.Funnel)
 	}
